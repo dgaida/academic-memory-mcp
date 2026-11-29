@@ -12,7 +12,7 @@ from email_classifier.engine import (
     _is_ollama_embedding_model,
 )
 from email_classifier.scripts.evaluate import evaluate
-from email_classifier.scripts.train import main as train_main
+from email_classifier.scripts.train import get_default_embedding_cache_path, main as train_main
 
 
 def test_default_embedding_model_is_ollama_embeddinggemma() -> None:
@@ -63,6 +63,55 @@ def test_get_ollama_embeddings_batching() -> None:
     assert mock_client.embed.call_count == 2
     assert result.shape == (3, 3)
     assert result.dtype == np.float32
+
+
+def test_cached_ollama_embeddings_reuse_existing_cache(tmp_path: Path) -> None:
+    """Prüft, dass unveränderte Ollama-Embeddings aus dem Cache gelesen werden."""
+    classifier = EmailClassifier(
+        method="transformer",
+        embedding_model_name=DEFAULT_OLLAMA_EMBEDDING_MODEL,
+    )
+    cache_path = tmp_path / "ollama_embedding_cache.pkl"
+    texts = ["Text A", "Text B"]
+    expected_embeddings = np.array([[1.0, 0.1], [2.0, 0.2]], dtype=np.float32)
+
+    with patch.object(classifier, "get_ollama_embeddings", return_value=expected_embeddings) as mock_embed:
+        first_result = classifier.get_cached_ollama_embeddings(texts, cache_path)
+        second_result = classifier.get_cached_ollama_embeddings(texts, cache_path)
+
+    assert cache_path.exists()
+    assert mock_embed.call_count == 1
+    np.testing.assert_array_equal(first_result, expected_embeddings)
+    np.testing.assert_array_equal(second_result, expected_embeddings)
+
+
+def test_cached_ollama_embeddings_only_embed_new_texts(tmp_path: Path) -> None:
+    """Prüft, dass bei erweitertem Trainingssatz nur neue Texte eingebettet werden."""
+    classifier = EmailClassifier(
+        method="transformer",
+        embedding_model_name=DEFAULT_OLLAMA_EMBEDDING_MODEL,
+    )
+    cache_path = tmp_path / "ollama_embedding_cache.pkl"
+
+    with patch.object(
+        classifier,
+        "get_ollama_embeddings",
+        return_value=np.array([[1.0, 0.1]], dtype=np.float32),
+    ):
+        classifier.get_cached_ollama_embeddings(["Text A"], cache_path)
+
+    with patch.object(
+        classifier,
+        "get_ollama_embeddings",
+        return_value=np.array([[2.0, 0.2]], dtype=np.float32),
+    ) as mock_embed:
+        result = classifier.get_cached_ollama_embeddings(["Text A", "Text B"], cache_path)
+
+    mock_embed.assert_called_once_with(["Text B"], batch_size=16)
+    np.testing.assert_array_equal(
+        result,
+        np.array([[1.0, 0.1], [2.0, 0.2]], dtype=np.float32),
+    )
 
 
 def test_predict_and_predict_text_with_ollama_head(tmp_path: Path) -> None:
@@ -138,7 +187,43 @@ def test_train_main_with_default_ollama_model(tmp_path: Path) -> None:
         train_main()
 
     assert resolved_model_path.exists()
+    assert get_default_embedding_cache_path(resolved_model_path, "embeddinggemma-2:270m").exists()
     assert mock_eval_save.call_count == 2
+
+
+def test_train_main_uses_existing_ollama_embedding_cache(tmp_path: Path) -> None:
+    """Prüft, dass train_main vorhandene Ollama-Embeddings beim zweiten Lauf wiederverwendet."""
+    data_dir = tmp_path / "train_data"
+    data_dir.mkdir()
+    model_path = tmp_path / "out" / "email_classifier.pkl"
+    resolved_model_path = tmp_path / "out" / "email_classifier_transformer.pkl"
+    cache_path = get_default_embedding_cache_path(resolved_model_path, "embeddinggemma-2:270m")
+
+    texts = [f"SUBJECT: Mail {i} | ATTACHMENTS: None [SEP] Body {i}" for i in range(20)]
+    labels = ["ClassA" if i % 2 == 0 else "ClassB" for i in range(20)]
+
+    mock_client = MagicMock()
+    mock_client.embed.side_effect = lambda model, input: MagicMock(
+        embeddings=[[float(len(text)), 0.5, 0.25, 0.1] for text in input]
+    )
+
+    with patch("sys.argv", ["train.py", str(data_dir), "--model-path", str(model_path)]), \
+         patch("email_classifier.engine.EmailClassifier.preprocess_data", return_value=(texts, labels)), \
+         patch("ollama.Client", return_value=mock_client), \
+         patch("email_classifier.scripts.train.evaluate_and_save"):
+        train_main()
+
+    first_call_count = mock_client.embed.call_count
+
+    with patch("sys.argv", ["train.py", str(data_dir), "--model-path", str(model_path)]), \
+         patch("email_classifier.engine.EmailClassifier.preprocess_data", return_value=(texts, labels)), \
+         patch("ollama.Client", return_value=mock_client), \
+         patch("email_classifier.scripts.train.evaluate_and_save"):
+        train_main()
+
+    assert cache_path.exists()
+    assert first_call_count > 0
+    assert mock_client.embed.call_count == first_call_count
 
 
 def test_evaluate_with_ollama_model(tmp_path: Path) -> None:

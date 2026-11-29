@@ -9,7 +9,9 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import LabelEncoder
 from transformers import AutoModel, AutoTokenizer
 from typing import List, Tuple, Dict, Any, Optional, Union
+import hashlib
 import logging
+import pickle
 import numpy as np
 import torch
 import torch.nn as nn
@@ -202,6 +204,122 @@ class EmailClassifier:
             all_embeddings.extend(batch_embeddings)
 
         return np.array(all_embeddings, dtype=np.float32)
+
+    def _get_embedding_cache_key(self, text: str) -> str:
+        """Erstellt einen stabilen Cache-Schlüssel für Modell und Text.
+
+        Args:
+            text: Text, für den ein Embedding zwischengespeichert wird.
+
+        Returns:
+            str: SHA-256-Schlüssel aus Modellname und Textinhalt.
+        """
+        cache_payload = f"{self.embedding_model_name}\n{text}".encode("utf-8")
+        return hashlib.sha256(cache_payload).hexdigest()
+
+    def _load_embedding_cache(self, cache_path: Path) -> Dict[str, Any]:
+        """Lädt den Ollama-Embedding-Cache von der Festplatte.
+
+        Args:
+            cache_path: Pfad zur Cache-Datei.
+
+        Returns:
+            Dict[str, Any]: Cache-Daten mit Metadaten und Embedding-Einträgen.
+        """
+        if not cache_path.exists():
+            logger.info(f"Kein Ollama-Embedding-Cache unter {cache_path} gefunden.")
+            return {"version": 1, "model_name": self.embedding_model_name, "items": {}}
+
+        try:
+            with open(cache_path, "rb") as cache_file:
+                cache_data = pickle.load(cache_file)
+        except Exception as error:
+            logger.warning(f"Ollama-Embedding-Cache {cache_path} konnte nicht geladen werden: {error}")
+            return {"version": 1, "model_name": self.embedding_model_name, "items": {}}
+
+        if not isinstance(cache_data, dict):
+            logger.warning(f"Ollama-Embedding-Cache {cache_path} hat ein ungültiges Format und wird ignoriert.")
+            return {"version": 1, "model_name": self.embedding_model_name, "items": {}}
+
+        if cache_data.get("model_name") != self.embedding_model_name:
+            logger.info(
+                f"Ollama-Embedding-Cache {cache_path} gehört zu Modell "
+                f"'{cache_data.get('model_name')}' und wird für '{self.embedding_model_name}' neu aufgebaut."
+            )
+            return {"version": 1, "model_name": self.embedding_model_name, "items": {}}
+
+        cache_data.setdefault("version", 1)
+        cache_data.setdefault("items", {})
+        logger.info(f"Ollama-Embedding-Cache aus {cache_path} geladen.")
+        return cache_data
+
+    def _save_embedding_cache(self, cache_path: Path, cache_data: Dict[str, Any]) -> None:
+        """Speichert den Ollama-Embedding-Cache atomar.
+
+        Args:
+            cache_path: Pfad zur Cache-Datei.
+            cache_data: Zu speichernde Cache-Daten.
+
+        Returns:
+            None.
+        """
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_cache_path = cache_path.with_suffix(f"{cache_path.suffix}.tmp")
+        with open(temporary_cache_path, "wb") as cache_file:
+            pickle.dump(cache_data, cache_file)
+        temporary_cache_path.replace(cache_path)
+
+    def get_cached_ollama_embeddings(
+        self,
+        texts: List[str],
+        cache_path: Union[str, Path],
+        batch_size: int = 16,
+    ) -> np.ndarray:
+        """Lädt Ollama-Embeddings aus dem Cache und berechnet nur fehlende Texte neu.
+
+        Args:
+            texts: Liste der zu encodierenden Texte.
+            cache_path: Pfad zur persistenten Embedding-Cache-Datei.
+            batch_size: Anzahl der Texte pro Ollama-Anfrage für neue Cache-Einträge.
+
+        Returns:
+            np.ndarray: Array der Embeddings in derselben Reihenfolge wie die Eingabetexte.
+        """
+        if not texts:
+            return np.empty((0, 0), dtype=np.float32)
+
+        resolved_cache_path = Path(cache_path)
+        cache_data = self._load_embedding_cache(resolved_cache_path)
+        cached_items = cache_data.setdefault("items", {})
+
+        cache_keys = [self._get_embedding_cache_key(text) for text in texts]
+        missing_texts_by_key = {}
+        for cache_key, text in zip(cache_keys, texts):
+            if cache_key not in cached_items and cache_key not in missing_texts_by_key:
+                missing_texts_by_key[cache_key] = text
+
+        missing_keys = list(missing_texts_by_key.keys())
+        missing_texts = list(missing_texts_by_key.values())
+        cache_hits = len(texts) - len(missing_texts)
+        logger.info(
+            f"Ollama-Embedding-Cache: {cache_hits} Treffer, {len(missing_texts)} neue Texte "
+            f"für Modell '{self.embedding_model_name}'."
+        )
+
+        if missing_texts:
+            new_embeddings = self.get_ollama_embeddings(missing_texts, batch_size=batch_size)
+            for cache_key, embedding in zip(missing_keys, new_embeddings):
+                cached_items[cache_key] = np.asarray(embedding, dtype=np.float32)
+            cache_data["model_name"] = self.embedding_model_name
+            cache_data["embedding_dim"] = int(new_embeddings.shape[1]) if new_embeddings.ndim == 2 else None
+            self._save_embedding_cache(resolved_cache_path, cache_data)
+            logger.info(
+                f"Ollama-Embedding-Cache unter {resolved_cache_path} mit "
+                f"{len(cached_items)} Einträgen gespeichert."
+            )
+
+        embeddings = [np.asarray(cached_items[cache_key], dtype=np.float32) for cache_key in cache_keys]
+        return np.vstack(embeddings).astype(np.float32)
 
     @property
     def embedding_model(self) -> Any:

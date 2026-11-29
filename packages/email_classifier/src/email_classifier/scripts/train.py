@@ -24,7 +24,33 @@ import torch
 logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
 logger = logging.getLogger(__name__)
 
-def evaluate_and_save(classifier: EmailClassifier, texts: list, labels: list, output_dir: Path, prefix: str = "train", cv_results: dict = None) -> None:
+
+def get_default_embedding_cache_path(model_file: Path, embedding_model_name: str) -> Path:
+    """Ermittelt den Standardpfad für den Ollama-Embedding-Cache.
+
+    Args:
+        model_file: Pfad zur Modelldatei des Klassifikators.
+        embedding_model_name: Name des verwendeten Ollama-Embedding-Modells.
+
+    Returns:
+        Path: Modellabhängiger Cache-Pfad neben der Modelldatei.
+    """
+    safe_model_name = "".join(
+        character if character.isalnum() else "_"
+        for character in embedding_model_name
+    ).strip("_")
+    return model_file.with_name(f"{model_file.stem}_{safe_model_name}_embedding_cache.pkl")
+
+
+def evaluate_and_save(
+    classifier: EmailClassifier,
+    texts: list,
+    labels: list,
+    output_dir: Path,
+    prefix: str = "train",
+    cv_results: dict = None,
+    embeddings: np.ndarray = None,
+) -> None:
     """Evaluiert das Modell und speichert Metriken und Konfusionsmatrix.
 
     Args:
@@ -34,6 +60,7 @@ def evaluate_and_save(classifier: EmailClassifier, texts: list, labels: list, ou
         output_dir: Verzeichnis zum Speichern der Ergebnisse.
         prefix: Präfix für die Dateinamen.
         cv_results: Ergebnisse der Kreuzvalidierung (optional).
+        embeddings: Bereits vorberechnete Ollama-Embeddings für die Texte.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -45,8 +72,11 @@ def evaluate_and_save(classifier: EmailClassifier, texts: list, labels: list, ou
         classifier.classifier.to(device)
         with torch.no_grad():
             if isinstance(classifier.classifier, OllamaEmbeddingClassifier) or classifier.uses_ollama_embeddings:
-                logger.info(f"Erzeuge Ollama-Embeddings für {len(texts)} Texte zur Evaluierung...")
-                embeddings = classifier.get_ollama_embeddings(texts)
+                if embeddings is None:
+                    logger.info(f"Erzeuge Ollama-Embeddings für {len(texts)} Texte zur Evaluierung...")
+                    embeddings = classifier.get_ollama_embeddings(texts)
+                else:
+                    logger.info(f"Nutze {len(embeddings)} vorberechnete Ollama-Embeddings zur Evaluierung.")
                 dataset = TensorDataset(torch.tensor(embeddings, dtype=torch.float32))
                 loader = DataLoader(dataset, batch_size=32)
                 num_batches = len(loader)
@@ -147,6 +177,17 @@ def main() -> None:
         default=DEFAULT_OLLAMA_EMBEDDING_MODEL,
         help=f"Embedding- oder Transformer-Modell (default: {DEFAULT_OLLAMA_EMBEDDING_MODEL} via Ollama)."
     )
+    parser.add_argument(
+        "--embedding-cache-path",
+        type=str,
+        default=None,
+        help="Optionaler Pfad zum persistenten Ollama-Embedding-Cache."
+    )
+    parser.add_argument(
+        "--disable-embedding-cache",
+        action="store_true",
+        help="Deaktiviert den persistenten Ollama-Embedding-Cache für diesen Trainingslauf."
+    )
 
     args = parser.parse_args()
 
@@ -228,8 +269,25 @@ def main() -> None:
             device = get_device()
             if _is_ollama_embedding_model(args.embedding_model):
                 logger.info(f"Starte Training mit Ollama-Embedding-Modell '{args.embedding_model}'...")
-                train_embeddings = classifier.get_ollama_embeddings(texts_train)
-                val_embeddings = classifier.get_ollama_embeddings(texts_val)
+                if args.disable_embedding_cache:
+                    logger.info("Ollama-Embedding-Cache ist für diesen Trainingslauf deaktiviert.")
+                    train_embeddings = classifier.get_ollama_embeddings(texts_train)
+                    val_embeddings = classifier.get_ollama_embeddings(texts_val)
+                else:
+                    embedding_cache_path = (
+                        Path(args.embedding_cache_path)
+                        if args.embedding_cache_path
+                        else get_default_embedding_cache_path(model_file, args.embedding_model)
+                    )
+                    logger.info(f"Nutze Ollama-Embedding-Cache unter {embedding_cache_path}.")
+                    train_embeddings = classifier.get_cached_ollama_embeddings(
+                        texts_train,
+                        cache_path=embedding_cache_path,
+                    )
+                    val_embeddings = classifier.get_cached_ollama_embeddings(
+                        texts_val,
+                        cache_path=embedding_cache_path,
+                    )
                 embedding_dim = int(train_embeddings.shape[1])
 
                 if (
@@ -420,9 +478,27 @@ def main() -> None:
         # Evaluierung auf Trainings- und Validierungsdaten
         logger.info("Starte Evaluierung und Berichterstellung...")
         if args.method == "transformer":
-            device = get_device()
-            evaluate_and_save(classifier, texts_train, labels_train, model_file.parent, prefix="train", cv_results=cv_results)
-            evaluate_and_save(classifier, texts_val, labels_val, model_file.parent, prefix="val")
+            if _is_ollama_embedding_model(args.embedding_model):
+                evaluate_and_save(
+                    classifier,
+                    texts_train,
+                    labels_train,
+                    model_file.parent,
+                    prefix="train",
+                    cv_results=cv_results,
+                    embeddings=train_embeddings,
+                )
+                evaluate_and_save(
+                    classifier,
+                    texts_val,
+                    labels_val,
+                    model_file.parent,
+                    prefix="val",
+                    embeddings=val_embeddings,
+                )
+            else:
+                evaluate_and_save(classifier, texts_train, labels_train, model_file.parent, prefix="train", cv_results=cv_results)
+                evaluate_and_save(classifier, texts_val, labels_val, model_file.parent, prefix="val")
         else:
             evaluate_and_save(classifier, texts, labels, model_file.parent, prefix="train", cv_results=cv_results)
 
