@@ -635,7 +635,17 @@ class EmailClassifier:
                     embedding_dim=embedding_dim,
                     num_classes=c_data["config"]["num_classes"],
                 )
-                self.classifier.load_state_dict(c_data["state_dict"])
+                incompatible_keys = self.classifier.load_state_dict(c_data["state_dict"], strict=False)
+                if incompatible_keys.missing_keys:
+                    logger.warning(
+                        "OllamaEmbeddingClassifier-Checkpoint enthält nicht alle aktuellen Layer; "
+                        f"fehlende Gewichte werden neu initialisiert: {incompatible_keys.missing_keys}"
+                    )
+                if incompatible_keys.unexpected_keys:
+                    logger.warning(
+                        "OllamaEmbeddingClassifier-Checkpoint enthält unerwartete Gewichte: "
+                        f"{incompatible_keys.unexpected_keys}"
+                    )
                 self.classifier.to(get_device())
                 self.embedding_model_name = saved_model_name
                 self.tokenizer = None
@@ -693,7 +703,7 @@ class EmailClassifier:
 
 
 class OllamaEmbeddingClassifier(nn.Module):
-    """Klassifikationsmodell mit Dropout und Fully-Connected-Layer auf Ollama-Embeddings."""
+    """Klassifikationsmodell mit nichtlinearem Layer auf Ollama-Embeddings."""
 
     def __init__(self, embedding_dim: int, num_classes: int, dropout_rate: float = 0.1) -> None:
         """Initialisiert den Klassifikationskopf.
@@ -706,6 +716,8 @@ class OllamaEmbeddingClassifier(nn.Module):
         super().__init__()
         self.embedding_dim = embedding_dim
         self.num_classes = num_classes
+        self.hidden_layer = nn.Linear(embedding_dim, embedding_dim)
+        self.activation = nn.ReLU()
         self.dropout = nn.Dropout(dropout_rate)
         self.classifier = nn.Linear(embedding_dim, num_classes)
 
@@ -718,7 +730,8 @@ class OllamaEmbeddingClassifier(nn.Module):
         Returns:
             torch.Tensor: Die Modell-Logits.
         """
-        dropped_embeddings = self.dropout(embeddings)
+        hidden_embeddings = self.activation(self.hidden_layer(embeddings))
+        dropped_embeddings = self.dropout(hidden_embeddings)
         return self.classifier(dropped_embeddings)
 
 

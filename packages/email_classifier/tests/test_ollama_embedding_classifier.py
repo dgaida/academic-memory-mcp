@@ -34,10 +34,14 @@ def test_is_ollama_embedding_model_detection() -> None:
 
 
 def test_ollama_embedding_classifier_head_architecture() -> None:
-    """Prüft Dropout und Fully-Connected-Layer des OllamaEmbeddingClassifier."""
+    """Prüft nichtlinearen Layer, Dropout und Fully-Connected-Layer des OllamaEmbeddingClassifier."""
     model = OllamaEmbeddingClassifier(embedding_dim=768, num_classes=3, dropout_rate=0.1)
+    assert isinstance(model.hidden_layer, nn.Linear)
+    assert isinstance(model.activation, nn.ReLU)
     assert isinstance(model.dropout, nn.Dropout)
     assert isinstance(model.classifier, nn.Linear)
+    assert model.hidden_layer.in_features == 768
+    assert model.hidden_layer.out_features == 768
     assert model.classifier.in_features == 768
     assert model.classifier.out_features == 3
 

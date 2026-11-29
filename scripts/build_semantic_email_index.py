@@ -156,8 +156,8 @@ def main() -> None:
     parser.add_argument(
         "--batch-size",
         type=int,
-        default=32,
-        help="Anzahl der E-Mails pro Ollama-Embedding-Anfrage (default: 32).",
+        default=64,
+        help="Anzahl der E-Mails pro Ollama-Embedding-Anfrage (default: 64).",
     )
     parser.add_argument(
         "--embedding-model",

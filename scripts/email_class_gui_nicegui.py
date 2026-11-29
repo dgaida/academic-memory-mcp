@@ -21,6 +21,7 @@ from nicegui import ui, run
 
 from mcp_university.config import get_config
 from mcp_university.utils.email_search import EmailSearchEngine
+from mcp_university.utils.semantic_email_search import SemanticEmailSearchEngine
 from academic_parser.mail_parser import MailParser
 from mcp_university.summarizer.profiler import PersonProfiler
 
@@ -76,6 +77,7 @@ logger = logging.getLogger("email_class_gui_nicegui")
 class GUITools:
     """Lazy-loading Container für Backend-Services."""
     _engine: Optional[EmailSearchEngine] = None
+    _semantic_engine: Optional[SemanticEmailSearchEngine] = None
     _parser: Optional[MailParser] = None
     _profiler: Optional[PersonProfiler] = None
     _summarizer: Optional[Any] = None
@@ -92,6 +94,18 @@ class GUITools:
             logger.info("Initialisiere EmailSearchEngine...")
             cls._engine = EmailSearchEngine()
         return cls._engine
+
+    @classmethod
+    def semantic_engine(cls) -> SemanticEmailSearchEngine:
+        """Gibt eine Instanz der semantischen Such-Engine zurück (Lazy Loading).
+
+        Returns:
+            SemanticEmailSearchEngine: Die semantische Such-Engine.
+        """
+        if cls._semantic_engine is None:
+            logger.info("Initialisiere SemanticEmailSearchEngine …")
+            cls._semantic_engine = SemanticEmailSearchEngine()
+        return cls._semantic_engine
 
     @classmethod
     def parser(cls) -> MailParser:
@@ -459,6 +473,55 @@ def parse_appointments(file_path: Optional[Path] = None) -> List[Dict[str, Any]]
     return [r for _, r in sorted_all]
 
 
+def _merge_search_results(
+    keyword_results: List[Dict[str, Any]],
+    semantic_results: List[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Führt Keyword- und semantische Suchergebnisse zusammen (dedupliziert nach Pfad).
+
+    Keyword-Ergebnisse haben Vorrang; semantische Treffer werden nur ergänzt,
+    wenn sie noch nicht in der Keyword-Liste enthalten sind. Das Ergebnis wird
+    absteigend nach Datum sortiert zurückgegeben.
+
+    Args:
+        keyword_results (List[Dict[str, Any]]): Ergebnisse der Keyword-Suche.
+        semantic_results (List[Dict[str, Any]]): Ergebnisse der semantischen Suche.
+
+    Returns:
+        List[Dict[str, Any]]: Zusammengeführte, deduplizierte Ergebnisliste.
+    """
+    seen_paths: set = set()
+    merged: List[Dict[str, Any]] = []
+
+    for item in keyword_results:
+        path = item.get('path', '')
+        if path and path not in seen_paths:
+            seen_paths.add(path)
+            merged.append({**item, 'semantic_score': None})
+
+    for item in semantic_results:
+        path = item.get('path', '')
+        if path and path not in seen_paths:
+            seen_paths.add(path)
+            # Semantische Treffer mit Score-Badge im Betreff kennzeichnen
+            score = item.get('score', 0.0)
+            score_str = f"{score:.2f}" if isinstance(score, float) else str(score)
+            merged.append({
+                **item,
+                'semantic_score': score,
+                'subject': f"[🧠 {score_str}] {item.get('subject', '')}",
+            })
+
+    merged.sort(key=lambda x: x.get('date', ''), reverse=True)
+    logger.debug(
+        "Suchergebnisse zusammengeführt: %d Keyword + %d Semantisch = %d gesamt",
+        len(keyword_results),
+        len(semantic_results),
+        len(merged),
+    )
+    return merged
+
+
 class EmailClassApp:
     """Haupt-Applikationsklasse für das erweiterte NiceGUI E-Mail- & Termin-Interface."""
 
@@ -508,6 +571,10 @@ class EmailClassApp:
         self.tab3_viewer_body: Optional[ui.markdown] = None
         self.tab3_btn_outlook: Optional[ui.button] = None
         self.tab3_btn_explorer: Optional[ui.button] = None
+
+        # Tab 3 Semantische Suche
+        self.semantic_search_enabled: bool = False
+        self.semantic_search_checkbox: Optional[ui.checkbox] = None
 
         # Tab 4 Komponenten (Wochen-Termine & Steckbrief)
         self.appointments_table: Optional[ui.table] = None
@@ -742,6 +809,20 @@ class EmailClassApp:
                             icon='search',
                             on_click=self.perform_search
                         ).props('dense color=primary').classes('text-xs px-4')
+
+                    with ui.row().classes('w-full items-center gap-2'):
+                        self.semantic_search_checkbox = ui.checkbox(
+                            '🧠 Semantische Suche (embeddinggemma-2:270m via Ollama)',
+                            value=False,
+                            on_change=lambda e: setattr(self, 'semantic_search_enabled', e.value)
+                        ).classes('text-sm text-slate-600')
+                        with ui.element('span'):
+                            ui.tooltip(
+                                'Führt zusätzlich eine semantische Vektorsuche aus. '
+                                'Keyword-Ergebnisse erscheinen sofort, semantische Ergebnisse '
+                                'werden parallel ergänzt. Benötigt einen vorberechneten Index '
+                                '(build_semantic_email_index.py).'
+                            )
 
                     self.search_suggestions_select = ui.select(
                         options=[],
@@ -1126,11 +1207,21 @@ class EmailClassApp:
         """
         val = event.value if hasattr(event, 'value') else event
         query = (val or "").strip()
+        if not self.search_suggestions_select:
+            return
+
         if len(query) >= 2:
             suggestions = await run.io_bound(GUITools.engine().get_suggestions, query)
-            if self.search_suggestions_select:
-                self.search_suggestions_select.options = list(suggestions)[:20]
-                self.search_suggestions_select.update()
+            option_list = list(suggestions)[:20]
+        else:
+            option_list = []
+
+        # NiceGUI ui.select: Optionen direkt per _props aktualisieren,
+        # da die options-Zuweisung allein nicht immer ein Re-Render auslöst.
+        self.search_suggestions_select.options = option_list
+        self.search_suggestions_select._props['options'] = option_list
+        self.search_suggestions_select.update()
+        logger.debug(f"Suchvorschläge aktualisiert: {len(option_list)} Einträge für '{query}'")
 
     async def on_suggestion_selected(self, event: Any) -> None:
         """Übernimmt den ausgewählten Vorschlag in das Suchfeld und startet die Suche.
