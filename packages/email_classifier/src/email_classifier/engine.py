@@ -705,7 +705,7 @@ class EmailClassifier:
 class OllamaEmbeddingClassifier(nn.Module):
     """Klassifikationsmodell mit nichtlinearem Layer auf Ollama-Embeddings."""
 
-    def __init__(self, embedding_dim: int, num_classes: int, dropout_rate: float = 0.1) -> None:
+    def __init__(self, embedding_dim: int, num_classes: int, dropout_rate: float = 0.3) -> None:
         """Initialisiert den Klassifikationskopf.
 
         Args:
@@ -716,10 +716,10 @@ class OllamaEmbeddingClassifier(nn.Module):
         super().__init__()
         self.embedding_dim = embedding_dim
         self.num_classes = num_classes
-        self.hidden_layer = nn.Linear(embedding_dim, embedding_dim)
+        self.hidden_layer = nn.Linear(embedding_dim, embedding_dim // 3)
         self.activation = nn.ReLU()
         self.dropout = nn.Dropout(dropout_rate)
-        self.classifier = nn.Linear(embedding_dim, num_classes)
+        self.classifier = nn.Linear(embedding_dim // 3, num_classes)
 
     def forward(self, embeddings: torch.Tensor) -> torch.Tensor:
         """Führt den Forward-Pass auf den vorberechneten Embeddings aus.
