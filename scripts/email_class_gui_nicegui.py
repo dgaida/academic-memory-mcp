@@ -182,7 +182,7 @@ def safe_notify(message: str, type: str = 'info', position: str = 'bottom-right'
         position (str): Die Position auf dem Bildschirm.
     """
     try:
-        safe_notify(message, type=type, position=position)
+        ui.notify(message, type=type, position=position)
     except Exception:
         pass
 
@@ -471,6 +471,72 @@ def parse_appointments(file_path: Optional[Path] = None) -> List[Dict[str, Any]]
 
     sorted_all = sorted(parsed_entries, key=lambda x: (x[0] is None, x[0] or datetime.min))
     return [r for _, r in sorted_all]
+
+
+def _coerce_event_payload(payload: Any, default: str = "") -> str:
+    """Extrahiert einen String-Wert aus verschachtelten NiceGUI-Event-Payloads.
+
+    Args:
+        payload (Any): Rohwert, Liste oder Dictionary aus einem NiceGUI-Event.
+        default (str): Rückgabewert, wenn kein nutzbarer Text gefunden wird.
+
+    Returns:
+        str: Extrahierter Textwert oder der angegebene Standardwert.
+    """
+    if payload is None:
+        return default
+    if isinstance(payload, str):
+        return payload
+    if isinstance(payload, (int, float, bool)):
+        return str(payload)
+    if isinstance(payload, dict):
+        for key in ("value", "modelValue", "model-value", "inputValue", "label"):
+            if key in payload:
+                return _coerce_event_payload(payload.get(key), default)
+        for key in ("detail", "target"):
+            if key in payload:
+                nested_value = _coerce_event_payload(payload.get(key), default)
+                if nested_value != default:
+                    return nested_value
+        return default
+    if isinstance(payload, (list, tuple)):
+        for item in payload:
+            item_value = _coerce_event_payload(item, default)
+            if item_value != default:
+                return item_value
+        return default
+    return default
+
+
+def _extract_event_text(event: Any, default: str = "") -> str:
+    """Liest den Textwert aus NiceGUI-Events oder direkten String-Parametern.
+
+    NiceGUI liefert bei ``update:model-value`` je nach Version und Komponente
+    entweder direkt den Wert, ein Objekt mit ``value`` oder ein
+    ``GenericEventArguments``-Objekt mit ``args``. Diese Hilfsfunktion hält die
+    Callback-Logik unabhängig von diesen Varianten.
+
+    Args:
+        event (Any): Eventobjekt oder direkter Textwert.
+        default (str): Rückgabewert, wenn kein Textwert gefunden wird.
+
+    Returns:
+        str: Extrahierter Textwert oder der angegebene Standardwert.
+    """
+    if event is None:
+        return default
+    if isinstance(event, str):
+        return event
+
+    value = getattr(event, "value", None)
+    if value is not None:
+        return _coerce_event_payload(value, default)
+
+    args = getattr(event, "args", None)
+    if args is not None:
+        return _coerce_event_payload(args, default)
+
+    return _coerce_event_payload(event, default)
 
 
 def _merge_search_results(
@@ -1205,8 +1271,7 @@ class EmailClassApp:
         Args:
             event (Any): Event oder String des Suchbegriffs.
         """
-        val = event.value if hasattr(event, 'value') else event
-        query = (val or "").strip()
+        query = _extract_event_text(event).strip()
         if not self.search_suggestions_select:
             return
 
@@ -1229,9 +1294,9 @@ class EmailClassApp:
         Args:
             event (Any): Event der Select-Komponente.
         """
-        val = event.value if hasattr(event, 'value') else event
+        val = _extract_event_text(event).strip()
         if val and self.search_input:
-            self.search_input.value = str(val)
+            self.search_input.value = val
             await self.perform_search()
 
     async def perform_search(self) -> None:

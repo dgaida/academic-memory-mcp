@@ -13,7 +13,8 @@ from scripts.email_class_gui_nicegui import (
     open_file,
     open_in_explorer,
     EmailClassApp,
-    GUITools
+    GUITools,
+    _extract_event_text,
 )
 
 
@@ -102,6 +103,23 @@ def test_get_class_from_title() -> None:
 
     with patch.object(GUITools, "classifier", return_value=None):
         assert get_class_from_title("Allgemeines Treffen", class_paths) == "Other"
+
+
+def test_extract_event_text_supports_nicegui_event_shapes() -> None:
+    """Testet die robuste Text-Extraktion aus verschiedenen NiceGUI-Event-Formaten."""
+    value_event = MagicMock()
+    value_event.value = "  Bachelor  "
+    args_event = MagicMock()
+    args_event.value = None
+    args_event.args = {"value": "  Master  "}
+    list_args_event = MagicMock()
+    list_args_event.value = None
+    list_args_event.args = [{"value": "  Kolloquium  "}]
+
+    assert _extract_event_text("  Klausur  ") == "  Klausur  "
+    assert _extract_event_text(value_event) == "  Bachelor  "
+    assert _extract_event_text(args_event) == "  Master  "
+    assert _extract_event_text(list_args_event) == "  Kolloquium  "
 
 
 def test_open_file_and_explorer(tmp_path: Path) -> None:
