@@ -280,6 +280,141 @@ Antworte NUR mit der Ziffer (1-4) der gewählten Option. Keine weitere Erklärun
 
         return 0  # Default: Antwort schreiben
 
+    def execute_mail_skill(
+        self,
+        skill_name: str,
+        mail_path: Path,
+        email_data: dict,
+    ) -> str:
+        """Führt einen Mail-Skill aus und erstellt einen Outlook-Entwurf.
+
+        Args:
+            skill_name (str): Anzeigename des auszuführenden Skills.
+            mail_path (Path): Pfad zur E-Mail.
+            email_data (dict): Metadaten der E-Mail.
+
+        Returns:
+            str: Statusmeldung über das Ergebnis der Skill-Ausführung.
+        """
+        skill_paths = {
+            "Labor-Schließberechtigung": Path(
+                "skills/mails/SKILL_Labor_Schliessberechtigung.md"
+            ),
+        }
+        skill_path = skill_paths.get(skill_name)
+        if not skill_path or not skill_path.exists():
+            return f"Skill nicht gefunden: {skill_name}"
+
+        skill_content = skill_path.read_text(encoding="utf-8")
+        mail_text = self.mail_parser.parse(Path(mail_path)) or ""
+        latest_mail_text = self.mail_parser.extract_latest_message(mail_text) or mail_text
+        details = self.mail_parser.get_email_details(Path(mail_path))
+
+        sender_email = details.get("from_email", "")
+        sender_name = details.get("from_name", "") or email_data.get("lastname", "")
+        subject = details.get("subject", "")
+        cc_candidates = []
+        if sender_email:
+            cc_candidates.append(sender_email)
+        for field_name in ("to", "cc"):
+            for recipient in details.get(field_name, []):
+                recipient_email = recipient.get("email", "")
+                if recipient_email:
+                    cc_candidates.append(recipient_email)
+        cc_candidates.extend(
+            re.findall(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", latest_mail_text)
+        )
+        user_emails_lower = {email.lower() for email in self.config.user.emails}
+        unique_cc_candidates = []
+        for candidate in cc_candidates:
+            normalized_candidate = candidate.strip().lower()
+            if not normalized_candidate or normalized_candidate in user_emails_lower:
+                continue
+            if normalized_candidate not in unique_cc_candidates:
+                unique_cc_candidates.append(normalized_candidate)
+
+        system_prompt = (
+            "Du bist ein hilfreicher Assistent an der TH Köln. "
+            "Du erstellst ausschließlich maschinenlesbare E-Mail-Entwürfe gemäß Skill."
+        )
+        user_prompt = f"""Nutze den folgenden Mail-Skill, um aus der eingegangenen E-Mail einen neuen E-Mail-Entwurf zu erstellen.
+
+SKILL:
+{skill_content}
+
+METADATEN DER EINGANGSMAIL:
+Absendername: {sender_name}
+Absenderadresse: {sender_email}
+Betreff: {subject}
+Bekannte CC-Kandidaten: {'; '.join(unique_cc_candidates)}
+
+EINGANGSMAIL:
+{latest_mail_text}
+
+Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT aus.
+"""
+        try:
+            content = self.agent.chat(
+                messages=[{"role": "user", "content": user_prompt}],
+                system_prompt=system_prompt,
+                sender_name=sender_name,
+                sender_email=sender_email,
+            )
+        except Exception as e:
+            logger.error(f"Fehler bei Skill-Ausführung {skill_name}: {e}")
+            return f"Fehler bei Skill-Ausführung: {e}"
+
+        to_match = re.search(r"^TO:\s*(.*)$", content, re.MULTILINE)
+        cc_match = re.search(r"^CC:\s*(.*)$", content, re.MULTILINE)
+        subject_match = re.search(r"^BETREFF:\s*(.*)$", content, re.MULTILINE)
+        body_match = re.search(r"TEXT:\s*\n?(.*)", content, re.DOTALL)
+
+        recipient = to_match.group(1).strip() if to_match else ""
+        if recipient.startswith("TODO_"):
+            recipient = ""
+        cc_text = cc_match.group(1).strip() if cc_match else ""
+        cc_list = [entry.strip() for entry in cc_text.split(";") if entry.strip()]
+        if not cc_list:
+            cc_list = unique_cc_candidates
+        reply_subject = (
+            subject_match.group(1).strip()
+            if subject_match
+            else "Schließberechtigung Raum 1.242"
+        )
+        reply_body = body_match.group(1).strip() if body_match else content.strip()
+
+        success = create_outlook_draft(
+            reply_subject,
+            reply_body,
+            recipient=recipient,
+            cc=cc_list,
+            attachments=[],
+        )
+        if success:
+            if recipient:
+                return "Outlook Entwurf per Skill erstellt; Eingangsmail archiviert."
+            return (
+                "Outlook Entwurf per Skill erstellt; "
+                "Empfängeradresse bitte ergänzen; Eingangsmail archiviert."
+            )
+
+        identifier_path = (
+            email_data.get("new_identifier_path")
+            or email_data.get("identifier_path")
+            or Path(mail_path).parent
+        )
+        fallback_path = (
+            Path(identifier_path) / f"{Path(mail_path).stem}_{skill_name}_draft.md"
+        )
+        fallback_content = (
+            f"TO: {recipient}\n"
+            f"CC: {'; '.join(cc_list)}\n"
+            f"BETREFF: {reply_subject}\n\n"
+            f"{reply_body}\n"
+        )
+        fallback_path.write_text(fallback_content, encoding="utf-8")
+        return f"Skill-Entwurf als Datei erstellt: {fallback_path.name}; Eingangsmail archiviert."
+
     def execute_action(
         self,
         action_idx: int,

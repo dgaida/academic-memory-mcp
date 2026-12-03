@@ -30,6 +30,11 @@ def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = 
         None
     """
     available_classes = sorted(list(controller.class_paths.keys()))
+    skill_action_label = "Nutze Skill"
+    mail_skill_choices = ["Labor-Schließberechtigung"]
+    action_choices = list(controller.ACTION_OPTIONS)
+    if skill_action_label not in action_choices:
+        action_choices.append(skill_action_label)
 
     def open_mail_fn(path: Union[str, Path]) -> str:
         """Öffnet eine E-Mail-Datei mit dem Standardprogramm des Betriebssystems.
@@ -192,6 +197,7 @@ def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = 
                     action_dropdowns = []
                     checkboxes = []
                     instruction_boxes = []
+                    skill_dropdowns = []
 
                     for mail in mails_snapshot:
                         with gr.Group():
@@ -220,7 +226,8 @@ def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = 
 
                                 action_val = mail.get("suggested_action", controller.ACTION_OPTIONS[0])
                                 is_reply_action = str(action_val).startswith("1)")
-                                action_dd = gr.Dropdown(choices=controller.ACTION_OPTIONS, value=action_val, label="Aktion", interactive=True)
+                                is_skill_action = action_val == skill_action_label
+                                action_dd = gr.Dropdown(choices=action_choices, value=action_val, label="Aktion", interactive=True)
                                 action_dropdowns.append(action_dd)
 
                                 instr_box = gr.Textbox(
@@ -233,10 +240,26 @@ def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = 
                                 )
                                 instruction_boxes.append(instr_box)
 
+                                skill_dd = gr.Dropdown(
+                                    choices=mail_skill_choices,
+                                    value=mail.get("selected_skill", mail_skill_choices[0]),
+                                    label="Skill",
+                                    visible=is_skill_action,
+                                    interactive=True,
+                                )
+                                skill_dropdowns.append(skill_dd)
+
                                 action_dd.change(
                                     lambda act: gr.update(visible=str(act).startswith("1)")),
                                     inputs=action_dd,
                                     outputs=instr_box,
+                                    queue=False,
+                                    show_progress="hidden",
+                                )
+                                action_dd.change(
+                                    lambda act: gr.update(visible=act == skill_action_label),
+                                    inputs=action_dd,
+                                    outputs=skill_dd,
                                     queue=False,
                                     show_progress="hidden",
                                 )
@@ -262,6 +285,11 @@ def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = 
                         acts = args[num:2 * num]
                         atts = args[2 * num:3 * num]
                         instructions_list = args[3 * num:4 * num] if len(args) >= 4 * num else [""] * num
+                        skills_list = (
+                            args[4 * num:5 * num]
+                            if len(args) >= 5 * num
+                            else [mail_skill_choices[0]] * num
+                        )
 
                         processed_list = []
                         for i, m in enumerate(mails_snapshot):
@@ -269,6 +297,11 @@ def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = 
                             change["new_class"] = sels[i]
                             change["save_attachments"] = atts[i]
                             change["instructions"] = instructions_list[i] if i < len(instructions_list) else ""
+                            change["selected_skill"] = (
+                                skills_list[i]
+                                if i < len(skills_list)
+                                else mail_skill_choices[0]
+                            )
                             processed_list.append((change, acts[i]))
 
                         errors = controller.relocate_emails([p[0] for p in processed_list])
@@ -276,14 +309,21 @@ def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = 
                         results = []
                         for change, act_str in processed_list:
                             try:
-                                action_idx = controller.ACTION_OPTIONS.index(act_str)
                                 current_path = change.get("new_path") or change["path"]
-                                res = controller.execute_action(
-                                    action_idx,
-                                    current_path,
-                                    change,
-                                    instructions=change.get("instructions"),
-                                )
+                                if act_str == skill_action_label:
+                                    res = controller.execute_mail_skill(
+                                        change.get("selected_skill", mail_skill_choices[0]),
+                                        current_path,
+                                        change,
+                                    )
+                                else:
+                                    action_idx = controller.ACTION_OPTIONS.index(act_str)
+                                    res = controller.execute_action(
+                                        action_idx,
+                                        current_path,
+                                        change,
+                                        instructions=change.get("instructions"),
+                                    )
                                 results.append(f"{change['lastname']}: {res}")
                             except Exception as e:
                                 results.append(f"{change['lastname']}: Fehler {str(e)}")
@@ -307,6 +347,10 @@ def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = 
                             updated_mail["suggested_action"] = processed_list[i][1]
                             updated_mail["save_attachments"] = change_item["save_attachments"]
                             updated_mail["instructions"] = change_item.get("instructions", "")
+                            updated_mail["selected_skill"] = change_item.get(
+                                "selected_skill",
+                                mail_skill_choices[0],
+                            )
 
                             updated_t2.append(updated_mail)
 
@@ -320,7 +364,7 @@ def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = 
 
                     process_btn.click(
                         handle_tab2_process,
-                        inputs=[tab2_mails] + dropdowns + action_dropdowns + checkboxes + instruction_boxes,
+                        inputs=[tab2_mails] + dropdowns + action_dropdowns + checkboxes + instruction_boxes + skill_dropdowns,
                         outputs=[tab2_mails, tab2_status_local]
                     )
 

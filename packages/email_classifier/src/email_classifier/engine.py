@@ -98,7 +98,7 @@ class EmailClassifier:
         self,
         mode: str = "combined",
         method: str = "xgboost",
-        embedding_model_name: str = DEFAULT_OLLAMA_EMBEDDING_MODEL,
+        embedding_model_name: str = "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",  # DEFAULT_OLLAMA_EMBEDDING_MODEL,
         ollama_base_url: Optional[str] = None,
     ) -> None:
         """Initialisiert den Klassifikator.

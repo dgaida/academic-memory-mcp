@@ -238,9 +238,16 @@ def test_handle_tab2_process_updates_state(tmp_path):
         handle_tab2_process = click_handlers["handle_tab2_process"]
 
         # Arguments of handle_tab2_process: t2_mails, *args (sels, acts, atts, instructions)
-        # Sels = ["Klausuren"], Acts = ["1) Antwort schreiben."], Atts = [False], Instructions = ["Bitte Zoom vorschlagen"]
+        # Sels = ["Klausuren"], Acts = ["1) Antwort schreiben."],
+        # Atts = [False], Instructions = ["Bitte Zoom vorschlagen"],
+        # Skills = ["Labor-Schließberechtigung"]
         updated_t2_mails, msg = handle_tab2_process(
-            initial_t2_mails, "Klausuren", "1) Antwort schreiben.", False, "Bitte Zoom vorschlagen"
+            initial_t2_mails,
+            "Klausuren",
+            "1) Antwort schreiben.",
+            False,
+            "Bitte Zoom vorschlagen",
+            "Labor-Schließberechtigung",
         )
 
         # Verify that the returned state is updated correctly
@@ -260,6 +267,105 @@ def test_handle_tab2_process_updates_state(tmp_path):
         controller.execute_action.assert_called_once()
         call_kwargs = controller.execute_action.call_args[1]
         assert call_kwargs.get("instructions") == "Bitte Zoom vorschlagen"
+
+
+def test_handle_tab2_process_uses_mail_skill(tmp_path):
+    """Testet, dass die Tab-2-Aktion 'Nutze Skill' den Mail-Skill ausführt.
+
+    Args:
+        tmp_path: Pytest Fixture für ein temporäres Verzeichnis.
+
+    Returns:
+        None
+    """
+    controller = MagicMock()
+    controller.ACTION_OPTIONS = [
+        "1) Antwort schreiben.",
+        "2) E-Mail nur archivieren.",
+    ]
+    controller.class_paths = {"Other": tmp_path}
+
+    def mock_relocate(changes):
+        """Mockt das Archivieren und setzt neue Pfade.
+
+        Args:
+            changes: Die zu archivierenden Änderungsdaten.
+
+        Returns:
+            list: Leere Fehlerliste.
+        """
+        for change in changes:
+            change["new_path"] = tmp_path / "archived.msg"
+        return []
+
+    controller.relocate_emails.side_effect = mock_relocate
+    controller.execute_mail_skill.return_value = "Skill ausgeführt"
+
+    def mock_render(*args, **kwargs):
+        """Mockt gr.render und speichert die Render-Funktionen.
+
+        Args:
+            *args: Positionsargumente.
+            **kwargs: Schlüsselwortargumente.
+
+        Returns:
+            Callable: Dekorator für die Render-Funktion.
+        """
+        def decorator(fn):
+            """Speichert die dekorierte Funktion.
+
+            Args:
+                fn: Die zu speichernde Funktion.
+
+            Returns:
+                Callable: Die unveränderte Funktion.
+            """
+            captured_funcs[fn.__name__] = fn
+            return fn
+
+        return decorator
+
+    with patch("gradio.render", side_effect=mock_render), \
+         patch("gradio.Row", CapturingDummyBlock), \
+         patch("gradio.Column", CapturingDummyBlock), \
+         patch("gradio.Group", CapturingDummyBlock), \
+         patch("gradio.Checkbox", CapturingDummyBlock), \
+         patch("gradio.Button", CapturingDummyBlock), \
+         patch("gradio.Markdown", CapturingDummyBlock), \
+         patch("gradio.State", CapturingDummyBlock), \
+         patch("gradio.Textbox", CapturingDummyBlock), \
+         patch("gradio.Dropdown", CapturingDummyBlock), \
+         patch("gradio.Tabs", CapturingDummyBlock), \
+         patch("gradio.Tab", CapturingDummyBlock), \
+         patch("gradio.Blocks.launch"):
+        from scripts.process_sorted_emails import run_gradio_gui
+
+        run_gradio_gui(controller, tmp_path)
+        mail_file = tmp_path / "mail.msg"
+        mail_file.write_text("dummy", encoding="utf-8")
+        mails = [
+            {
+                "lastname": "Mustermann",
+                "class": "Other",
+                "folder": "Inbox",
+                "path": str(mail_file),
+                "suggested_action": "Nutze Skill",
+            }
+        ]
+        captured_funcs["render_tab2"](mails)
+        handle_tab2_process = click_handlers["handle_tab2_process"]
+
+        _, msg = handle_tab2_process(
+            mails,
+            "Other",
+            "Nutze Skill",
+            False,
+            "",
+            "Labor-Schließberechtigung",
+        )
+
+    controller.execute_mail_skill.assert_called_once()
+    assert "Skill ausgeführt" in msg
 
 
 def test_relocate_remaining_partial_failure(tmp_path):
