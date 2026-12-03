@@ -493,7 +493,7 @@ def _coerce_event_payload(payload: Any, default: str = "") -> str:
         for key in ("value", "modelValue", "model-value", "inputValue", "label"):
             if key in payload:
                 return _coerce_event_payload(payload.get(key), default)
-        for key in ("detail", "target"):
+        for key in ("args", "detail", "target"):
             if key in payload:
                 nested_value = _coerce_event_payload(payload.get(key), default)
                 if nested_value != default:
@@ -505,6 +505,17 @@ def _coerce_event_payload(payload: Any, default: str = "") -> str:
             if item_value != default:
                 return item_value
         return default
+
+    payload_value = getattr(payload, "value", None)
+    if payload_value is not None:
+        return _coerce_event_payload(payload_value, default)
+
+    payload_args = getattr(payload, "args", None)
+    if payload_args is not None:
+        payload_args_value = _coerce_event_payload(payload_args, default)
+        if payload_args_value != default:
+            return payload_args_value
+
     return default
 
 
@@ -512,9 +523,9 @@ def _extract_event_text(event: Any, default: str = "") -> str:
     """Liest den Textwert aus NiceGUI-Events oder direkten String-Parametern.
 
     NiceGUI liefert bei ``update:model-value`` je nach Version und Komponente
-    entweder direkt den Wert, ein Objekt mit ``value`` oder ein
-    ``GenericEventArguments``-Objekt mit ``args``. Diese Hilfsfunktion hält die
-    Callback-Logik unabhängig von diesen Varianten.
+    entweder direkt den Wert, ein Objekt mit ``value``, ein
+    ``GenericEventArguments``-Objekt mit ``args`` oder den Wert am ``sender``.
+    Diese Hilfsfunktion hält die Callback-Logik unabhängig von diesen Varianten.
 
     Args:
         event (Any): Eventobjekt oder direkter Textwert.
@@ -534,7 +545,14 @@ def _extract_event_text(event: Any, default: str = "") -> str:
 
     args = getattr(event, "args", None)
     if args is not None:
-        return _coerce_event_payload(args, default)
+        args_value = _coerce_event_payload(args, default)
+        if args_value != default:
+            return args_value
+
+    sender = getattr(event, "sender", None)
+    sender_value = getattr(sender, "value", None)
+    if sender_value is not None:
+        return _coerce_event_payload(sender_value, default)
 
     return _coerce_event_payload(event, default)
 
@@ -1037,7 +1055,7 @@ class EmailClassApp:
         Args:
             event (Any): Event-Objekt der Select-Komponente.
         """
-        selected_val = event.value if hasattr(event, 'value') else event
+        selected_val = _extract_event_text(event).strip()
         self.selected_class = selected_val or ""
 
         if not self.selected_class:
@@ -1301,7 +1319,8 @@ class EmailClassApp:
 
     async def perform_search(self) -> None:
         """Führt die E-Mail-Suche asynchron über die EmailSearchEngine aus."""
-        query = (self.search_input.value if self.search_input else "").strip()
+        query_value = self.search_input.value if self.search_input else ""
+        query = _extract_event_text(query_value).strip()
         if not query:
             safe_notify("Bitte einen Suchbegriff eingeben.", type='warning')
             return

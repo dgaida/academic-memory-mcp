@@ -115,11 +115,16 @@ def test_extract_event_text_supports_nicegui_event_shapes() -> None:
     list_args_event = MagicMock()
     list_args_event.value = None
     list_args_event.args = [{"value": "  Kolloquium  "}]
+    sender_event = MagicMock()
+    sender_event.value = None
+    sender_event.args = []
+    sender_event.sender.value = "  Suche  "
 
     assert _extract_event_text("  Klausur  ") == "  Klausur  "
     assert _extract_event_text(value_event) == "  Bachelor  "
     assert _extract_event_text(args_event) == "  Master  "
     assert _extract_event_text(list_args_event) == "  Kolloquium  "
+    assert _extract_event_text(sender_event) == "  Suche  "
 
 
 def test_open_file_and_explorer(tmp_path: Path) -> None:
@@ -195,6 +200,31 @@ async def test_immediate_steckbrief_display(tmp_path: Path) -> None:
         # Hintergrund-Task aufrufen und prüfen ob er aktualisiert
         await app._update_appointment_steckbrief_background(email_addr)
         assert "Aktualisiert: Ja" in app.app_steckbrief_markdown.set_content.call_args[0][0]
+
+
+@pytest.mark.asyncio
+async def test_search_uses_event_value_from_search_input(tmp_path: Path) -> None:
+    """Testet, dass perform_search auch Eventobjekte als Suchfeldwert akzeptiert.
+
+    Args:
+        tmp_path (Path): Temporärer Pfad.
+    """
+    app = EmailClassApp()
+    app.status_label = MagicMock()
+    app.search_input = MagicMock()
+    app.search_input.value = {"value": "Klausur"}
+    app.search_inbox_table = MagicMock()
+    app.search_sent_table = MagicMock()
+    app.tab3_inbox_label = MagicMock()
+    app.tab3_sent_label = MagicMock()
+
+    mock_engine = MagicMock()
+    mock_engine.search.return_value = []
+
+    with patch.object(GUITools, "engine", return_value=mock_engine):
+        await app.perform_search()
+
+    mock_engine.search.assert_called_once_with("Klausur")
 
 
 @pytest.mark.asyncio
