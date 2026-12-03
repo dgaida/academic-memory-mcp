@@ -4,10 +4,10 @@ Dieser Skill erzeugt eine E-Mail an den zuständigen TH-Köln-Mitarbeiter, um St
 
 ## Konfiguration
 
-- Standard-Empfänger: `TODO_MITARBEITER_EMAIL`
-- Standard-Anrede: `Guten Tag Herr X,`
-- Raum: `1.242`
-- Transponder: `66`
+- Standard-Empfänger: `TODO_MITARBEITER_EMAIL`  
+- Standard-Anrede: `Guten Tag Herr X,`  
+- Raum: `1.242`  
+- Transponder: `66`  
 
 ## Auslöser
 
@@ -15,10 +15,10 @@ Nutze diesen Skill, wenn eine eingehende E-Mail sinngemäß um eine Schließbere
 
 Typische Formulierungen:
 
-- „Ich benötige eine Schließberechtigung für Ihr Labor.“
-- „Könnten Sie mich für Raum 1.242 freischalten lassen?“
-- „Bitte geben Sie folgenden Studierenden eine Schließberechtigung …“
-- „Für das Projekt benötigen wir Zugang zum Labor.“
+- „Ich benötige eine Schließberechtigung für Ihr Labor.“  
+- „Könnten Sie mich für Raum 1.242 freischalten lassen?“  
+- „Bitte geben Sie folgenden Studierenden eine Schließberechtigung …“  
+- „Für das Projekt benötigen wir Zugang zum Labor.“  
 
 ## Ziel der Antwort
 
@@ -28,28 +28,28 @@ Die Studierenden, für die die Schließberechtigung beantragt wird, müssen in *
 
 ## Ermittlung der Studierenden
 
-1. Analysiere die aktuelle E-Mail vollständig.
-2. Ermittle alle Studierenden, für die eine Schließberechtigung beantragt wird:
-   - Wenn nur der Absender fragt und keine andere Person genannt wird, ist der Absender die betroffene Person.
-   - Wenn eine einzelne andere Person genannt wird, ist diese Person aufzunehmen.
-   - Wenn mehrere Studierende mit Namen und/oder E-Mail-Adressen genannt werden, sind alle aufzunehmen.
-3. Nutze erkennbare Namen und E-Mail-Adressen aus:
-   - Absenderadresse,
-   - Mailtext,
-   - Signatur,
-   - Listen/Aufzählungen,
-   - CC-Feld der ursprünglichen Mail, sofern dort Studierende genannt sind.
-4. Setze alle bekannten studentischen E-Mail-Adressen in CC.
-5. Wenn für eine genannte Person keine E-Mail-Adresse erkennbar ist, nenne den Namen trotzdem im Mailtext, aber setze keine erfundene Adresse in CC.
-6. Erfinde keine Studierenden, Matrikelnummern oder E-Mail-Adressen.
+1. Analysiere die aktuelle E-Mail vollständig.  
+2. Ermittle alle Studierenden, für die eine Schließberechtigung beantragt wird:  
+   - Wenn nur der Absender fragt und keine andere Person genannt wird, ist der Absender die betroffene Person.  
+   - Wenn eine einzelne andere Person genannt wird, ist diese Person aufzunehmen.  
+   - Wenn mehrere Studierende mit Namen und/oder E-Mail-Adressen genannt werden, sind alle aufzunehmen.  
+3. Nutze erkennbare Namen und E-Mail-Adressen aus:  
+   - Absenderadresse,  
+   - Mailtext,  
+   - Signatur,  
+   - Listen/Aufzählungen,  
+   - CC-Feld der ursprünglichen Mail, sofern dort Studierende genannt sind.  
+4. Setze alle bekannten studentischen E-Mail-Adressen in CC.  
+5. Wenn für eine genannte Person keine E-Mail-Adresse erkennbar ist, nenne den Namen trotzdem im Mailtext, aber setze keine erfundene Adresse in CC.  
+6. Erfinde keine Studierenden, Matrikelnummern oder E-Mail-Adressen.  
 
 ## Stil und Ton
 
-- Sprache: Deutsch.
-- Kurz, sachlich und höflich.
-- Keine ausführliche Begründung.
-- Keine Analyse oder Meta-Kommentare im Mailtext.
-- Signatur nur mit Grußformel; die Outlook-Signatur wird später automatisch ergänzt.
+- Sprache: Deutsch.  
+- Kurz, sachlich und höflich.  
+- Keine ausführliche Begründung.  
+- Keine Analyse oder Meta-Kommentare im Mailtext.  
+- Signatur nur mit Grußformel; die Outlook-Signatur wird später automatisch ergänzt.  
 
 ## Gewünschter Mailtext
 
@@ -91,7 +91,7 @@ Viele Grüße,
 
 Regeln für das Ausgabeformat:
 
-- `TO:` enthält genau die Mitarbeiteradresse aus der Konfiguration.
-- `CC:` enthält eine Semikolon-getrennte Liste der Studierenden-E-Mail-Adressen; leer lassen, wenn keine Adresse ermittelbar ist.
-- `BETREFF:` soll kurz sein, bevorzugt `Schließberechtigung Raum 1.242`.
-- Nach `TEXT:` folgt ausschließlich der fertige Mailtext.
+- `TO:` enthält genau die Mitarbeiteradresse aus der Konfiguration.  
+- `CC:` enthält eine Semikolon-getrennte Liste der Studierenden-E-Mail-Adressen; leer lassen, wenn keine Adresse ermittelbar ist.  
+- `BETREFF:` soll kurz sein, bevorzugt `Schließberechtigung Raum 1.242`.  
+- Nach `TEXT:` folgt ausschließlich der fertige Mailtext.  
