@@ -140,6 +140,67 @@ def test_execute_action_reply(mock_controller_deps, tmp_path):
             res = controller.execute_action(0, tmp_path / "mail.msg", {"lastname": "Mustermann"})
             assert "Outlook Entwurf erstellt" in res
 
+def test_execute_mail_skill_labor_access(mock_controller_deps, tmp_path):
+    """Testet die Skill-Ausführung für Labor-Schließberechtigungen.
+
+    Args:
+        mock_controller_deps: Fixture mit gemockten Controller-Abhängigkeiten.
+        tmp_path: Pytest Fixture für ein temporäres Verzeichnis.
+
+    Returns:
+        None
+    """
+    controller, _ = mock_controller_deps
+    mail_path = tmp_path / "mail.msg"
+    mail_path.write_text("content", encoding="utf-8")
+    skill_response = (
+        "TO: mitarbeiter@th-koeln.de\n"
+        "CC: max.mustermann@smail.th-koeln.de\n"
+        "BETREFF: Schließberechtigung Raum 1.242\n"
+        "TEXT:\n"
+        "Guten Tag Herr X,\n\n"
+        "bitte geben Sie Max Mustermann auch eine Schließberechtigung für den Raum 1.242 "
+        "(Transponder 66). Danke!\n\n"
+        "Viele Grüße,"
+    )
+    details = {
+        "from_email": "max.mustermann@smail.th-koeln.de",
+        "from_name": "Max Mustermann",
+        "to": [],
+        "cc": [],
+        "subject": "Schließberechtigung",
+    }
+
+    with patch.object(
+        controller.mail_parser,
+        "parse",
+        return_value="Bitte Schließberechtigung für Max Mustermann.",
+    ), patch.object(
+        controller.mail_parser,
+        "extract_latest_message",
+        return_value="Bitte Schließberechtigung für Max Mustermann.",
+    ), patch.object(
+        controller.mail_parser,
+        "get_email_details",
+        return_value=details,
+    ), patch.object(
+        controller.agent,
+        "chat",
+        return_value=skill_response,
+    ), patch("email_classifier.controller.create_outlook_draft", return_value=True) as mock_draft:
+        result = controller.execute_mail_skill(
+            "Labor-Schließberechtigung",
+            mail_path,
+            {"lastname": "Mustermann"},
+        )
+
+    assert "Outlook Entwurf per Skill erstellt" in result
+    mock_draft.assert_called_once()
+    call_kwargs = mock_draft.call_args.kwargs
+    assert call_kwargs["recipient"] == "mitarbeiter@th-koeln.de"
+    assert call_kwargs["cc"] == ["max.mustermann@smail.th-koeln.de"]
+
+
 def test_generate_reply_archive(mock_controller_deps, tmp_path):
     """Test function docstring."""
     controller, _ = mock_controller_deps
