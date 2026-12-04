@@ -360,10 +360,12 @@ class PersonProfiler:
         return current_profile
 
     def update_profile(self, email_address: str) -> Optional[str]:
-        """Aktualisiert den Steckbrief einer Person, falls neue E-Mails vorhanden sind.
+        """Aktualisiert den Steckbrief einer Person und validiert die Anrede.
 
         Dabei werden nur E-Mails berücksichtigt, die sowohl noch nicht in der Tracking-Datenbank
         erfasst sind als auch ein neueres Datum als die Steckbrief-Datei selbst haben.
+        Die bevorzugte Anrede wird bei jedem Aufruf anhand der neuesten direkten E-Mails
+        geprüft, damit ein späterer Wechsel von Sie zu Du zuverlässig im Steckbrief landet.
 
         Für den Tool-Nutzer (user.yaml) wird der Steckbrief nur aus dem Wissensgraphen
         und der Konfiguration aktualisiert, nicht aus E-Mails.
@@ -384,17 +386,30 @@ class PersonProfiler:
             return self.generate_profile(email_address, force_update=True)
 
         existing_profile = profile_file.read_text(encoding="utf-8")
+        sources_section = ""
 
         # Bestimme das Alter des aktuellen Steckbriefs
         profile_mtime = datetime.fromtimestamp(profile_file.stat().st_mtime, tz=timezone.utc)
 
         # Bestehende Quellen entfernen, damit sie nicht in den Prompt gelangen
         if "## Quellen" in existing_profile:
-            existing_profile = existing_profile.split("## Quellen")[0].strip()
+            profile_body, profile_sources = existing_profile.split("## Quellen", 1)
+            existing_profile = profile_body.strip()
+            sources_section = "\n\n## Quellen" + profile_sources
 
         processed_files = self.profile_store.get_processed_filenames(email_address)
         
         all_emails = self.find_emails_for_address(email_address)
+        existing_honorific = self._extract_honorific_preference(existing_profile)
+        if all_emails:
+            latest_honorific = self._determine_honorific(all_emails, email_address)
+            honorific_updated_profile = self._set_honorific_preference(existing_profile, latest_honorific)
+            honorific_changed = existing_honorific != latest_honorific
+        else:
+            latest_honorific = existing_honorific or "Sie"
+            honorific_updated_profile = existing_profile
+            honorific_changed = False
+        profile_with_updated_honorific = honorific_updated_profile + sources_section
 
         # Filtern:
         # 1. Nicht bereits verarbeitet (Tracking DB)
@@ -421,14 +436,21 @@ class PersonProfiler:
 
         if not new_emails:
             logger.info(f"Keine neuen E-Mails für {email_address} nach dem {profile_mtime} gefunden.")
+            if honorific_changed:
+                logger.info(
+                    f"Aktualisiere Anrede im Steckbrief für {email_address}: "
+                    f"{existing_honorific or 'nicht gesetzt'} -> {latest_honorific}"
+                )
+                profile_file.write_text(profile_with_updated_honorific, encoding="utf-8")
+                return profile_with_updated_honorific
             return existing_profile
 
         logger.info(f"{len(new_emails)} neue E-Mails für {email_address} nach dem {profile_mtime} gefunden. Aktualisiere Steckbrief...")
         
         kg_context = self._get_knowledge_graph_context(email_address)
         batches = self.create_batches(new_emails)
-        current_profile = existing_profile
-        honorific = self._determine_honorific(all_emails, email_address)
+        current_profile = honorific_updated_profile
+        honorific = latest_honorific
 
         for i, batch in enumerate(batches):
             logger.info(f"Verarbeite Update-Batch {i+1}/{len(batches)} für {email_address}")
@@ -476,6 +498,59 @@ class PersonProfiler:
             Optional[str]: Steckbrief-Inhalt.
         """
         return self.update_profile(email_address)
+
+    def _extract_honorific_preference(self, profile: Optional[str]) -> Optional[str]:
+        """Extrahiert die bevorzugte Anrede (Du/Sie) aus einem Steckbrief.
+
+        Args:
+            profile (Optional[str]): Der Steckbrief-Inhalt in Markdown.
+
+        Returns:
+            Optional[str]: "Du", "Sie" oder None, falls nicht gefunden.
+        """
+        if not profile:
+            return None
+
+        match = re.search(r"\bBevorzugte\s+Anrede\s*[:\-]?\s*(Du|Sie)\b", profile, re.IGNORECASE)
+        if match:
+            return match.group(1).capitalize()
+
+        match = re.search(r"\bAnrede\s*[:\-]?\s*(Du|Sie)\b", profile, re.IGNORECASE)
+        if match:
+            return match.group(1).capitalize()
+
+        return None
+
+    def _set_honorific_preference(self, profile: str, honorific_preference: str) -> str:
+        """Setzt oder ergänzt die bevorzugte Anrede in einem Steckbrief.
+
+        Args:
+            profile (str): Der Steckbrief-Inhalt in Markdown.
+            honorific_preference (str): Neue bevorzugte Anrede, "Du" oder "Sie".
+
+        Returns:
+            str: Steckbrief-Inhalt mit aktualisierter bevorzugter Anrede.
+        """
+        if re.search(r"\bBevorzugte\s+Anrede\s*[:\-]?", profile, re.IGNORECASE):
+            return re.sub(
+                r"(\bBevorzugte\s+Anrede\s*[:\-]?\s*)[^\n]*",
+                rf"\g<1>{honorific_preference}",
+                profile,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+
+        lines = profile.split("\n")
+        inserted = False
+        new_lines = []
+        for line in lines:
+            new_lines.append(line)
+            if not inserted and re.search(r"\bGeschlecht\b|\bRolle\b|\bE-Mailadresse\b", line, re.IGNORECASE):
+                new_lines.append(f"- Bevorzugte Anrede: {honorific_preference}")
+                inserted = True
+        if not inserted:
+            new_lines.insert(0, f"- Bevorzugte Anrede: {honorific_preference}")
+        return "\n".join(new_lines)
 
     def _extract_gender(self, profile: Optional[str]) -> Optional[str]:
         """Extrahiert das Geschlecht (Herr/Frau) aus dem Steckbrief.
