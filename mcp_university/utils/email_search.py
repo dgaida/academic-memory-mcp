@@ -227,6 +227,7 @@ class EmailSearchEngine:
 
         indexed_paths = {item["path"] for item in self.index} if not force else set()
         new_index = self.index if not force else []
+        index_changed = force
 
         for base_path in search_paths:
             for file_path in base_path.rglob("*"):
@@ -267,16 +268,38 @@ class EmailSearchEngine:
                             "email_class": email_class
                         })
                         indexed_paths.add(path_str)
+                        index_changed = True
                     except Exception as e:
                         logger.error(f"Fehler beim Indizieren von {file_path}: {e}")
 
         self.index = new_index
-        self._save_cache()
-        # Aktualisiere Vorschlags-Cache mit den neuen Elementen
-        self._add_index_elements_to_suggestions()
-        self._save_suggestions_cache()
-        # Neuaufbau des Recent-Emails-Caches nach Index-Update
-        self._build_recent_emails_cache()
+        if index_changed:
+            self._save_cache()
+            # Aktualisiere Vorschlags-Cache mit den neuen Elementen
+            self._add_index_elements_to_suggestions()
+            self._save_suggestions_cache()
+            # Neuaufbau des Recent-Emails-Caches nach Index-Update
+            self._build_recent_emails_cache()
+        elif not self._recent_emails_cache and self.index:
+            self._build_recent_emails_cache()
+        else:
+            logger.debug("Index unverändert; Cache-Dateien bleiben bestehen.")
+
+    def _ensure_index_current(self) -> None:
+        """Aktualisiert den Index inkrementell vor interaktiven Lesezugriffen.
+
+        Die NiceGUI-Ansichten lesen aus dem In-Memory-Index und den daraus
+        vorberechneten Recent-Caches. Ohne diese Aktualisierung werden neu
+        hinzugekommene ``.msg``- oder ``.eml``-Dateien erst nach einem externen
+        Indexlauf sichtbar.
+
+        Returns:
+            None
+        """
+        try:
+            self.update_index(force=False)
+        except Exception as error:
+            logger.warning(f"Automatische Index-Aktualisierung übersprungen: {error}")
 
     def search(self, query: str) -> List[Dict[str, Any]]:
         """Sucht nach E-Mails im Index.
@@ -289,6 +312,8 @@ class EmailSearchEngine:
         """
         if not query:
             return []
+
+        self._ensure_index_current()
 
         # Neuen Suchbegriff zum Cache hinzufügen
         stripped_query = query.strip()
@@ -454,6 +479,7 @@ class EmailSearchEngine:
         Returns:
             List[str]: Liste der Klassennamen.
         """
+        self._ensure_index_current()
         classes = set()
 
         # 1. Aus den indizierten E-Mails sammeln
@@ -494,6 +520,7 @@ class EmailSearchEngine:
         Returns:
             List[Dict[str, Any]]: Liste von Dicts mit 'email', 'name', 'count'.
         """
+        self._ensure_index_current()
         user_emails = {e.lower() for e in self.config.user.emails} if self.config and self.config.user and self.config.user.emails else set()
 
         addr_map: Dict[str, Dict[str, Any]] = {}
@@ -559,6 +586,7 @@ class EmailSearchEngine:
         if not email_class or not email_address:
             return [], []
 
+        self._ensure_index_current()
         addr_lower = email_address.strip().lower()
         inbox_mails = []
         sent_mails = []
@@ -620,6 +648,7 @@ class EmailSearchEngine:
         if not email_class:
             return [], []
 
+        self._ensure_index_current()
         cached = self._recent_emails_cache.get(email_class, {"inbox": [], "sent": []})
         return cached["inbox"][:limit], cached["sent"][:limit]
 
@@ -730,6 +759,8 @@ class EmailSearchEngine:
         """
         if not partial_query or len(partial_query) < 2:
             return []
+
+        self._ensure_index_current()
 
         partial_query_lower = partial_query.lower()
         partial_query_norm = self._normalize(partial_query)
