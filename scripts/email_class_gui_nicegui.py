@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Dict, Any, Optional, List
 from datetime import datetime, timedelta
 
-from nicegui import ui, run
+from nicegui import app as nicegui_app, ui, run
 
 from mcp_university.config import get_config
 from mcp_university.utils.email_search import EmailSearchEngine
@@ -185,6 +185,13 @@ def safe_notify(message: str, type: str = 'info', position: str = 'bottom-right'
         ui.notify(message, type=type, position=position)
     except Exception:
         pass
+
+
+def request_shutdown() -> None:
+    """Beendet den NiceGUI-Server kontrolliert aus der Benutzeroberfläche heraus."""
+    logger.info("Beenden der NiceGUI-Oberfläche wurde angefordert.")
+    safe_notify("Die Anwendung wird beendet …", type='info')
+    nicegui_app.shutdown()
 
 
 def open_in_outlook(filepath: str) -> str:
@@ -698,6 +705,11 @@ class EmailClassApp:
                 ).classes('w-72 bg-white rounded').props('dense outlined clearable')
 
                 ui.dark_mode().bind_value(ui.switch('Dark', value=False).classes('text-white text-xs'))
+                ui.button(
+                    'Beenden',
+                    icon='power_settings_new',
+                    on_click=request_shutdown
+                ).props('flat color=red-2').classes('text-white')
 
         # Tabs Navigation mit 4 Reitern
         with ui.tabs().classes('w-full border-b bg-slate-50') as tabs:
@@ -1825,13 +1837,16 @@ def main() -> None:
         f"Starte NiceGUI-Interface (native={args.native}, port={args.port})..."
     )
 
-    ui.run(
-        title="Academic Memory — E-Mail & Termin-Zentrale",
-        native=args.native,
-        port=args.port,
-        reload=not args.no_reload,
-        window_size=(1400, 900) if args.native else None
-    )
+    try:
+        ui.run(
+            title="Academic Memory — E-Mail & Termin-Zentrale",
+            native=args.native,
+            port=args.port,
+            reload=not args.no_reload,
+            window_size=(1400, 900) if args.native else None
+        )
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        logger.info("NiceGUI-Interface wurde durch Benutzerabbruch beendet.")
 
 
 if __name__ in {"__main__", "__mp_main__"}:
