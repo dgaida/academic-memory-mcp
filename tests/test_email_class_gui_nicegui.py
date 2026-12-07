@@ -12,6 +12,9 @@ from scripts.email_class_gui_nicegui import (
     get_class_from_title,
     open_file,
     open_in_explorer,
+    format_steckbrief_markdown,
+    resolve_folder_path,
+    open_folder_endpoint,
     EmailClassApp,
     GUITools,
     _extract_event_text,
@@ -272,3 +275,86 @@ async def test_search_functionality(tmp_path: Path) -> None:
         assert app.search_inbox_table.rows[0]["subject"] == "Frage zur Klausur"
         assert len(app.search_sent_table.rows) == 1
         assert app.search_sent_table.rows[0]["subject"] == "Antwort Klausur"
+
+
+def test_format_steckbrief_markdown_preserves_underscores_and_backslashes() -> None:
+    """Testet, dass Unterstriche und Backslashes in Quellen-Pfaden nicht von Markdown verschluckt werden."""
+    import markdown2
+
+    raw_path = (
+        r"D:\TH_Koeln\PAV\EMailArchiv\Studierende\Anerkennung\2023_24_WS\Studium-Gm\SentItems"
+    )
+    quoted_url = (
+        "/open-folder?path="
+        "D%3A%5CTH_Koeln%5CPAV%5CEMailArchiv%5CStudierende%5CAnerkennung%5C2023_24_WS%5CStudium-Gm%5CSentItems"
+    )
+    tricky_path = r"D:\_Hidden\*Star*\Test[1]\2023_24_WS\SentItems"
+    md = (
+        "## Quellen\n"
+        "- Wissensgraph\n"
+        f"- Ordner: [{raw_path}]({quoted_url})\n"
+        f"- Ordner: [{tricky_path}](/open-folder?path=X)\n"
+    )
+
+    formatted = format_steckbrief_markdown(md)
+    rendered_html = markdown2.markdown(
+        formatted,
+        extras=["fenced-code-blocks", "tables", "code-friendly"],
+    )
+
+    assert "<em>" not in rendered_html
+    assert f'href="{quoted_url}"' in rendered_html
+    assert f">{raw_path}</a>" in rendered_html
+    assert f">{tricky_path}</a>" in rendered_html
+
+
+def test_resolve_folder_path_handles_encoded_and_decoded_paths(tmp_path: Path) -> None:
+    """Testet die Auflösung sowohl dekodierter als auch URL-kodierter Ordnerpfade.
+
+    Args:
+        tmp_path (Path): Temporärer Pfad.
+    """
+    import urllib.parse
+
+    target_dir = tmp_path / "2023_24_WS" / "Studium-Gm" / "SentItems"
+    target_dir.mkdir(parents=True)
+
+    assert resolve_folder_path(str(target_dir)) == target_dir
+    encoded = urllib.parse.quote(str(target_dir))
+    assert resolve_folder_path(encoded) == target_dir
+    assert resolve_folder_path(str(tmp_path / "does_not_exist")) is None
+    assert resolve_folder_path("") is None
+
+
+def test_open_folder_endpoint_opens_explorer_and_handles_missing(tmp_path: Path) -> None:
+    """Testet den FastAPI-Endpunkt /open-folder für gültige und ungültige Ordnerpfade.
+
+    Args:
+        tmp_path (Path): Temporärer Pfad.
+    """
+    import urllib.parse
+    from fastapi.testclient import TestClient
+    from nicegui import app as nicegui_app
+
+    target_dir = tmp_path / "TH_Koeln" / "2023_24_WS" / "SentItems"
+    target_dir.mkdir(parents=True)
+
+    client = TestClient(nicegui_app)
+    encoded_path = urllib.parse.quote(str(target_dir))
+
+    with patch("scripts.email_class_gui_nicegui.open_in_explorer", return_value=f"Ordner geöffnet: {target_dir}") as mock_open:
+        response = client.get(f"/open-folder?path={encoded_path}")
+        assert response.status_code == 200
+        assert "Ordner im Explorer" in response.text
+        mock_open.assert_called_once_with(str(target_dir))
+
+    with patch("scripts.email_class_gui_nicegui.open_in_explorer") as mock_open_missing:
+        missing_resp = client.get("/open-folder?path=" + urllib.parse.quote(str(tmp_path / "missing")))
+        assert missing_resp.status_code == 404
+        assert "Ordner nicht gefunden" in missing_resp.text
+        mock_open_missing.assert_not_called()
+
+    # Direktaufruf ebenfalls prüfen
+    with patch("scripts.email_class_gui_nicegui.open_in_explorer", return_value=f"Ordner geöffnet: {target_dir}"):
+        direct_resp = open_folder_endpoint(str(target_dir))
+        assert direct_resp.status_code == 200

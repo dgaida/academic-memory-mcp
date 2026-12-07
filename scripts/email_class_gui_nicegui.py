@@ -6,17 +6,20 @@ Hintergrund-Tasks zur Aktualisierung sowie optionalen nativen Windows-Desktop-Mo
 """
 
 import os
+import html
 import platform
 import subprocess
 import logging
 import argparse
 import re
+import urllib.parse
 import yaml
 import asyncio
 from pathlib import Path
 from typing import Dict, Any, Optional, List
 from datetime import datetime, timedelta
 
+from fastapi.responses import HTMLResponse
 from nicegui import app as nicegui_app, ui, run
 
 from mcp_university.config import get_config
@@ -283,6 +286,131 @@ def open_file(filepath: str) -> str:
         err = f"Fehler beim Öffnen: {exc}"
         logger.error(err)
         return err
+
+
+OPEN_FOLDER_LINK_RE = re.compile(r'\[([^\n]+?)\]\((/open-folder\?[^)\s]+)\)')
+
+
+def _escape_markdown_link_label(label: str) -> str:
+    """Maskiert Markdown-Sonderzeichen im Link-Text, damit Pfade unverfälscht bleiben.
+
+    Args:
+        label (str): Ursprünglicher Link-Text (z. B. ein Windows-Ordnerpfad).
+
+    Returns:
+        str: Für Markdown2 sicher maskierter Link-Text.
+    """
+    if label.startswith("`") and label.endswith("`") and len(label) >= 2:
+        return label
+    for special_char in ("\\", "_", "*", "`", "[", "]"):
+        label = label.replace(special_char, f"\\{special_char}")
+    return label
+
+
+def format_steckbrief_markdown(content: str) -> str:
+    """Bereitet Steckbrief-Markdown für NiceGUI (markdown2) auf.
+
+    Maskiert Sonderzeichen wie ``\\`` und ``_`` in ``/open-folder``-Quellenlinks,
+    damit Ordnerpfade (z. B. ``D:\\TH_Koeln\\2023_24_WS``) vollständig mit allen
+    Unterstrichen und Backslashes dargestellt werden.
+
+    Args:
+        content (str): Roher Markdown-Inhalt des Steckbriefs.
+
+    Returns:
+        str: Für die NiceGUI-Darstellung aufbereiteter Markdown-Text.
+    """
+    if not content or "/open-folder?" not in content:
+        return content
+    return OPEN_FOLDER_LINK_RE.sub(
+        lambda match: f"[{_escape_markdown_link_label(match.group(1))}]({match.group(2)})",
+        content,
+    )
+
+
+def resolve_folder_path(raw_path: str) -> Optional[Path]:
+    """Löst einen URL-übergebenen Ordnerpfad robust in ein existierendes ``Path``-Objekt auf.
+
+    Args:
+        raw_path (str): Übergebener Pfad (bereits dekodiert oder noch URL-kodiert).
+
+    Returns:
+        Optional[Path]: Aufgelöster Pfad falls existent, sonst ``None``.
+    """
+    if not raw_path or not raw_path.strip():
+        return None
+
+    cleaned = raw_path.strip()
+    candidates = [cleaned]
+    unquoted = urllib.parse.unquote(cleaned)
+    if unquoted != cleaned:
+        candidates.append(unquoted)
+
+    for candidate in candidates:
+        path_obj = Path(candidate)
+        if path_obj.exists():
+            return path_obj
+    return None
+
+
+@nicegui_app.get("/open-folder")
+def open_folder_endpoint(path: str = "") -> HTMLResponse:
+    """FastAPI-Endpunkt zum Öffnen eines Quellenordners im nativen Datei-Explorer.
+
+    Args:
+        path (str): Absoluter (ggf. URL-kodierter) Pfad zum Zielordner.
+
+    Returns:
+        HTMLResponse: HTML-Antwort mit Erfolgs- oder Fehlermeldung.
+    """
+    resolved_path = resolve_folder_path(path)
+    display_path = html.escape(urllib.parse.unquote(path) if path else "")
+
+    if not resolved_path:
+        logger.warning(f"Ordner für /open-folder nicht gefunden: {path}")
+        html_content = f"""
+        <html>
+        <head><title>Ordner nicht gefunden</title></head>
+        <body style="font-family: Arial, sans-serif; text-align: center; padding: 40px;">
+            <h3 style="color: #b91c1c;">Ordner nicht gefunden!</h3>
+            <p>Der Pfad existiert nicht oder ist ung&uuml;ltig:</p>
+            <p><code>{display_path}</code></p>
+            <button onclick="window.close()">Fenster schlie&szlig;en</button>
+            <a href="/" style="margin-left: 12px;">Zur&uuml;ck zur App</a>
+        </body>
+        </html>
+        """
+        return HTMLResponse(content=html_content, status_code=404)
+
+    result = open_in_explorer(str(resolved_path))
+    escaped_resolved = html.escape(str(resolved_path))
+    if result.startswith("Fehler"):
+        html_content = f"""
+        <html>
+        <head><title>Fehler beim &Ouml;ffnen</title></head>
+        <body style="font-family: Arial, sans-serif; text-align: center; padding: 40px;">
+            <h3 style="color: #b91c1c;">Fehler beim &Ouml;ffnen des Ordners</h3>
+            <p><code>{escaped_resolved}</code></p>
+            <p>{html.escape(result)}</p>
+            <button onclick="window.close()">Fenster schlie&szlig;en</button>
+            <a href="/" style="margin-left: 12px;">Zur&uuml;ck zur App</a>
+        </body>
+        </html>
+        """
+        return HTMLResponse(content=html_content, status_code=500)
+
+    html_content = f"""
+    <html>
+    <head><title>Ordner ge&ouml;ffnet</title></head>
+    <body style="font-family: Arial, sans-serif; text-align: center; padding: 40px;">
+        <h3 style="color: #15803d;">Ordner im Explorer ge&ouml;ffnet</h3>
+        <p><code>{escaped_resolved}</code></p>
+        <button onclick="window.close()">Fenster schlie&szlig;en</button>
+        <a href="/" style="margin-left: 12px;">Zur&uuml;ck zur App</a>
+    </body>
+    </html>
+    """
+    return HTMLResponse(content=html_content, status_code=200)
 
 
 def extract_email(text: str) -> Optional[str]:
@@ -687,6 +815,23 @@ class EmailClassApp:
     def build_ui(self) -> None:
         """Erstellt die vollständige Benutzeroberfläche in NiceGUI."""
         ui.colors(primary='#1976D2', secondary='#26A69A', accent='#9C27B0')
+        ui.add_head_html("""
+        <script>
+        document.addEventListener('click', function(event) {
+            const link = event.target.closest('a[href^="/open-folder"]');
+            if (!link) return;
+            event.preventDefault();
+            const href = link.getAttribute('href');
+            fetch(href).then(function(response) {
+                if (!response.ok) {
+                    window.open(href, '_blank');
+                }
+            }).catch(function() {
+                window.open(href, '_blank');
+            });
+        });
+        </script>
+        """)
 
         with ui.header().classes('items-center justify-between bg-slate-800 text-white shadow-md px-6 py-2'):
             with ui.row().classes('items-center gap-3'):
@@ -859,7 +1004,8 @@ class EmailClassApp:
                             ).props('dense color=primary').classes('text-xs hidden')
 
                         self.steckbrief_markdown = ui.markdown(
-                            'Wähle links eine Person aus der Adressliste aus.'
+                            'Wähle links eine Person aus der Adressliste aus.',
+                            extras=['fenced-code-blocks', 'tables', 'code-friendly'],
                         ).classes('text-sm text-slate-700')
 
                     # E-Mail-Vorschau der Person
@@ -1044,7 +1190,8 @@ class EmailClassApp:
 
                         self.app_steckbrief_status = ui.label('').classes('text-xs text-slate-500 mb-2')
                         self.app_steckbrief_markdown = ui.markdown(
-                            'Wähle links einen Termin aus, um den Steckbrief anzuzeigen.'
+                            'Wähle links einen Termin aus, um den Steckbrief anzuzeigen.',
+                            extras=['fenced-code-blocks', 'tables', 'code-friendly'],
                         ).classes('text-sm text-slate-700')
 
                     # 2. Ordner-Zusammenfassung (.emails_summary.md)
@@ -1189,7 +1336,7 @@ class EmailClassApp:
             try:
                 content = profile_file.read_text(encoding="utf-8", errors="replace")
                 if self.steckbrief_markdown:
-                    self.steckbrief_markdown.set_content(content)
+                    self.steckbrief_markdown.set_content(format_steckbrief_markdown(content))
                 if self.steckbrief_btn:
                     self.steckbrief_btn.set_visibility(False)
             except Exception as e:
@@ -1268,7 +1415,7 @@ class EmailClassApp:
             )
             if profile_content:
                 if self.steckbrief_markdown:
-                    self.steckbrief_markdown.set_content(profile_content)
+                    self.steckbrief_markdown.set_content(format_steckbrief_markdown(profile_content))
                 if self.steckbrief_btn:
                     self.steckbrief_btn.set_visibility(False)
                 safe_notify(f"Steckbrief für {self.selected_address} erfolgreich erstellt!", type='positive')
@@ -1430,7 +1577,9 @@ class EmailClassApp:
         if existing_profile_content:
             # Sofort anzeigen!
             if self.app_steckbrief_markdown:
-                self.app_steckbrief_markdown.set_content(existing_profile_content)
+                self.app_steckbrief_markdown.set_content(
+                    format_steckbrief_markdown(existing_profile_content)
+                )
             if self.app_steckbrief_status:
                 self.app_steckbrief_status.set_text("Vorhandener Steckbrief sofort geladen. Prüfe im Hintergrund auf Aktualisierungen...")
             if self.app_steckbrief_spinner:
@@ -1547,7 +1696,9 @@ class EmailClassApp:
 
             if updated_content:
                 if self.app_steckbrief_markdown:
-                    self.app_steckbrief_markdown.set_content(updated_content)
+                    self.app_steckbrief_markdown.set_content(
+                        format_steckbrief_markdown(updated_content)
+                    )
                 if self.app_steckbrief_status:
                     self.app_steckbrief_status.set_text("✅ Steckbrief ist auf dem neuesten Stand.")
                 safe_notify(f"Steckbrief für {email} aktualisiert!", type='positive')
@@ -1577,7 +1728,9 @@ class EmailClassApp:
             content = await run.io_bound(profiler.generate_profile, self.app_participant_email, True)
             if content:
                 if self.app_steckbrief_markdown:
-                    self.app_steckbrief_markdown.set_content(content)
+                    self.app_steckbrief_markdown.set_content(
+                        format_steckbrief_markdown(content)
+                    )
                 if self.app_steckbrief_status:
                     self.app_steckbrief_status.set_text("✅ Steckbrief erfolgreich neu generiert.")
                 safe_notify("Steckbrief neu generiert!", type='positive')
