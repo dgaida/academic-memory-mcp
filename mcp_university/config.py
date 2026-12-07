@@ -1,4 +1,5 @@
 """Modul für die Konfiguration des MCP University Systems."""
+import logging
 import os
 
 # Configure Hugging Face Hub settings to prevent hangs and timeouts
@@ -8,20 +9,76 @@ if "HF_HUB_DOWNLOAD_TIMEOUT" not in os.environ:
     os.environ["HF_HUB_DOWNLOAD_TIMEOUT"] = "30"
 
 from pathlib import Path
+from urllib.parse import urljoin
+from urllib.request import urlopen
+
 from dotenv import load_dotenv
 from typing import List, Dict, Any, Type, TypeVar, Union
 import yaml
 from pydantic import BaseModel, model_validator
 
 T = TypeVar("T", bound=BaseModel)
+logger = logging.getLogger(__name__)
+
 
 class LLMConfig(BaseModel):
     """Konfiguration für das Large Language Model (Ollama)."""
     model: str = "gemma2:2b"
     temperature: float = 0.0
     base_url: str = "http://localhost:11434"
+    fallback_model: str | None = None
+    fallback_base_url: str | None = None
+    model2: str | None = None
+    base_url2: str | None = None
+    connection_timeout: float = 1.5
     num_ctx: int = 8192
     num_predict: int = 2048
+
+    @model_validator(mode="after")
+    def normalize_fallback_aliases(self) -> "LLMConfig":
+        """Normalisiert alte und neue Namen für die Ollama-Fallback-Konfiguration.
+
+        Returns:
+            LLMConfig: Normalisierte LLM-Konfiguration.
+        """
+        if self.fallback_model is None and self.model2:
+            self.fallback_model = self.model2
+        if self.fallback_base_url is None and self.base_url2:
+            self.fallback_base_url = self.base_url2
+        return self
+
+    def is_primary_available(self) -> bool:
+        """Prüft, ob der primäre Ollama-Server erreichbar ist.
+
+        Returns:
+            bool: True, wenn der primäre Ollama-Server antwortet.
+        """
+        tags_url = urljoin(str(self.base_url).rstrip("/") + "/", "api/tags")
+        try:
+            with urlopen(tags_url, timeout=self.connection_timeout):
+                return True
+        except Exception:
+            return False
+
+    def resolved_model(self) -> str:
+        """Gibt das aktive Ollama-Modell mit Fallback zurück.
+
+        Returns:
+            str: Modellname für den erreichbaren Ollama-Server.
+        """
+        if self.fallback_base_url and self.fallback_model and not self.is_primary_available():
+            return self.fallback_model
+        return self.model
+
+    def resolved_base_url(self) -> str:
+        """Gibt die aktive Ollama-Basis-URL mit Fallback zurück.
+
+        Returns:
+            str: Basis-URL des erreichbaren Ollama-Servers.
+        """
+        if self.fallback_base_url and not self.is_primary_available():
+            return self.fallback_base_url
+        return self.base_url
 
 class EmbeddingConfig(BaseModel):
     """Konfiguration für das Embedding-Modell."""
@@ -99,8 +156,35 @@ class Config:
         models_data = self._load_raw_yaml(config_dir / "models.yaml")
         self.calendar = CalendarConfig(**models_data.get("calendar", {}))
         self.llm = LLMConfig(**models_data.get("llm", {}))
+        self._resolve_llm_fallback()
         self.embeddings = EmbeddingConfig(**models_data.get("embeddings", {}))
         self.reranker = RerankerConfig(**models_data.get("reranker", {}))
+
+    def _resolve_llm_fallback(self) -> None:
+        """Schaltet bei nicht erreichbarer primärer Ollama-URL auf den lokalen Fallback um.
+
+        Returns:
+            None
+        """
+        if not self.llm.fallback_base_url:
+            return
+        if self.llm.is_primary_available():
+            logger.info(
+                f"Primärer Ollama-Server erreichbar: {self.llm.base_url} "
+                f"mit Modell {self.llm.model}."
+            )
+            return
+
+        primary_base_url = self.llm.base_url
+        primary_model = self.llm.model
+        self.llm.base_url = self.llm.fallback_base_url
+        if self.llm.fallback_model:
+            self.llm.model = self.llm.fallback_model
+        logger.warning(
+            f"Primärer Ollama-Server nicht erreichbar: {primary_base_url}. "
+            f"Nutze Fallback {self.llm.base_url} mit Modell {self.llm.model} "
+            f"statt {primary_model}."
+        )
 
     def _sync_vba_macros(self) -> None:
         """Synchronisiert das VBA-Konto in den .bas Dateien mit der Benutzerkonfiguration."""

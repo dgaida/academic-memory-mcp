@@ -1,7 +1,10 @@
 llm:
-  model: "gemma4:e2b"
+  model: "gemma4:e4b"
+  fallback_model: "gemma4:e2b"
   temperature: 0
-  base_url: "http://localhost:11434"
+  base_url: "http://192.168.0.132:11434"
+  fallback_base_url: "http://localhost:11434"
+  connection_timeout: 1.5
   num_ctx: 32768
   num_predict: 4096
 

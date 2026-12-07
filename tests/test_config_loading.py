@@ -1,5 +1,7 @@
 """Tests for the configuration loading logic."""
-from mcp_university.config import UserConfig
+from unittest.mock import patch
+
+from mcp_university.config import Config, UserConfig
 
 def test_user_config_single_email():
     """Test UserConfig with a single email string."""
@@ -48,10 +50,6 @@ def test_user_config_empty_email_list():
 
 def test_config_sync_vba_macros(tmp_path):
     """Test that loading the Config automatically synchronizes ACCOUNT_NAME in VBA .bas files."""
-    from mcp_university.config import Config
-    import shutil
-    from unittest.mock import patch
-
     # Create dummy config files
     cfg_dir = tmp_path / "config"
     cfg_dir.mkdir()
@@ -74,8 +72,86 @@ def test_config_sync_vba_macros(tmp_path):
 
     # Load Config with custom config_dir
     with patch("mcp_university.config.load_dotenv"):
-        config = Config(config_dir=cfg_dir)
+        Config(config_dir=cfg_dir)
 
     # The bas file should have been synchronized!
     updated_content = bas_file.read_text(encoding="utf-8")
     assert 'Private Const ACCOUNT_NAME As String = "custom.agent@th-koeln.de"' in updated_content
+
+
+def test_config_uses_primary_ollama_when_reachable(tmp_path):
+    """Test that primary Ollama settings stay active when the primary URL is reachable."""
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    (cfg_dir / "user.yaml").write_text("name: 'Test'\nemail: 'test@example.com'", encoding="utf-8")
+    (cfg_dir / "folders.yaml").write_text("folders: []", encoding="utf-8")
+    (cfg_dir / "ontology.yaml").write_text("node_types: []\nedge_types: []", encoding="utf-8")
+    (cfg_dir / "models.yaml").write_text(
+        "llm:\n"
+        "  model: 'gemma4:e4b'\n"
+        "  base_url: 'http://192.168.0.132:11434'\n"
+        "  fallback_model: 'gemma4:e2b'\n"
+        "  fallback_base_url: 'http://localhost:11434'\n",
+        encoding="utf-8",
+    )
+
+    with patch("mcp_university.config.load_dotenv"), patch(
+        "mcp_university.config.LLMConfig.is_primary_available",
+        return_value=True,
+    ):
+        config = Config(config_dir=cfg_dir)
+
+    assert config.llm.model == "gemma4:e4b"
+    assert config.llm.base_url == "http://192.168.0.132:11434"
+
+
+def test_config_uses_local_ollama_fallback_when_primary_unreachable(tmp_path):
+    """Test that local Ollama settings are used when the primary URL is unreachable."""
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    (cfg_dir / "user.yaml").write_text("name: 'Test'\nemail: 'test@example.com'", encoding="utf-8")
+    (cfg_dir / "folders.yaml").write_text("folders: []", encoding="utf-8")
+    (cfg_dir / "ontology.yaml").write_text("node_types: []\nedge_types: []", encoding="utf-8")
+    (cfg_dir / "models.yaml").write_text(
+        "llm:\n"
+        "  model: 'gemma4:e4b'\n"
+        "  base_url: 'http://192.168.0.132:11434'\n"
+        "  fallback_model: 'gemma4:e2b'\n"
+        "  fallback_base_url: 'http://localhost:11434'\n",
+        encoding="utf-8",
+    )
+
+    with patch("mcp_university.config.load_dotenv"), patch(
+        "mcp_university.config.LLMConfig.is_primary_available",
+        return_value=False,
+    ):
+        config = Config(config_dir=cfg_dir)
+
+    assert config.llm.model == "gemma4:e2b"
+    assert config.llm.base_url == "http://localhost:11434"
+
+
+def test_config_supports_legacy_ollama_fallback_keys(tmp_path):
+    """Test that model2/base_url2 continue to work as legacy fallback keys."""
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    (cfg_dir / "user.yaml").write_text("name: 'Test'\nemail: 'test@example.com'", encoding="utf-8")
+    (cfg_dir / "folders.yaml").write_text("folders: []", encoding="utf-8")
+    (cfg_dir / "ontology.yaml").write_text("node_types: []\nedge_types: []", encoding="utf-8")
+    (cfg_dir / "models.yaml").write_text(
+        "llm:\n"
+        "  model: 'gemma4:e4b'\n"
+        "  base_url: 'http://192.168.0.132:11434'\n"
+        "  model2: 'gemma4:e2b'\n"
+        "  base_url2: 'http://localhost:11434'\n",
+        encoding="utf-8",
+    )
+
+    with patch("mcp_university.config.load_dotenv"), patch(
+        "mcp_university.config.LLMConfig.is_primary_available",
+        return_value=False,
+    ):
+        config = Config(config_dir=cfg_dir)
+
+    assert config.llm.model == "gemma4:e2b"
+    assert config.llm.base_url == "http://localhost:11434"
