@@ -1,5 +1,6 @@
 """Tests für den rekursiven classifier_paths-Watchdog."""
 import json
+import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -12,6 +13,7 @@ from mcp_university.crawler.watcher import (
     RecursiveSummaryQueue,
     Watcher,
     enforce_primary_ollama_config,
+    install_windows_startup_task,
 )
 
 
@@ -140,6 +142,24 @@ def test_recursive_summary_queue_waits_when_ollama_unavailable(mock_crawler, tmp
     assert len(json.loads(queue_path.read_text(encoding="utf-8"))["pending_roots"]) == 1
 
 
+def test_recursive_summary_queue_deduplicates_repeated_file_changes_when_unavailable(mock_crawler, tmp_path):
+    """Testet, dass mehrfache Änderungen derselben Datei nur einen Queue-Eintrag erzeugen."""
+    root = tmp_path / "watch"
+    root.mkdir()
+    queue_path = tmp_path / "queue.json"
+    changed_file = root / "test.pdf"
+    summary_queue = RecursiveSummaryQueue(mock_crawler, [root], queue_path=queue_path, debounce_seconds=0)
+
+    summary_queue.enqueue_path(changed_file)
+    summary_queue.enqueue_path(changed_file)
+    with patch.object(summary_queue, "is_ollama_available", return_value=False):
+        summary_queue.process_due(force=True)
+
+    queue_data = json.loads(queue_path.read_text(encoding="utf-8"))
+    mock_crawler._process_directory.assert_not_called()
+    assert queue_data["pending_roots"] == [str(root.resolve()).lower()]
+
+
 def test_enforce_primary_ollama_config_restores_models_yaml_values(tmp_path):
     """Testet, dass der Watchdog die primäre Ollama-Konfiguration aus models.yaml erzwingt."""
     config_dir = tmp_path / "config"
@@ -175,3 +195,30 @@ def test_watcher_start_schedules_classifier_roots(mock_crawler, tmp_path):
         assert mock_observer.schedule.call_args.kwargs["recursive"] is True
         mock_observer.start.assert_called_once()
         mock_observer.stop.assert_called_once()
+
+
+def test_install_windows_startup_task_falls_back_to_user_startup_folder(tmp_path, monkeypatch):
+    """Testet den Startup-Ordner-Fallback bei verweigertem schtasks-Zugriff."""
+    appdata_path = tmp_path / "AppData" / "Roaming"
+    project_dir = tmp_path / "project"
+    project_dir.mkdir()
+    monkeypatch.setenv("APPDATA", str(appdata_path))
+
+    config = MagicMock()
+    config.data_dir = project_dir / "data"
+    config.log_path = config.data_dir / "logs"
+
+    denied_error = subprocess.CalledProcessError(
+        returncode=1,
+        cmd=["schtasks"],
+        stderr="FEHLER: Zugriff verweigert",
+    )
+
+    with patch("mcp_university.crawler.watcher.os.name", "nt"):
+        with patch("mcp_university.crawler.watcher.crawler_config_from_project", return_value=config):
+            with patch("mcp_university.crawler.watcher.subprocess.run", side_effect=denied_error):
+                startup_entry = install_windows_startup_task("MCP University Watchdog", project_dir, debug=True)
+
+    assert startup_entry.exists()
+    assert startup_entry.name == "MCP University Watchdog.cmd"
+    assert "start_mcp_university_watchdog.cmd" in startup_entry.read_text(encoding="utf-8")

@@ -8,7 +8,6 @@ from ..config import get_config
 from academic_parser.factory import ParserFactory
 from ..retrieval.index import SearchIndex
 from ..utils.memory import resolve_memory_index_names
-from scripts.index_memory import process_memory_folder
 
 memory_app = typer.Typer(help="Verwaltung des Memory-Systems (Vektordatenbanken)")
 
@@ -19,6 +18,8 @@ def memory_update(
 ) -> None:
     """Aktualisiert die Vektordatenbanken für das Memory basierend auf neuen Inhalten."""
     from .main import setup_logging
+    from scripts.index_memory import process_memory_folder
+
     setup_logging(debug)
     logger = logging.getLogger(__name__)
 

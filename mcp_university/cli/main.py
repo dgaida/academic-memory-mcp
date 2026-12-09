@@ -169,9 +169,9 @@ def watch_install_startup(
     from pathlib import Path
     from ..crawler.watcher import install_windows_startup_task
 
-    startup_script = install_windows_startup_task(task_name, Path.cwd(), debug=debug)
-    print(f"Windows-Autostart-Aufgabe '{task_name}' wurde installiert.")
-    print(f"Startskript: {startup_script}")
+    startup_entry = install_windows_startup_task(task_name, Path.cwd(), debug=debug)
+    print(f"Windows-Autostart für '{task_name}' wurde installiert.")
+    print(f"Autostart-Eintrag: {startup_entry}")
 
 @app.command()
 def serve_mcp(debug: bool = typer.Option(False, "--debug", "-d", help="Debug-Logging aktivieren")) -> None:

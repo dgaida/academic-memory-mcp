@@ -457,19 +457,58 @@ def enforce_primary_ollama_config(config: Any) -> Any:
 
 
 def install_windows_startup_task(task_name: str, project_dir: Path, debug: bool = False) -> Path:
-    """Installiert den Watchdog als Windows-Autostart-Aufgabe.
+    """Installiert den Watchdog für den Windows-Autostart.
 
     Args:
-        task_name (str): Name der geplanten Windows-Aufgabe.
+        task_name (str): Name der geplanten Windows-Aufgabe bzw. des Startup-Eintrags.
         project_dir (Path): Projektverzeichnis, in dem der Watchdog gestartet wird.
-        debug (bool): Wenn True, startet die Aufgabe den Watchdog mit Debug-Logging.
+        debug (bool): Wenn True, startet der Watchdog mit Debug-Logging.
 
     Returns:
-        Path: Pfad zur erzeugten Start-CMD-Datei.
+        Path: Pfad zum tatsächlich installierten Autostart-Eintrag.
     """
     if os.name != "nt":
         raise RuntimeError("Windows-Autostart kann nur unter Windows installiert werden.")
 
+    startup_script = _write_watchdog_startup_script(project_dir, debug)
+    task_command = f'cmd /c "{startup_script}"'
+    try:
+        subprocess.run(
+            [
+                "schtasks",
+                "/Create",
+                "/TN",
+                task_name,
+                "/TR",
+                task_command,
+                "/SC",
+                "ONLOGON",
+                "/F",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        logger.info(f"Windows-Autostart-Aufgabe installiert: {task_name}")
+        return startup_script
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+        logger.warning(
+            f"Geplante Aufgabe konnte nicht installiert werden ({exc}). "
+            "Nutze den benutzerbezogenen Windows-Startup-Ordner als Fallback."
+        )
+        return _install_startup_folder_entry(task_name, startup_script)
+
+
+def _write_watchdog_startup_script(project_dir: Path, debug: bool = False) -> Path:
+    """Schreibt das eigentliche Startskript für den Watchdog.
+
+    Args:
+        project_dir (Path): Projektverzeichnis, in dem der Watchdog gestartet wird.
+        debug (bool): Wenn True, startet der Watchdog mit Debug-Logging.
+
+    Returns:
+        Path: Pfad zum erzeugten Startskript.
+    """
     cfg = crawler_config_from_project(project_dir)
     startup_script = cfg.data_dir / "cache" / "start_mcp_university_watchdog.cmd"
     startup_log = cfg.log_path / "watchdog-autostart.log"
@@ -483,26 +522,34 @@ def install_windows_startup_task(task_name: str, project_dir: Path, debug: bool 
         f"\"{sys.executable}\" -m mcp_university.cli.main watch{debug_flag} >> \"{startup_log}\" 2>&1\n",
         encoding="utf-8",
     )
-
-    task_command = f'cmd /c "{startup_script}"'
-    subprocess.run(
-        [
-            "schtasks",
-            "/Create",
-            "/TN",
-            task_name,
-            "/TR",
-            task_command,
-            "/SC",
-            "ONLOGON",
-            "/F",
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    logger.info(f"Windows-Autostart-Aufgabe installiert: {task_name}")
     return startup_script
+
+
+def _install_startup_folder_entry(task_name: str, startup_script: Path) -> Path:
+    """Installiert einen Autostart-Eintrag im Benutzer-Startup-Ordner.
+
+    Args:
+        task_name (str): Anzeigename des Autostart-Eintrags.
+        startup_script (Path): Startskript, das beim Login ausgeführt werden soll.
+
+    Returns:
+        Path: Pfad zur erzeugten CMD-Datei im Startup-Ordner.
+    """
+    appdata_path = os.environ.get("APPDATA")
+    if not appdata_path:
+        raise RuntimeError("APPDATA ist nicht gesetzt; Benutzer-Startup-Ordner kann nicht ermittelt werden.")
+
+    safe_task_name = "".join(char if char not in r'<>:"/\\|?*' else "_" for char in task_name).strip()
+    startup_folder = Path(appdata_path) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+    startup_folder.mkdir(parents=True, exist_ok=True)
+    startup_entry = startup_folder / f"{safe_task_name}.cmd"
+    startup_entry.write_text(
+        "@echo off\n"
+        f"call \"{startup_script}\"\n",
+        encoding="utf-8",
+    )
+    logger.info(f"Windows-Startup-Ordner-Eintrag installiert: {startup_entry}")
+    return startup_entry
 
 
 def crawler_config_from_project(project_dir: Path) -> Any:
