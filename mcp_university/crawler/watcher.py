@@ -1,55 +1,519 @@
-"""Watcher module."""
-import time
+"""Watchdog für rekursive Zusammenfassungen von classifier_paths-Ordnern."""
+import json
 import logging
+import os
+import subprocess
+import sys
+import time
 from pathlib import Path
+from threading import Lock
+from typing import Any, Iterable, List, Optional
+from urllib.parse import urljoin
+from urllib.request import urlopen
+
+import yaml
+from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
-from watchdog.events import FileSystemEventHandler
+
 from .crawler import Crawler
 
 logger = logging.getLogger(__name__)
 
-class IndexingHandler(FileSystemEventHandler):
-    """Handler for indexing."""
-    def __init__(self, crawler: Crawler) -> None:
-        """Init."""
+
+class ClassifierPathLoader:
+    """Lädt die zu überwachenden Wurzelordner aus classifier_paths.yaml."""
+
+    def __init__(self, config: Any, paths_config: Optional[Path] = None) -> None:
+        """Initialisiert den Loader.
+
+        Args:
+            config (Any): Anwendungskonfiguration mit config_dir.
+            paths_config (Optional[Path]): Optionaler expliziter Pfad zur classifier_paths-Datei.
+        """
+        self.config = config
+        self.paths_config = paths_config
+
+    def load(self) -> List[Path]:
+        """Lädt eindeutige, existierende Watch-Roots aus classifier_paths.yaml.
+
+        Returns:
+            List[Path]: Sortierte Liste existierender Ordnerpfade.
+        """
+        paths_file = self._resolve_paths_file()
+        if not paths_file:
+            logger.warning("Keine classifier_paths.yaml gefunden; es werden keine Ordner überwacht.")
+            return []
+
+        try:
+            with open(paths_file, "r", encoding="utf-8") as file_handle:
+                raw_config = yaml.safe_load(file_handle) or {}
+        except Exception as exc:
+            logger.error(f"Fehler beim Laden von {paths_file}: {exc}")
+            return []
+
+        configured_paths = raw_config.get("class_paths", {})
+        if not isinstance(configured_paths, dict):
+            logger.warning(f"class_paths in {paths_file} ist kein Dictionary.")
+            return []
+
+        return self._deduplicate_existing_paths(configured_paths.values())
+
+    def _resolve_paths_file(self) -> Optional[Path]:
+        """Ermittelt die zu ladende classifier_paths-Datei.
+
+        Returns:
+            Optional[Path]: Pfad zur Datei oder None, wenn keine Datei existiert.
+        """
+        candidates = []
+        if self.paths_config:
+            candidates.append(self.paths_config)
+        candidates.append(self.config.config_dir / "classifier_paths.yaml")
+        candidates.append(self.config.config_dir / "classifier_paths.yaml.example")
+
+        for candidate in candidates:
+            if candidate.exists():
+                return candidate
+        return None
+
+    def _deduplicate_existing_paths(self, raw_paths: Iterable[Any]) -> List[Path]:
+        """Normalisiert, dedupliziert und filtert konfigurierte Ordner.
+
+        Args:
+            raw_paths (Iterable[Any]): Rohwerte aus der YAML-Datei.
+
+        Returns:
+            List[Path]: Eindeutige, existierende Ordner.
+        """
+        unique_paths = {}
+        for raw_path in raw_paths:
+            if not raw_path:
+                continue
+            path = Path(str(raw_path)).expanduser()
+            if not path.exists() or not path.is_dir():
+                logger.warning(f"Classifier-Pfad existiert nicht oder ist kein Ordner: {path}")
+                continue
+            resolved_path = path.resolve()
+            unique_paths[str(resolved_path).lower() if os.name == "nt" else str(resolved_path)] = resolved_path
+        return sorted(unique_paths.values(), key=lambda item: str(item).lower())
+
+
+class RecursiveSummaryQueue:
+    """Persistente Warteschlange für rekursive Ordnerzusammenfassungen."""
+
+    def __init__(
+        self,
+        crawler: Crawler,
+        watch_roots: List[Path],
+        queue_path: Optional[Path] = None,
+        debounce_seconds: float = 5.0,
+    ) -> None:
+        """Initialisiert die Queue.
+
+        Args:
+            crawler (Crawler): Crawler mit bestehender Zusammenfassungslogik.
+            watch_roots (List[Path]): Überwachte Wurzelordner.
+            queue_path (Optional[Path]): Pfad der persistenten Queue-Datei.
+            debounce_seconds (float): Wartezeit zum Bündeln schneller Dateiänderungen.
+        """
         self.crawler = crawler
+        self.watch_roots = [root.resolve() for root in watch_roots]
+        self.queue_path = queue_path or crawler.config.data_dir / "cache" / "watchdog_queue.json"
+        self.debounce_seconds = debounce_seconds
+        self._lock = Lock()
+        self._pending_roots: set[str] = set()
+        self._last_event_at: dict[str, float] = {}
+        self._load()
 
-    def on_modified(self, event) -> None:
-        """Modified."""
-        if not event.is_directory:
-            path = Path(event.src_path)
-            if path.suffix.lower() in self.crawler.config.folders.supported_extensions:
-                logger.info(f"File modified: {path}")
-                self.crawler._process_file(path, 0)
+    def enqueue_path(self, changed_path: Path) -> None:
+        """Stellt den Wurzelordner eines geänderten Pfades in die Queue.
 
-    def on_created(self, event) -> None:
-        """Created."""
-        if not event.is_directory:
-            path = Path(event.src_path)
-            if path.suffix.lower() in self.crawler.config.folders.supported_extensions:
-                logger.info(f"File created: {path}")
-                self.crawler._process_file(path, 0)
+        Args:
+            changed_path (Path): Geänderter Datei- oder Ordnerpfad.
+        """
+        root = self._find_root_for_path(changed_path)
+        if not root:
+            logger.debug(f"Ignoriere Änderung außerhalb der Watch-Roots: {changed_path}")
+            return
+        self.enqueue_root(root)
+
+    def enqueue_root(self, root: Path) -> None:
+        """Stellt einen überwachten Wurzelordner in die Queue.
+
+        Args:
+            root (Path): Zu aktualisierender Wurzelordner.
+        """
+        root_key = self._path_key(root.resolve())
+        with self._lock:
+            self._pending_roots.add(root_key)
+            self._last_event_at[root_key] = time.time()
+            self._save_locked()
+        logger.info(f"Zusammenfassung für Watch-Root vorgemerkt: {root}")
+
+    def process_due(self, force: bool = False) -> None:
+        """Verarbeitet fällige Queue-Einträge, sofern Ollama erreichbar ist.
+
+        Args:
+            force (bool): Wenn True, wird die Debounce-Zeit ignoriert.
+        """
+        if not self._pending_roots_snapshot():
+            return
+
+        if not self.is_ollama_available():
+            logger.warning(
+                f"Ollama ist unter {self._primary_base_url()} nicht erreichbar; "
+                "Änderungen bleiben in der Watchdog-Queue."
+            )
+            return
+
+        now = time.time()
+        for root_key in self._pending_roots_snapshot():
+            with self._lock:
+                last_event_at = self._last_event_at.get(root_key, 0)
+            if not force and now - last_event_at < self.debounce_seconds:
+                continue
+
+            root = Path(root_key)
+            if not root.exists() or not root.is_dir():
+                logger.warning(f"Watch-Root existiert nicht mehr und wird aus der Queue entfernt: {root}")
+                self._mark_done(root_key)
+                continue
+
+            try:
+                logger.info(f"Starte rekursive Aktualisierung der Zusammenfassungen: {root}")
+                self.crawler._process_directory(root)
+                self._mark_done(root_key)
+                logger.info(f"Rekursive Aktualisierung abgeschlossen: {root}")
+            except Exception as exc:
+                logger.exception(f"Fehler bei rekursiver Aktualisierung von {root}: {exc}")
+
+    def is_ollama_available(self) -> bool:
+        """Prüft die Erreichbarkeit der primären Ollama-base_url aus models.yaml.
+
+        Returns:
+            bool: True, wenn der Ollama-Server antwortet.
+        """
+        base_url = self._primary_base_url()
+        tags_url = urljoin(str(base_url).rstrip("/") + "/", "api/tags")
+        try:
+            with urlopen(tags_url, timeout=self.crawler.config.llm.connection_timeout):
+                return True
+        except Exception:
+            return False
+
+    def _primary_base_url(self) -> str:
+        """Liest die primäre Ollama-base_url direkt aus models.yaml.
+
+        Returns:
+            str: Primäre Ollama-base_url ohne Fallback-Umschaltung.
+        """
+        models_path = self.crawler.config.config_dir / "models.yaml"
+        try:
+            with open(models_path, "r", encoding="utf-8") as file_handle:
+                models_data = yaml.safe_load(file_handle) or {}
+            return str(models_data.get("llm", {}).get("base_url") or self.crawler.config.llm.base_url)
+        except Exception as exc:
+            logger.warning(f"models.yaml konnte für die Ollama-Prüfung nicht gelesen werden: {exc}")
+            return str(self.crawler.config.llm.base_url)
+
+    def _pending_roots_snapshot(self) -> List[str]:
+        """Gibt einen threadsicheren Snapshot der offenen Queue zurück.
+
+        Returns:
+            List[str]: Liste offener Root-Pfade als Strings.
+        """
+        with self._lock:
+            return sorted(self._pending_roots)
+
+    def _mark_done(self, root_key: str) -> None:
+        """Entfernt einen erfolgreich verarbeiteten Root aus der Queue.
+
+        Args:
+            root_key (str): Normalisierter Root-Pfad.
+        """
+        with self._lock:
+            self._pending_roots.discard(root_key)
+            self._last_event_at.pop(root_key, None)
+            self._save_locked()
+
+    def _find_root_for_path(self, changed_path: Path) -> Optional[Path]:
+        """Findet den passenden Watch-Root für einen geänderten Pfad.
+
+        Args:
+            changed_path (Path): Geänderter Pfad.
+
+        Returns:
+            Optional[Path]: Passender Watch-Root oder None.
+        """
+        changed_key = self._path_key(changed_path)
+        matching_roots = []
+        for root in self.watch_roots:
+            root_key = self._path_key(root)
+            if changed_key == root_key or changed_key.startswith(root_key + os.sep):
+                matching_roots.append(root)
+        if not matching_roots:
+            return None
+        return max(matching_roots, key=lambda item: len(str(item)))
+
+    def _path_key(self, path: Path) -> str:
+        """Normalisiert einen Pfad für Vergleiche und Queue-Speicherung.
+
+        Args:
+            path (Path): Zu normalisierender Pfad.
+
+        Returns:
+            str: Normalisierter Pfadschlüssel.
+        """
+        absolute_path = Path(path).expanduser()
+        try:
+            absolute_path = absolute_path.resolve()
+        except OSError:
+            absolute_path = absolute_path.absolute()
+        path_key = str(absolute_path)
+        return path_key.lower() if os.name == "nt" else path_key
+
+    def _load(self) -> None:
+        """Lädt offene Queue-Einträge aus der JSON-Datei."""
+        if not self.queue_path.exists():
+            return
+        try:
+            data = json.loads(self.queue_path.read_text(encoding="utf-8"))
+            queued_roots = data.get("pending_roots", []) if isinstance(data, dict) else []
+            now = time.time()
+            with self._lock:
+                for root in queued_roots:
+                    root_key = self._path_key(Path(root))
+                    self._pending_roots.add(root_key)
+                    self._last_event_at[root_key] = now
+            logger.info(f"Watchdog-Queue geladen: {len(queued_roots)} Einträge.")
+        except Exception as exc:
+            logger.warning(f"Watchdog-Queue konnte nicht geladen werden: {exc}")
+
+    def _save_locked(self) -> None:
+        """Speichert die Queue; muss mit gehaltenem Lock aufgerufen werden."""
+        self.queue_path.parent.mkdir(parents=True, exist_ok=True)
+        data = {"pending_roots": sorted(self._pending_roots)}
+        self.queue_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+class IndexingHandler(FileSystemEventHandler):
+    """Watchdog-Handler, der Dateiänderungen in die rekursive Zusammenfassungsqueue stellt."""
+
+    def __init__(self, crawler: Crawler, summary_queue: RecursiveSummaryQueue) -> None:
+        """Initialisiert den Handler.
+
+        Args:
+            crawler (Crawler): Crawler mit Konfiguration und unterstützten Dateitypen.
+            summary_queue (RecursiveSummaryQueue): Queue für rekursive Root-Aktualisierungen.
+        """
+        self.crawler = crawler
+        self.summary_queue = summary_queue
+
+    def on_modified(self, event: FileSystemEvent) -> None:
+        """Behandelt geänderte Dateien.
+
+        Args:
+            event (FileSystemEvent): Watchdog-Dateisystemereignis.
+        """
+        self._handle_event(event)
+
+    def on_created(self, event: FileSystemEvent) -> None:
+        """Behandelt neu angelegte Dateien.
+
+        Args:
+            event (FileSystemEvent): Watchdog-Dateisystemereignis.
+        """
+        self._handle_event(event)
+
+    def on_deleted(self, event: FileSystemEvent) -> None:
+        """Behandelt gelöschte Dateien.
+
+        Args:
+            event (FileSystemEvent): Watchdog-Dateisystemereignis.
+        """
+        self._handle_event(event, allow_missing=True)
+
+    def on_moved(self, event: FileSystemEvent) -> None:
+        """Behandelt verschobene Dateien.
+
+        Args:
+            event (FileSystemEvent): Watchdog-Dateisystemereignis.
+        """
+        self._handle_event(event, allow_missing=True)
+        destination_path = getattr(event, "dest_path", None)
+        if destination_path:
+            self._handle_path(Path(destination_path), allow_missing=True)
+
+    def _handle_event(self, event: FileSystemEvent, allow_missing: bool = False) -> None:
+        """Prüft ein Watchdog-Event und stellt relevante Pfade in die Queue.
+
+        Args:
+            event (FileSystemEvent): Watchdog-Dateisystemereignis.
+            allow_missing (bool): True für Lösch-/Move-Events, deren Quellpfad nicht mehr existiert.
+        """
+        if event.is_directory:
+            self.summary_queue.enqueue_path(Path(event.src_path))
+            return
+        self._handle_path(Path(event.src_path), allow_missing=allow_missing)
+
+    def _handle_path(self, path: Path, allow_missing: bool = False) -> None:
+        """Prüft einen einzelnen Pfad und stellt ihn bei unterstütztem Typ in die Queue.
+
+        Args:
+            path (Path): Ereignispfad.
+            allow_missing (bool): True, wenn der Pfad nicht mehr existieren muss.
+        """
+        if path.name.startswith(".") and path.name.endswith("_summary.md"):
+            return
+        if path.name in {".folder_summary_items_debug.txt", ".folder_summary_combined_debug.txt"}:
+            return
+        if path.suffix.lower() not in self.crawler.config.folders.supported_extensions:
+            return
+        if not allow_missing and not path.exists():
+            return
+        logger.info(f"Dateiänderung erkannt, rekursive Zusammenfassung wird vorgemerkt: {path}")
+        self.summary_queue.enqueue_path(path)
+
 
 class Watcher:
-    """Watcher class."""
-    def __init__(self, crawler: Crawler) -> None:
-        """Init."""
+    """Überwacht classifier_paths-Ordner rekursiv und aktualisiert Zusammenfassungen."""
+
+    def __init__(
+        self,
+        crawler: Crawler,
+        watch_roots: Optional[List[Path]] = None,
+        queue_path: Optional[Path] = None,
+        debounce_seconds: float = 5.0,
+        poll_interval_seconds: float = 10.0,
+    ) -> None:
+        """Initialisiert den Watcher.
+
+        Args:
+            crawler (Crawler): Crawler mit bestehender rekursiver Zusammenfassungslogik.
+            watch_roots (Optional[List[Path]]): Optional explizite Watch-Roots.
+            queue_path (Optional[Path]): Optionaler Queue-Dateipfad.
+            debounce_seconds (float): Wartezeit zum Bündeln schneller Änderungen.
+            poll_interval_seconds (float): Intervall für Queue-Verarbeitungsversuche.
+        """
         self.crawler = crawler
+        self.watch_roots = watch_roots or ClassifierPathLoader(crawler.config).load()
         self.observer = Observer()
+        self.queue = RecursiveSummaryQueue(crawler, self.watch_roots, queue_path, debounce_seconds)
+        self.poll_interval_seconds = poll_interval_seconds
 
     def start(self) -> None:
-        """Start."""
-        handler = IndexingHandler(self.crawler)
-        for folder in self.crawler.config.folders.folders:
+        """Startet die rekursive Überwachung und Queue-Verarbeitung."""
+        handler = IndexingHandler(self.crawler, self.queue)
+        scheduled_roots = 0
+        for folder in self.watch_roots:
             path = Path(folder)
-            if path.exists():
+            if path.exists() and path.is_dir():
                 self.observer.schedule(handler, str(path), recursive=True)
+                scheduled_roots += 1
+                logger.info(f"Überwache rekursiv: {path}")
+            else:
+                logger.warning(f"Watch-Root existiert nicht oder ist kein Ordner: {path}")
+
+        if scheduled_roots == 0:
+            logger.warning("Keine gültigen classifier_paths-Ordner zum Überwachen gefunden.")
 
         self.observer.start()
-        logger.info("Watcher started.")
+        logger.info("Watchdog für rekursive Zusammenfassungen gestartet.")
+        next_queue_check = 0.0
         try:
             while True:
+                now = time.time()
+                if now >= next_queue_check:
+                    self.queue.process_due()
+                    next_queue_check = now + self.poll_interval_seconds
                 time.sleep(1)
         except KeyboardInterrupt:
+            logger.info("Watchdog wird beendet.")
             self.observer.stop()
-        self.observer.join()
+        finally:
+            self.observer.join()
+
+
+def enforce_primary_ollama_config(config: Any) -> Any:
+    """Setzt die LLM-Konfiguration auf die primäre models.yaml-base_url zurück.
+
+    Args:
+        config (Any): Geladene Anwendungskonfiguration.
+
+    Returns:
+        Any: Dieselbe Konfiguration mit primärer LLM-base_url und primärem Modell.
+    """
+    models_path = config.config_dir / "models.yaml"
+    try:
+        with open(models_path, "r", encoding="utf-8") as file_handle:
+            models_data = yaml.safe_load(file_handle) or {}
+        llm_data = models_data.get("llm", {})
+        if llm_data.get("base_url"):
+            config.llm.base_url = llm_data["base_url"]
+        if llm_data.get("model"):
+            config.llm.model = llm_data["model"]
+    except Exception as exc:
+        logger.warning(f"Primäre Ollama-Konfiguration konnte nicht erzwungen werden: {exc}")
+    return config
+
+
+def install_windows_startup_task(task_name: str, project_dir: Path, debug: bool = False) -> Path:
+    """Installiert den Watchdog als Windows-Autostart-Aufgabe.
+
+    Args:
+        task_name (str): Name der geplanten Windows-Aufgabe.
+        project_dir (Path): Projektverzeichnis, in dem der Watchdog gestartet wird.
+        debug (bool): Wenn True, startet die Aufgabe den Watchdog mit Debug-Logging.
+
+    Returns:
+        Path: Pfad zur erzeugten Start-CMD-Datei.
+    """
+    if os.name != "nt":
+        raise RuntimeError("Windows-Autostart kann nur unter Windows installiert werden.")
+
+    cfg = crawler_config_from_project(project_dir)
+    startup_script = cfg.data_dir / "cache" / "start_mcp_university_watchdog.cmd"
+    startup_log = cfg.log_path / "watchdog-autostart.log"
+    cfg.log_path.mkdir(parents=True, exist_ok=True)
+    startup_script.parent.mkdir(parents=True, exist_ok=True)
+
+    debug_flag = " --debug" if debug else ""
+    startup_script.write_text(
+        "@echo off\n"
+        f"cd /d \"{project_dir}\"\n"
+        f"\"{sys.executable}\" -m mcp_university.cli.main watch{debug_flag} >> \"{startup_log}\" 2>&1\n",
+        encoding="utf-8",
+    )
+
+    task_command = f'cmd /c "{startup_script}"'
+    subprocess.run(
+        [
+            "schtasks",
+            "/Create",
+            "/TN",
+            task_name,
+            "/TR",
+            task_command,
+            "/SC",
+            "ONLOGON",
+            "/F",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    logger.info(f"Windows-Autostart-Aufgabe installiert: {task_name}")
+    return startup_script
+
+
+def crawler_config_from_project(project_dir: Path) -> Any:
+    """Lädt die Projektkonfiguration für Autostart-Hilfsfunktionen.
+
+    Args:
+        project_dir (Path): Projektverzeichnis.
+
+    Returns:
+        Any: Geladene Konfiguration.
+    """
+    from ..config import Config
+
+    return Config(project_dir / "config")

@@ -146,10 +146,10 @@ def search(
 
 @app.command()
 def watch(debug: bool = typer.Option(False, "--debug", "-d", help="Debug-Logging aktivieren")) -> None:
-    """Startet den Watchdog zur Echtzeit-Überwachung von Ordnern."""
+    """Startet den Watchdog zur rekursiven Überwachung der classifier_paths-Ordner."""
     setup_logging(debug)
-    from ..crawler.watcher import Watcher
-    cfg = get_config()
+    from ..crawler.watcher import Watcher, enforce_primary_ollama_config
+    cfg = enforce_primary_ollama_config(get_config())
     store = MetadataStore(cfg.sqlite_path)
     academic_parser = ParserFactory(cfg.data_dir / "cache")
     summarizer = Summarizer(cfg.llm.model, cfg.llm.base_url)
@@ -158,6 +158,20 @@ def watch(debug: bool = typer.Option(False, "--debug", "-d", help="Debug-Logging
     crawler = Crawler(cfg, store, academic_parser, summarizer, idx)
     watcher = Watcher(crawler)
     watcher.start()
+
+@app.command("watch-install-startup")
+def watch_install_startup(
+    debug: bool = typer.Option(False, "--debug", "-d", help="Watchdog im Autostart mit Debug-Logging starten"),
+    task_name: str = typer.Option("MCP University Watchdog", "--task-name", help="Name der geplanten Windows-Aufgabe")
+) -> None:
+    """Installiert den Watchdog als Windows-Autostart-Aufgabe beim Benutzer-Login."""
+    setup_logging(debug)
+    from pathlib import Path
+    from ..crawler.watcher import install_windows_startup_task
+
+    startup_script = install_windows_startup_task(task_name, Path.cwd(), debug=debug)
+    print(f"Windows-Autostart-Aufgabe '{task_name}' wurde installiert.")
+    print(f"Startskript: {startup_script}")
 
 @app.command()
 def serve_mcp(debug: bool = typer.Option(False, "--debug", "-d", help="Debug-Logging aktivieren")) -> None:

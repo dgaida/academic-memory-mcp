@@ -1,58 +1,177 @@
-"""Tests for test_watcher.py."""
-import pytest
+"""Tests für den rekursiven classifier_paths-Watchdog."""
+import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
-from mcp_university.crawler.watcher import IndexingHandler, Watcher
+
+import pytest
+import yaml
+
+from mcp_university.crawler.watcher import (
+    ClassifierPathLoader,
+    IndexingHandler,
+    RecursiveSummaryQueue,
+    Watcher,
+    enforce_primary_ollama_config,
+)
+
 
 @pytest.fixture
-def mock_crawler():
-    """Test function docstring."""
+def mock_crawler(tmp_path):
+    """Erstellt einen Crawler-Mock für Watchdog-Tests.
+
+    Args:
+        tmp_path: Temporärer pytest-Pfad.
+
+    Returns:
+        MagicMock: Vorbereiteter Crawler-Mock.
+    """
     crawler = MagicMock()
     crawler.config.folders.supported_extensions = [".pdf", ".md", ".msg"]
-    crawler.config.folders.folders = ["/tmp/watch"]
+    crawler.config.data_dir = tmp_path / "data"
+    crawler.config.config_dir = tmp_path / "config"
+    crawler.config.llm.base_url = "http://localhost:11434"
+    crawler.config.llm.connection_timeout = 0.01
     return crawler
 
-def test_indexing_handler_on_modified(mock_crawler):
-    """Test function docstring."""
-    handler = IndexingHandler(mock_crawler)
+
+def test_classifier_path_loader_loads_existing_unique_paths(tmp_path):
+    """Testet das Laden und Deduplizieren existierender classifier_paths-Ordner."""
+    first_root = tmp_path / "root_a"
+    second_root = tmp_path / "root_b"
+    first_root.mkdir()
+    second_root.mkdir()
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    paths_file = config_dir / "classifier_paths.yaml"
+    paths_file.write_text(
+        yaml.safe_dump(
+            {
+                "class_paths": {
+                    "A": str(first_root),
+                    "A_Duplicate": str(first_root),
+                    "B": str(second_root),
+                    "Missing": str(tmp_path / "missing"),
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    config = MagicMock()
+    config.config_dir = config_dir
+
+    loaded_paths = ClassifierPathLoader(config).load()
+
+    assert loaded_paths == sorted([first_root.resolve(), second_root.resolve()], key=lambda item: str(item).lower())
+
+
+def test_indexing_handler_on_modified_enqueues_supported_file(mock_crawler, tmp_path):
+    """Testet, dass geänderte unterstützte Dateien in die Queue gestellt werden."""
+    root = tmp_path / "watch"
+    root.mkdir()
+    changed_file = root / "test.pdf"
+    changed_file.write_text("content", encoding="utf-8")
+    summary_queue = MagicMock()
+    handler = IndexingHandler(mock_crawler, summary_queue)
     event = MagicMock()
     event.is_directory = False
-    event.src_path = "/tmp/watch/test.pdf"
-    
+    event.src_path = str(changed_file)
+
     handler.on_modified(event)
-    mock_crawler._process_file.assert_called_once_with(Path("/tmp/watch/test.pdf"), 0)
 
-def test_indexing_handler_on_modified_unsupported(mock_crawler):
-    """Test function docstring."""
-    handler = IndexingHandler(mock_crawler)
+    summary_queue.enqueue_path.assert_called_once_with(changed_file)
+
+
+def test_indexing_handler_on_modified_unsupported(mock_crawler, tmp_path):
+    """Testet, dass nicht unterstützte Dateien ignoriert werden."""
+    changed_file = tmp_path / "test.exe"
+    changed_file.write_text("content", encoding="utf-8")
+    summary_queue = MagicMock()
+    handler = IndexingHandler(mock_crawler, summary_queue)
     event = MagicMock()
     event.is_directory = False
-    event.src_path = "/tmp/watch/test.exe"
-    
+    event.src_path = str(changed_file)
+
     handler.on_modified(event)
-    assert not mock_crawler._process_file.called
 
-def test_indexing_handler_on_created(mock_crawler):
-    """Test function docstring."""
-    handler = IndexingHandler(mock_crawler)
+    summary_queue.enqueue_path.assert_not_called()
+
+
+def test_indexing_handler_on_deleted_allows_missing_supported_file(mock_crawler, tmp_path):
+    """Testet, dass gelöschte unterstützte Dateien trotz fehlendem Pfad queued werden."""
+    missing_file = tmp_path / "deleted.md"
+    summary_queue = MagicMock()
+    handler = IndexingHandler(mock_crawler, summary_queue)
     event = MagicMock()
     event.is_directory = False
-    event.src_path = "/tmp/watch/test.md"
-    
-    handler.on_created(event)
-    mock_crawler._process_file.assert_called_once_with(Path("/tmp/watch/test.md"), 0)
+    event.src_path = str(missing_file)
 
-def test_watcher_start(mock_crawler):
-    """Test function docstring."""
+    handler.on_deleted(event)
+
+    summary_queue.enqueue_path.assert_called_once_with(missing_file)
+
+
+def test_recursive_summary_queue_processes_when_ollama_available(mock_crawler, tmp_path):
+    """Testet die rekursive Aktualisierung eines fälligen Queue-Eintrags."""
+    root = tmp_path / "watch"
+    root.mkdir()
+    queue_path = tmp_path / "queue.json"
+    summary_queue = RecursiveSummaryQueue(mock_crawler, [root], queue_path=queue_path, debounce_seconds=0)
+    summary_queue.enqueue_path(root / "test.pdf")
+
+    with patch.object(summary_queue, "is_ollama_available", return_value=True):
+        summary_queue.process_due(force=True)
+
+    mock_crawler._process_directory.assert_called_once_with(root.resolve())
+    assert json.loads(queue_path.read_text(encoding="utf-8"))["pending_roots"] == []
+
+
+def test_recursive_summary_queue_waits_when_ollama_unavailable(mock_crawler, tmp_path):
+    """Testet, dass Queue-Einträge bei fehlendem Ollama erhalten bleiben."""
+    root = tmp_path / "watch"
+    root.mkdir()
+    queue_path = tmp_path / "queue.json"
+    summary_queue = RecursiveSummaryQueue(mock_crawler, [root], queue_path=queue_path, debounce_seconds=0)
+    summary_queue.enqueue_path(root / "test.pdf")
+
+    with patch.object(summary_queue, "is_ollama_available", return_value=False):
+        summary_queue.process_due(force=True)
+
+    mock_crawler._process_directory.assert_not_called()
+    assert len(json.loads(queue_path.read_text(encoding="utf-8"))["pending_roots"]) == 1
+
+
+def test_enforce_primary_ollama_config_restores_models_yaml_values(tmp_path):
+    """Testet, dass der Watchdog die primäre Ollama-Konfiguration aus models.yaml erzwingt."""
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "models.yaml").write_text(
+        yaml.safe_dump({"llm": {"model": "primary:model", "base_url": "http://primary:11434"}}),
+        encoding="utf-8",
+    )
+    config = MagicMock()
+    config.config_dir = config_dir
+    config.llm.model = "fallback:model"
+    config.llm.base_url = "http://fallback:11434"
+
+    result = enforce_primary_ollama_config(config)
+
+    assert result.llm.model == "primary:model"
+    assert result.llm.base_url == "http://primary:11434"
+
+
+def test_watcher_start_schedules_classifier_roots(mock_crawler, tmp_path):
+    """Testet, dass Watcher.start alle classifier_paths-Roots rekursiv registriert."""
+    watch_root = tmp_path / "watch"
+    watch_root.mkdir()
     with patch("mcp_university.crawler.watcher.Observer") as mock_observer_class:
         mock_observer = mock_observer_class.return_value
-        watcher = Watcher(mock_crawler)
-        
-        with patch("pathlib.Path.exists", return_value=True):
-            # We need to stop the infinite loop in start()
+        watcher = Watcher(mock_crawler, watch_roots=[watch_root], debounce_seconds=0)
+
+        with patch.object(watcher.queue, "process_due"):
             with patch("time.sleep", side_effect=KeyboardInterrupt):
                 watcher.start()
-        
-        assert mock_observer.schedule.called
-        assert mock_observer.start.called
-        assert mock_observer.stop.called
+
+        mock_observer.schedule.assert_called_once()
+        assert mock_observer.schedule.call_args.kwargs["recursive"] is True
+        mock_observer.start.assert_called_once()
+        mock_observer.stop.assert_called_once()
