@@ -449,13 +449,106 @@ def get_class_paths() -> Dict[str, str]:
     return {}
 
 
+def _has_participant_email_files(folder_path: Path, email: Optional[str], lastname: Optional[str]) -> bool:
+    """Prüft, ob ein Ordner E-Mails zum angegebenen Teilnehmer enthält.
+
+    Args:
+        folder_path (Path): Zu prüfender Personen- oder Klassenordner.
+        email (Optional[str]): E-Mail-Adresse des Teilnehmers.
+        lastname (Optional[str]): Nachname des Teilnehmers.
+
+    Returns:
+        bool: True, wenn passende E-Mail-Dateien im Ordner gefunden wurden.
+    """
+    if not folder_path or not folder_path.exists():
+        return False
+
+    email_lower = (email or "").lower()
+    lastname_lower = (lastname or "").lower()
+    for mail_file in list(folder_path.rglob("*.msg")) + list(folder_path.rglob("*.eml")):
+        if email_lower and email_lower in mail_file.name.lower():
+            return True
+        if lastname_lower and lastname_lower in mail_file.name.lower():
+            return True
+        try:
+            details = GUITools.parser().get_email_details(mail_file)
+            values_to_check = [
+                str(details.get("from_email", "")),
+                str(details.get("from_name", "")),
+            ]
+            for recipient_key in ("to", "cc", "bcc"):
+                for recipient in details.get(recipient_key, []) or []:
+                    if isinstance(recipient, dict):
+                        values_to_check.extend([
+                            str(recipient.get("email", "")),
+                            str(recipient.get("name", "")),
+                        ])
+                    else:
+                        values_to_check.append(str(recipient))
+            combined_values = "\n".join(values_to_check).lower()
+            if email_lower and email_lower in combined_values:
+                return True
+            if lastname_lower and lastname_lower in combined_values:
+                return True
+        except Exception as exc:
+            logger.debug(f"Teilnehmerprüfung für {mail_file} übersprungen: {exc}")
+    return False
+
+
+def infer_class_from_title_with_ollama(title: str, class_paths: Dict[str, str]) -> Optional[str]:
+    """Lässt das lokale Ollama-Modell eine E-Mail-Klasse aus dem Termintitel wählen.
+
+    Args:
+        title (str): Terminbetreff oder Titel.
+        class_paths (Dict[str, str]): Erlaubte Klassen aus der Konfiguration.
+
+    Returns:
+        Optional[str]: Erkannte Klasse oder None, wenn keine valide Klasse erkannt wurde.
+    """
+    if not title or not class_paths:
+        return None
+
+    summarizer = GUITools.summarizer()
+    if not summarizer:
+        return None
+
+    class_names = list(class_paths.keys())
+    system_prompt = (
+        "Du klassifizierst universitäre Outlook-Termine in vorhandene E-Mail-Klassen. "
+        "Antworte ausschließlich mit exakt einem Klassennamen aus der vorgegebenen Liste."
+    )
+    user_prompt = (
+        "Termin-Titel:\n"
+        f"{title}\n\n"
+        "Erlaubte E-Mail-Klassen:\n"
+        + "\n".join(f"- {class_name}" for class_name in class_names)
+        + "\n\nWelche Klasse passt am besten? Antworte nur mit dem Klassennamen."
+    )
+    try:
+        response = summarizer._chat_request(system_prompt, user_prompt)
+    except Exception as exc:
+        logger.debug(f"Ollama-Klassifizierung des Termintitels fehlgeschlagen: {exc}")
+        return None
+
+    if not response:
+        return None
+    normalized_response = response.strip().strip("`'\" ")
+    for class_name in class_names:
+        if normalized_response == class_name:
+            return class_name
+    for class_name in class_names:
+        if class_name.lower() in normalized_response.lower():
+            return class_name
+    return None
+
+
 def get_class_from_title(
     title: str,
     class_paths: Dict[str, str],
     email: Optional[str] = None,
     lastname: Optional[str] = None
 ) -> str:
-    """Bestimmt die E-Mail-Klasse basierend auf dem Terminbetreff.
+    """Bestimmt die E-Mail-Klasse basierend auf Terminbetreff und lokalen Modellen.
 
     Args:
         title (str): Der Betreff des Termins.
@@ -479,11 +572,178 @@ def get_class_from_title(
             res = clf.predict_text(title)
             pred_cls = res.get("prediction")
             if pred_cls and pred_cls in class_paths:
-                return pred_cls
+                pred_base_path = Path(class_paths[pred_cls])
+                pred_student_dir = find_student_folder(pred_base_path, lastname) if lastname else None
+                if pred_student_dir and _has_participant_email_files(pred_student_dir, email, lastname):
+                    return pred_cls
+                if not email and not lastname:
+                    return pred_cls
+                logger.debug(
+                    "Klassifikator-Vorschlag '%s' ohne Teilnehmerbezug; nutze weitere Fallbacks.",
+                    pred_cls,
+                )
         except Exception as exc:
             logger.debug(f"Klassifizierung des Betreffs übersprungen: {exc}")
 
+    ollama_class = infer_class_from_title_with_ollama(title, class_paths)
+    if ollama_class:
+        return ollama_class
+
     return "Other"
+
+
+def parse_appointment_participants(participant_text: str) -> List[Dict[str, str]]:
+    """Extrahiert alle Termin-Teilnehmer aus einer Teilnehmer-Zeile.
+
+    Args:
+        participant_text (str): Roher Teilnehmertext aus appointments.md.
+
+    Returns:
+        List[Dict[str, str]]: Teilnehmer mit key, label, email, raw und lastname.
+    """
+    if not participant_text or not participant_text.strip():
+        return []
+
+    segments = [segment.strip() for segment in re.split(r";|\n", participant_text) if segment.strip()]
+    if not segments:
+        segments = [participant_text.strip()]
+
+    participants: List[Dict[str, str]] = []
+    seen_keys = set()
+    for index, segment in enumerate(segments):
+        emails = re.findall(r"[\w\.-]+@[\w\.-]+", segment)
+        if not emails:
+            key = f"participant-{index}"
+            if key not in seen_keys:
+                participants.append({
+                    "key": key,
+                    "label": segment,
+                    "email": "",
+                    "raw": segment,
+                    "lastname": extract_lastname(segment),
+                })
+                seen_keys.add(key)
+            continue
+
+        for email_address in emails:
+            normalized_email = email_address.lower()
+            if normalized_email in seen_keys:
+                continue
+            display_name = segment.replace(f"<{email_address}>", "").replace(email_address, "").strip(" ,<>")
+            label = f"{display_name} <{normalized_email}>" if display_name else normalized_email
+            participants.append({
+                "key": normalized_email,
+                "label": label,
+                "email": normalized_email,
+                "raw": segment,
+                "lastname": extract_lastname(segment),
+            })
+            seen_keys.add(normalized_email)
+
+    return participants
+
+
+def make_open_folder_link(folder_path: Path, label: Optional[str] = None) -> str:
+    """Erzeugt einen Markdown-Link zum Öffnen eines Ordners im Explorer.
+
+    Args:
+        folder_path (Path): Zielordner.
+        label (Optional[str]): Optionaler Linktext.
+
+    Returns:
+        str: Markdown-Link auf den lokalen /open-folder-Endpunkt.
+    """
+    display_label = label or str(folder_path)
+    quoted_path = urllib.parse.quote(str(folder_path.absolute()), safe="")
+    return f"[{_escape_markdown_link_label(display_label)}](/open-folder?path={quoted_path})"
+
+
+def read_markdown_section(markdown_path: Path, section_name: str = "Zusammenfassung") -> str:
+    """Liest einen Abschnitt ohne Überschrift aus einer Markdown-Datei.
+
+    Args:
+        markdown_path (Path): Markdown-Datei mit Ordnerzusammenfassung.
+        section_name (str): Gesuchte Überschrift.
+
+    Returns:
+        str: Abschnittsinhalt ohne Überschrift oder leerer String.
+    """
+    if not markdown_path.exists() or markdown_path.stat().st_size == 0:
+        return ""
+
+    content = markdown_path.read_text(encoding="utf-8", errors="replace")
+    lines = content.splitlines()
+    section_lines: List[str] = []
+    in_section = False
+    heading_pattern = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*$")
+    for line in lines:
+        heading_match = heading_pattern.match(line)
+        if heading_match:
+            heading = heading_match.group(1).strip().strip("#").strip().lower()
+            if in_section:
+                break
+            if heading == section_name.lower():
+                in_section = True
+            continue
+        if in_section:
+            section_lines.append(line)
+
+    return "\n".join(section_lines).strip()
+
+
+def find_folder_summary_file(folder_path: Path) -> Optional[Path]:
+    """Findet die passende Summary-Datei für einen Ordner.
+
+    Args:
+        folder_path (Path): Ordner, dessen Zusammenfassung gesucht wird.
+
+    Returns:
+        Optional[Path]: Pfad zur gefundenen Summary-Datei oder None.
+    """
+    candidates = [
+        folder_path / "_summary.md",
+        folder_path / ".summary.md",
+        folder_path / f".{folder_path.name}_summary.md",
+        folder_path.parent / f".{folder_path.name}_summary.md",
+    ]
+    for candidate in candidates:
+        if candidate.exists() and candidate.is_file():
+            return candidate
+    return None
+
+
+def build_class_folder_structure_markdown(class_dir: Optional[Path], max_items: int = 80) -> str:
+    """Erstellt eine klickbare Übersicht der obersten Klassenordner samt Kurzsummary.
+
+    Args:
+        class_dir (Optional[Path]): Basisordner der erkannten E-Mail-Klasse.
+        max_items (int): Maximale Anzahl anzuzeigender Unterordner.
+
+    Returns:
+        str: Markdown-Text für die NiceGUI-Anzeige.
+    """
+    if not class_dir or not class_dir.exists():
+        return "Kein vorhandener Klassenordner bestimmt."
+
+    child_dirs = sorted([child for child in class_dir.iterdir() if child.is_dir()], key=lambda path: path.name.lower())
+    if not child_dirs:
+        return f"**Klassenordner:** {make_open_folder_link(class_dir)}\n\n*(Keine Unterordner gefunden.)*"
+
+    markdown_lines = [f"**Klassenordner:** {make_open_folder_link(class_dir)}", ""]
+    for child_dir in child_dirs[:max_items]:
+        markdown_lines.append(f"- 📁 {make_open_folder_link(child_dir, child_dir.name)}")
+        summary_file = find_folder_summary_file(child_dir)
+        summary_text = ""
+        if summary_file:
+            summary_text = read_markdown_section(summary_file, "Zusammenfassung")
+            if not summary_text:
+                summary_text = read_markdown_section(summary_file, "Gesamtübersicht")
+        if summary_text:
+            compact_summary = re.sub(r"\s+", " ", summary_text).strip()
+            markdown_lines.append(f"  \n  <span class='text-slate-600'>{html.escape(compact_summary[:600])}</span>")
+    if len(child_dirs) > max_items:
+        markdown_lines.append(f"\n*Weitere {len(child_dirs) - max_items} Ordner nicht angezeigt.*")
+    return "\n".join(markdown_lines)
 
 
 def parse_appointments(file_path: Optional[Path] = None) -> List[Dict[str, Any]]:
@@ -799,17 +1059,28 @@ class EmailClassApp:
         self.appointments_table: Optional[ui.table] = None
         self.refresh_appointments_btn: Optional[ui.button] = None
         self.selected_appointment: Optional[Dict[str, Any]] = None
+        self.app_participants: List[Dict[str, str]] = []
         self.app_participant_email: str = ""
+        self.app_participant_select: Optional[ui.select] = None
+        self.app_class_name: str = ""
+        self.app_class_dir: Optional[Path] = None
         self.app_student_dir: Optional[Path] = None
+        self.app_class_folder_btn: Optional[ui.button] = None
+        self.app_class_folder_label: Optional[ui.label] = None
+        self.app_class_structure_markdown: Optional[ui.markdown] = None
         self.app_steckbrief_markdown: Optional[ui.markdown] = None
         self.app_steckbrief_spinner: Optional[ui.spinner] = None
         self.app_steckbrief_status: Optional[ui.label] = None
         self.app_steckbrief_refresh_btn: Optional[ui.button] = None
         self.app_summary_markdown: Optional[ui.markdown] = None
         self.app_summary_refresh_btn: Optional[ui.button] = None
+        self.app_summary_open_btn: Optional[ui.button] = None
         self.app_student_folder_label: Optional[ui.label] = None
         self.app_btn_explorer: Optional[ui.button] = None
-        self.app_files_table: Optional[ui.table] = None
+        self.app_mail_inbox_tab: Optional[ui.tab] = None
+        self.app_mail_sent_tab: Optional[ui.tab] = None
+        self.app_inbox_table: Optional[ui.table] = None
+        self.app_sent_table: Optional[ui.table] = None
         self.app_file_status: Optional[ui.label] = None
 
     def build_ui(self) -> None:
@@ -1147,31 +1418,50 @@ class EmailClassApp:
                     ).classes('w-full cursor-pointer')
                     self.appointments_table.on('rowClick', lambda e: self.on_appointment_selected(e.args[1]))
 
-                    # Verzeichnis & Dateien des Teilnehmers
+                    # Verzeichnis & E-Mails des Teilnehmers
                     with ui.card().classes('w-full p-3 bg-slate-50 border border-slate-200 mt-2'):
                         with ui.row().classes('w-full items-center justify-between pb-1'):
-                            ui.label('📁 Zugehöriger Studentenordner & Dateien').classes('font-bold text-xs text-slate-700')
+                            ui.label('📁 Zugehöriger Studentenordner & E-Mails').classes('font-bold text-xs text-slate-700')
                             self.app_btn_explorer = ui.button(
-                                'Im Explorer öffnen',
+                                'Ordner öffnen',
                                 icon='folder_open',
                                 on_click=self.trigger_open_student_folder
                             ).props('dense outline color=secondary').classes('text-xs hidden')
 
                         self.app_student_folder_label = ui.label('Kein Termin ausgewählt.').classes('text-xs text-slate-500 truncate')
 
-                        self.app_files_table = ui.table(
-                            columns=[
-                                {'name': 'name', 'label': 'Dateiname', 'field': 'name', 'sortable': True, 'align': 'left'},
-                                {'name': 'size', 'label': 'Größe', 'field': 'size', 'sortable': True, 'align': 'right'},
-                                {'name': 'mtime', 'label': 'Datum', 'field': 'mtime', 'sortable': True, 'align': 'left'},
-                            ],
-                            rows=[],
-                            row_key='path',
-                            pagination={'rowsPerPage': 5}
-                        ).classes('w-full cursor-pointer text-xs mt-1')
-                        self.app_files_table.on('rowClick', lambda e: self.on_student_file_clicked(e.args[1]))
+                        with ui.tabs().classes('w-full mt-2') as app_mail_tabs:
+                            self.app_mail_inbox_tab = ui.tab('app_inbox', label='📥 Posteingang', icon='inbox')
+                            self.app_mail_sent_tab = ui.tab('app_sent', label='📤 Gesendet', icon='send')
 
-                        self.app_file_status = ui.label('Klicke auf eine Datei, um sie zu öffnen.').classes('text-xs text-slate-400')
+                        with ui.tab_panels(app_mail_tabs, value=self.app_mail_inbox_tab).classes('w-full p-0'):
+                            with ui.tab_panel(self.app_mail_inbox_tab):
+                                self.app_inbox_table = ui.table(
+                                    columns=[
+                                        {'name': 'date', 'label': 'Datum', 'field': 'date', 'sortable': True, 'align': 'left'},
+                                        {'name': 'from', 'label': 'Von', 'field': 'from', 'sortable': True, 'align': 'left'},
+                                        {'name': 'subject', 'label': 'Betreff', 'field': 'subject', 'sortable': True, 'align': 'left'},
+                                    ],
+                                    rows=[],
+                                    row_key='path',
+                                    pagination={'rowsPerPage': 10}
+                                ).classes('w-full cursor-pointer text-xs mt-1')
+                                self.app_inbox_table.on('rowClick', lambda e: self.on_appointment_email_clicked(e.args[1]))
+
+                            with ui.tab_panel(self.app_mail_sent_tab):
+                                self.app_sent_table = ui.table(
+                                    columns=[
+                                        {'name': 'date', 'label': 'Datum', 'field': 'date', 'sortable': True, 'align': 'left'},
+                                        {'name': 'from', 'label': 'An/Von', 'field': 'from', 'sortable': True, 'align': 'left'},
+                                        {'name': 'subject', 'label': 'Betreff', 'field': 'subject', 'sortable': True, 'align': 'left'},
+                                    ],
+                                    rows=[],
+                                    row_key='path',
+                                    pagination={'rowsPerPage': 10}
+                                ).classes('w-full cursor-pointer text-xs mt-1')
+                                self.app_sent_table.on('rowClick', lambda e: self.on_appointment_email_clicked(e.args[1]))
+
+                        self.app_file_status = ui.label('Klicke auf eine E-Mail, um sie zu öffnen.').classes('text-xs text-slate-400')
 
             with splitter.after:
                 with ui.column().classes('w-full p-4 h-full overflow-y-auto border-l gap-4'):
@@ -1182,11 +1472,30 @@ class EmailClassApp:
                                 ui.label('👤 Steckbrief des Gesprächspartners').classes('text-base font-bold text-slate-800')
                                 self.app_steckbrief_spinner = ui.spinner(size='sm').classes('hidden')
                             with ui.row().classes('items-center gap-2'):
+                                self.app_class_folder_btn = ui.button(
+                                    'Klassenordner öffnen',
+                                    icon='folder_open',
+                                    on_click=self.trigger_open_class_folder
+                                ).props('dense outline color=secondary').classes('text-xs hidden')
                                 self.app_steckbrief_refresh_btn = ui.button(
                                     'Steckbrief aktualisieren',
                                     icon='sync',
                                     on_click=self.trigger_manual_steckbrief_update
                                 ).props('dense outline color=primary').classes('text-xs hidden')
+
+                        self.app_participant_select = ui.select(
+                            options=[],
+                            label='Teilnehmer / Gesprächspartner',
+                            with_input=False,
+                            on_change=self.on_appointment_participant_changed,
+                        ).props('dense outlined clearable').classes('w-full mb-2')
+                        self.app_participant_select.set_visibility(False)
+                        self.app_class_folder_label = ui.label('Kein Klassenordner bestimmt.').classes('text-xs text-slate-500 mb-1')
+                        with ui.expansion('📂 Oberste Ordnerstruktur der E-Mail-Klasse anzeigen', icon='account_tree').classes('w-full mb-2'):
+                            self.app_class_structure_markdown = ui.markdown(
+                                'Wähle links einen Termin aus.',
+                                extras=['fenced-code-blocks', 'tables', 'code-friendly'],
+                            ).classes('text-xs text-slate-700')
 
                         self.app_steckbrief_status = ui.label('').classes('text-xs text-slate-500 mb-2')
                         self.app_steckbrief_markdown = ui.markdown(
@@ -1195,18 +1504,25 @@ class EmailClassApp:
                         ).classes('text-sm text-slate-700')
 
                     # 2. Ordner-Zusammenfassung (.emails_summary.md)
-                    with ui.card().classes('w-full p-4 bg-white border border-slate-200 shadow-sm flex-grow overflow-y-auto'):
+                    with ui.card().classes('w-full min-h-[420px] p-4 bg-white border border-slate-200 shadow-sm flex-grow overflow-y-auto'):
                         with ui.row().classes('w-full items-center justify-between pb-1 border-b'):
                             ui.label('📋 Ordner-Zusammenfassung (.emails_summary.md)').classes('font-bold text-sm text-slate-800')
-                            self.app_summary_refresh_btn = ui.button(
-                                'Zusammenfassung neu erstellen',
-                                icon='auto_awesome',
-                                on_click=self.trigger_summary_update
-                            ).props('dense outline color=primary').classes('text-xs hidden')
+                            with ui.row().classes('items-center gap-2'):
+                                self.app_summary_open_btn = ui.button(
+                                    'Zusammengefassten Ordner öffnen',
+                                    icon='folder_open',
+                                    on_click=self.trigger_open_student_folder
+                                ).props('dense outline color=secondary').classes('text-xs hidden')
+                                self.app_summary_refresh_btn = ui.button(
+                                    'Zusammenfassung neu erstellen',
+                                    icon='auto_awesome',
+                                    on_click=self.trigger_summary_update
+                                ).props('dense outline color=primary').classes('text-xs hidden')
 
                         self.app_summary_markdown = ui.markdown(
-                            'Wähle links einen Termin aus.'
-                        ).classes('text-sm text-slate-700 mt-2')
+                            'Wähle links einen Termin aus.',
+                            extras=['fenced-code-blocks', 'tables', 'code-friendly'],
+                        ).classes('text-sm text-slate-700 mt-2 min-h-[340px]')
 
     async def on_class_selected(self, event: Any) -> None:
         """Reagiert auf die Auswahl einer E-Mail-Klasse und befüllt Tabellen nicht-blockierend.
@@ -1548,14 +1864,60 @@ class EmailClassApp:
         """
         self.selected_appointment = row_data
         subject = row_data.get('subject', '')
-        participant = row_data.get('participant', '')
-
-        email = extract_email(participant)
-        lastname = extract_lastname(participant)
-        self.app_participant_email = email or ""
+        participant_text = row_data.get('participant', '')
+        self.app_participants = parse_appointment_participants(participant_text)
+        if not self.app_participants and participant_text:
+            self.app_participants = [{
+                "key": "participant-0",
+                "label": participant_text,
+                "email": extract_email(participant_text) or "",
+                "raw": participant_text,
+                "lastname": extract_lastname(participant_text),
+            }]
 
         if self.status_label:
-            self.status_label.set_text(f"Termin ausgewählt: {subject} ({participant})")
+            self.status_label.set_text(f"Termin ausgewählt: {subject} ({participant_text})")
+
+        if self.app_participant_select:
+            options = {participant["key"]: participant["label"] for participant in self.app_participants}
+            self.app_participant_select.options = options
+            self.app_participant_select.value = self.app_participants[0]["key"] if self.app_participants else None
+            self.app_participant_select.set_visibility(len(self.app_participants) > 1)
+            self.app_participant_select.update()
+
+        if not self.app_participants:
+            await self._show_appointment_participant({"email": "", "raw": participant_text, "lastname": "Unknown", "label": "—"})
+            return
+
+        await self._show_appointment_participant(self.app_participants[0])
+
+    async def on_appointment_participant_changed(self, event: Any) -> None:
+        """Wechselt im Termin-Tab zwischen mehreren eingeladenen Teilnehmern.
+
+        Args:
+            event (Any): NiceGUI-Event der Teilnehmerauswahl.
+        """
+        selected_key = _extract_event_text(event).strip()
+        if not selected_key:
+            return
+        participant = next(
+            (item for item in self.app_participants if item.get("key") == selected_key),
+            None,
+        )
+        if participant:
+            await self._show_appointment_participant(participant)
+
+    async def _show_appointment_participant(self, participant_info: Dict[str, str]) -> None:
+        """Lädt Steckbrief, Klassenordner, Personenordner und Summary für einen Teilnehmer.
+
+        Args:
+            participant_info (Dict[str, str]): Teilnehmerdaten aus ``parse_appointment_participants``.
+        """
+        subject = self.selected_appointment.get('subject', '') if self.selected_appointment else ""
+        participant = participant_info.get("raw") or participant_info.get("label", "")
+        email = participant_info.get("email") or extract_email(participant)
+        lastname = participant_info.get("lastname") or extract_lastname(participant)
+        self.app_participant_email = email or ""
 
         # 1. SOFORTIGE ANZEIGE DES VORHANDENEN STECKBRIEFS (ohne Wartezeit)
         existing_profile_content: Optional[str] = None
@@ -1575,13 +1937,14 @@ class EmailClassApp:
                         logger.warning(f"Fehler beim Lesen des Steckbriefs {candidate}: {exc}")
 
         if existing_profile_content:
-            # Sofort anzeigen!
             if self.app_steckbrief_markdown:
                 self.app_steckbrief_markdown.set_content(
                     format_steckbrief_markdown(existing_profile_content)
                 )
             if self.app_steckbrief_status:
-                self.app_steckbrief_status.set_text("Vorhandener Steckbrief sofort geladen. Prüfe im Hintergrund auf Aktualisierungen...")
+                self.app_steckbrief_status.set_text(
+                    "Vorhandener Steckbrief sofort geladen. Prüfe im Hintergrund auf Aktualisierungen..."
+                )
             if self.app_steckbrief_spinner:
                 self.app_steckbrief_spinner.classes(remove='hidden')
             if self.app_steckbrief_refresh_btn:
@@ -1609,74 +1972,147 @@ class EmailClassApp:
             if self.app_steckbrief_refresh_btn:
                 self.app_steckbrief_refresh_btn.set_visibility(False)
 
-        # 2. SOFORTIGE ANZEIGE DES STUDENTENORDNERS & DER SUMMARY
+        # 2. E-MAIL-KLASSE, KLASSENORDNER, STUDENTENORDNER & SUMMARY
         class_paths = await run.io_bound(get_class_paths)
-        cls = get_class_from_title(subject, class_paths, email, lastname)
+        cls = await run.io_bound(get_class_from_title, subject, class_paths, email, lastname)
+        self.app_class_name = cls
+        self.app_class_dir = Path(class_paths[cls]) if cls in class_paths else None
+
+        if self.app_class_folder_label:
+            if self.app_class_dir and self.app_class_dir.exists():
+                self.app_class_folder_label.set_text(f"E-Mail-Klasse: {cls} — {self.app_class_dir}")
+            else:
+                self.app_class_folder_label.set_text(f"E-Mail-Klasse: {cls} — kein Klassenordner gefunden")
+        if self.app_class_folder_btn:
+            self.app_class_folder_btn.set_visibility(bool(self.app_class_dir and self.app_class_dir.exists()))
+        if self.app_class_structure_markdown:
+            structure_markdown = await run.io_bound(build_class_folder_structure_markdown, self.app_class_dir)
+            self.app_class_structure_markdown.set_content(structure_markdown)
 
         student_dir: Optional[Path] = None
-        if cls in class_paths:
-            student_dir = await run.io_bound(find_student_folder, Path(class_paths[cls]), lastname)
+        if self.app_class_dir and self.app_class_dir.exists() and lastname:
+            student_dir = await run.io_bound(find_student_folder, self.app_class_dir, lastname)
 
-        if not student_dir:
+        if not student_dir and lastname:
             for bp_str in class_paths.values():
                 student_dir = await run.io_bound(find_student_folder, Path(bp_str), lastname)
                 if student_dir:
                     break
 
         self.app_student_dir = student_dir
+        self._display_appointment_student_folder(student_dir)
+        await self._load_appointment_participant_emails(cls, email)
 
+        if email:
+            asyncio.create_task(self._update_appointment_steckbrief_background(email))
+
+    async def _load_appointment_participant_emails(self, email_class: str, email: Optional[str]) -> None:
+        """Lädt die neuesten Inbox- und SentItems-Mails für den Termin-Gesprächspartner.
+
+        Args:
+            email_class (str): Aus dem Termin bestimmte E-Mail-Klasse.
+            email (Optional[str]): E-Mail-Adresse des ausgewählten Gesprächspartners.
+        """
+        if not email_class or not email:
+            inbox_mails: List[Dict[str, Any]] = []
+            sent_mails: List[Dict[str, Any]] = []
+        else:
+            inbox_mails, sent_mails = await run.io_bound(
+                GUITools.engine().get_emails_for_class_and_address,
+                email_class,
+                email,
+            )
+            inbox_mails = inbox_mails[:10]
+            sent_mails = sent_mails[:10]
+
+        if self.app_inbox_table:
+            self.app_inbox_table.rows = [
+                {
+                    'date': str(mail.get('date', ''))[:10],
+                    'from': mail.get('from_name') or mail.get('from', ''),
+                    'subject': mail.get('subject', '(Kein Betreff)'),
+                    'path': mail.get('path', ''),
+                }
+                for mail in inbox_mails
+            ]
+            self.app_inbox_table.update()
+        if self.app_sent_table:
+            self.app_sent_table.rows = [
+                {
+                    'date': str(mail.get('date', ''))[:10],
+                    'from': mail.get('from_name') or mail.get('from', ''),
+                    'subject': mail.get('subject', '(Kein Betreff)'),
+                    'path': mail.get('path', ''),
+                }
+                for mail in sent_mails
+            ]
+            self.app_sent_table.update()
+
+        if self.app_mail_inbox_tab:
+            self.app_mail_inbox_tab._props['label'] = f"📥 Posteingang ({len(inbox_mails)})"
+            self.app_mail_inbox_tab.update()
+        if self.app_mail_sent_tab:
+            self.app_mail_sent_tab._props['label'] = f"📤 Gesendet ({len(sent_mails)})"
+            self.app_mail_sent_tab.update()
+        if self.app_file_status:
+            if email and email_class:
+                self.app_file_status.set_text(
+                    f"Zeige die 10 neuesten Mails für {email} in Klasse '{email_class}' je Richtung."
+                )
+            else:
+                self.app_file_status.set_text("Keine E-Mail-Adresse oder E-Mail-Klasse für diesen Termin gefunden.")
+
+    def _display_appointment_student_folder(self, student_dir: Optional[Path]) -> None:
+        """Aktualisiert Explorer-Buttons und Summary für den Personenordner.
+
+        Args:
+            student_dir (Optional[Path]): Gefundener Personen-/Studentenordner.
+        """
         if student_dir and student_dir.exists():
             if self.app_student_folder_label:
                 self.app_student_folder_label.set_text(str(student_dir))
             if self.app_btn_explorer:
                 self.app_btn_explorer.set_visibility(True)
+            if self.app_summary_open_btn:
+                self.app_summary_open_btn.set_visibility(True)
             if self.app_summary_refresh_btn:
                 self.app_summary_refresh_btn.set_visibility(True)
 
             summary_file = student_dir / ".emails_summary.md"
             if summary_file.exists() and summary_file.stat().st_size > 0:
                 summary_content = summary_file.read_text(encoding="utf-8", errors="replace")
+                summary_header = f"**Pfad:** {make_open_folder_link(student_dir)}\n\n"
                 if self.app_summary_markdown:
-                    self.app_summary_markdown.set_content(summary_content)
+                    self.app_summary_markdown.set_content(summary_header + summary_content)
             else:
                 if self.app_summary_markdown:
-                    self.app_summary_markdown.set_content("*(Keine .emails_summary.md im Ordner vorhanden)*")
+                    self.app_summary_markdown.set_content(
+                        f"**Pfad:** {make_open_folder_link(student_dir)}\n\n*(Keine .emails_summary.md im Ordner vorhanden)*"
+                    )
 
-            # Dateiliste befüllen
-            file_rows = []
-            for f in sorted(student_dir.rglob("*")):
-                if f.is_file() and not f.name.startswith("."):
-                    try:
-                        size_kb = f.stat().st_size / 1024
-                        size_str = f"{size_kb:.1f} KB" if size_kb < 1024 else f"{size_kb/1024:.1f} MB"
-                        mtime_str = datetime.fromtimestamp(f.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
-                        file_rows.append({
-                            'name': f.name,
-                            'size': size_str,
-                            'mtime': mtime_str,
-                            'path': str(f.absolute())
-                        })
-                    except Exception:
-                        pass
-            if self.app_files_table:
-                self.app_files_table.rows = file_rows
-                self.app_files_table.update()
         else:
             if self.app_student_folder_label:
                 self.app_student_folder_label.set_text("Kein Studentenordner gefunden.")
             if self.app_btn_explorer:
                 self.app_btn_explorer.set_visibility(False)
+            if self.app_summary_open_btn:
+                self.app_summary_open_btn.set_visibility(False)
             if self.app_summary_refresh_btn:
                 self.app_summary_refresh_btn.set_visibility(False)
             if self.app_summary_markdown:
                 self.app_summary_markdown.set_content("Kein Studentenordner gefunden.")
-            if self.app_files_table:
-                self.app_files_table.rows = []
-                self.app_files_table.update()
-
-        # 3. NACH DER ANZEIGE: HINTERGRUND-AKTUALISIERUNG STARTEN
-        if email:
-            asyncio.create_task(self._update_appointment_steckbrief_background(email))
+            if self.app_inbox_table:
+                self.app_inbox_table.rows = []
+                self.app_inbox_table.update()
+            if self.app_sent_table:
+                self.app_sent_table.rows = []
+                self.app_sent_table.update()
+            if self.app_mail_inbox_tab:
+                self.app_mail_inbox_tab._props['label'] = '📥 Posteingang (0)'
+                self.app_mail_inbox_tab.update()
+            if self.app_mail_sent_tab:
+                self.app_mail_sent_tab._props['label'] = '📤 Gesendet (0)'
+                self.app_mail_sent_tab.update()
 
     async def _update_appointment_steckbrief_background(self, email: str) -> None:
         """Aktualisiert den Steckbrief im Hintergrund, ohne die Benutzeroberfläche zu blockieren.
@@ -1784,7 +2220,8 @@ class EmailClassApp:
                 summary_file = self.app_student_dir / ".emails_summary.md"
                 summary_file.write_text(new_summary, encoding="utf-8")
                 if self.app_summary_markdown:
-                    self.app_summary_markdown.set_content(new_summary)
+                    summary_header = f"**Pfad:** {make_open_folder_link(self.app_student_dir)}\n\n"
+                    self.app_summary_markdown.set_content(summary_header + new_summary)
                 safe_notify("Ordner-Zusammenfassung erfolgreich aktualisiert!", type='positive')
                 if self.status_label:
                     self.status_label.set_text("Ordner-Zusammenfassung aktualisiert.")
@@ -1805,16 +2242,27 @@ class EmailClassApp:
             self.status_label.set_text(result)
         safe_notify(result, type='info')
 
-    def on_student_file_clicked(self, row_data: Dict[str, Any]) -> None:
-        """Öffnet die ausgewählte Datei aus dem Studentenordner.
+    def trigger_open_class_folder(self) -> None:
+        """Öffnet den erkannten E-Mail-Klassenordner im Dateimanager."""
+        if not self.app_class_dir:
+            safe_notify("Kein Klassenordner vorhanden.", type='warning')
+            return
+        result = open_in_explorer(str(self.app_class_dir))
+        if self.status_label:
+            self.status_label.set_text(result)
+        safe_notify(result, type='info')
+
+    def on_appointment_email_clicked(self, row_data: Dict[str, Any]) -> None:
+        """Öffnet eine ausgewählte Termin-Kontext-Mail in Outlook bzw. der Standardanwendung.
 
         Args:
-            row_data (Dict[str, Any]): Zeilendaten der Datei.
+            row_data (Dict[str, Any]): Zeilendaten der E-Mail.
         """
         path_str = row_data.get('path', '')
         if not path_str:
             return
-        res = open_file(path_str)
+        self.selected_email_path = path_str
+        res = open_in_outlook(path_str)
         if self.app_file_status:
             self.app_file_status.set_text(res)
         safe_notify(res, type='info')

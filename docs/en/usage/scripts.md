@@ -34,6 +34,12 @@ Gradio interface for targeted searching of exchanged email addresses and emails 
 python scripts/email_class_gui.py
 ```
 
+### Email & Appointment Center (NiceGUI)
+Modern NiceGUI interface for email classes, quick search, and the **“Weekly Appointments & Profile”** tab. The appointment tab can switch between profiles when multiple people are invited, determines the matching email class from the appointment title (direct class name, trained classifier, local Ollama fallback), shows the class folder with a clickable top-level folder structure, and displays the matched person's `.emails_summary.md` in an enlarged view. See [Appointment Management](appointment-management.md) for details.
+```bash
+python scripts/email_class_gui_nicegui.py
+```
+
 ### Fix Email Folder Structure
 Migrates emails to the standard structure: `Semester/Lastname/Inbox|SentItems/`. This is particularly important for correct assignment within the system.
 ```bash

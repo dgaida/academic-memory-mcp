@@ -34,6 +34,12 @@ Gradio-Benutzeroberfläche zur gezielten Suche nach ausgetauschten E-Mail-Adress
 python scripts/email_class_gui.py
 ```
 
+### E-Mail- & Termin-Zentrale (NiceGUI)
+Moderne NiceGUI-Oberfläche für E-Mail-Klassen, Schnellsuche und den Tab **„Wochen-Termine & Steckbrief“**. Der Termin-Tab kann bei mehreren eingeladenen Personen zwischen deren Steckbriefen wechseln, bestimmt die passende E-Mail-Klasse aus dem Termintitel (direkter Klassenname, trainierter Klassifikator, lokaler Ollama-Fallback), zeigt den Klassenordner samt klickbarer oberster Ordnerstruktur und stellt die `.emails_summary.md` des gefundenen Personenordners in einer vergrößerten Ansicht dar. Details finden Sie unter [Terminverwaltung](appointment-management.md).
+```bash
+python scripts/email_class_gui_nicegui.py
+```
+
 ### E-Mail-Ordnerstruktur korrigieren
 Migriert E-Mails in die Standardstruktur: `Semester/Nachname/Inbox|SentItems/`. Dies ist besonders wichtig für die korrekte Zuordnung im System.
 ```bash
