@@ -20,11 +20,11 @@ python scripts/process_sorted_emails.py
 
 Typische Aufgaben:
 
-- klassifizierte E-Mails anzeigen.
-- Antwortentwürfe erzeugen oder prüfen.
-- Anhänge speichern.
-- Archivierungsaktionen ausführen.
-- Termine oder Aufgaben im Kontext finaler Abgaben vorbereiten.
+- klassifizierte E-Mails anzeigen.  
+- Antwortentwürfe erzeugen oder prüfen.  
+- Anhänge speichern.  
+- Archivierungsaktionen ausführen.  
+- Termine oder Aufgaben im Kontext finaler Abgaben vorbereiten.  
 
 Siehe auch: [Workflow: E-Mail beantworten](../workflows/email-reply.md).
 
@@ -38,9 +38,9 @@ python scripts/email_search_gui.py
 
 Typische Aufgaben:
 
-- nach Personen, Betreff, Anhängen oder Volltext suchen.
-- Suchergebnisse anzeigen.
-- E-Mails in Outlook oder im Datei-Explorer öffnen.
+- nach Personen, Betreff, Anhängen oder Volltext suchen.  
+- Suchergebnisse anzeigen.  
+- E-Mails in Outlook oder im Datei-Explorer öffnen.  
 
 Siehe auch: [E-Mail-Suche](../usage/email-search.md).
 
@@ -59,13 +59,13 @@ Siehe auch: [Personenprofile](../usage/profiles.md) und [TH Personal Graph](../p
 
 ## Hinweise zur Ausführung
 
-- Führen Sie Skripte aus dem Repository-Wurzelverzeichnis aus.
-- Aktivieren Sie vorher die passende Umgebung, z. B. `conda activate mcp-university`.
-- Prüfen Sie Pfade in `config/*.yaml`.
-- Schließen Sie Dateien, die von Windows oder Outlook noch geöffnet sind, bevor sie verschoben werden.
+- Führen Sie Skripte aus dem Repository-Wurzelverzeichnis aus.  
+- Aktivieren Sie vorher die passende Umgebung, z. B. `conda activate mcp-university`.  
+- Prüfen Sie Pfade in `config/*.yaml`.  
+- Schließen Sie Dateien, die von Windows oder Outlook noch geöffnet sind, bevor sie verschoben werden.  
 
 ## Weiterführende Seiten
 
-- [Hilfsskripte](../usage/scripts.md)
-- [Konfiguration](../configuration.md)
-- [Fehlerbehebung](../troubleshooting.md)
+- [Hilfsskripte](../usage/scripts.md)  
+- [Konfiguration](../configuration.md)  
+- [Fehlerbehebung](../troubleshooting.md)  

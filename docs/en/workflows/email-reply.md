@@ -8,19 +8,19 @@ Incoming emails should not be viewed in isolation. The system connects the messa
 
 ## Input data
 
-- MSG or EML files from Outlook.
-- sender, recipients, subject, timestamp, and attachments.
-- local training and classification data for the email classifier.
-- person profiles and ontology entries.
-- relevant documents from the local search index.
+- MSG or EML files from Outlook.  
+- sender, recipients, subject, timestamp, and attachments.  
+- local training and classification data for the email classifier.  
+- person profiles and ontology entries.  
+- relevant documents from the local search index.  
 
 ## Components involved
 
-- `mcp_university/parser/` for email and attachment extraction.
-- email classifier for action and topic classes.
-- person profiler for background information.
-- local summarizer via Ollama.
-- Gradio GUI for review, correction, and sending decisions.
+- `mcp_university/parser/` for email and attachment extraction.  
+- email classifier for action and topic classes.  
+- person profiler for background information.  
+- local summarizer via Ollama.  
+- Gradio GUI for review, correction, and sending decisions.  
 
 ## Process
 
@@ -52,21 +52,21 @@ python scripts/process_sorted_emails.py
 
 Depending on classification and user decision, the workflow produces:
 
-- a draft reply.
-- an archived email.
-- saved attachments.
-- updated person profiles.
-- optional calendar or task actions.
+- a draft reply.  
+- an archived email.  
+- saved attachments.  
+- updated person profiles.  
+- optional calendar or task actions.  
 
 ## Quality control
 
 Draft replies are suggestions. Always check:
 
-- factual correctness.
-- tone and salutation.
-- personal data.
-- attached or referenced files.
-- whether archiving or replying is appropriate.
+- factual correctness.  
+- tone and salutation.  
+- personal data.  
+- attached or referenced files.  
+- whether archiving or replying is appropriate.  
 
 ## Common problems
 
@@ -78,7 +78,7 @@ Draft replies are suggestions. Always check:
 
 ## Further reading
 
-- [Email workflow in the manual](../usage/email-workflow.md)
-- [Email search](../usage/email-search.md)
-- [Action 1 - Write reply](../usage/actions/action-1-antwort-schreiben.md)
-- [Email classifier](../packages/email-classifier/index.md)
+- [Email workflow in the manual](../usage/email-workflow.md)  
+- [Email search](../usage/email-search.md)  
+- [Action 1 - Write reply](../usage/actions/action-1-antwort-schreiben.md)  
+- [Email classifier](../packages/email-classifier/index.md)  

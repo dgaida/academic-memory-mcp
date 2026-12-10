@@ -8,11 +8,11 @@ Abschlussarbeiten sollen nicht nur als einzelne Dateien verwaltet werden. Das Sy
 
 ## Eingangsdaten
 
-- E-Mails zu Bachelor- und Masterarbeiten.
-- finale PDF-Abgaben und Anhänge.
-- lokale Studierenden- und Semesterordner.
-- Ontologieeinträge zu Personen, Arbeiten und Prüfungsrollen.
-- Outlook-Termine für Kolloquien.
+- E-Mails zu Bachelor- und Masterarbeiten.  
+- finale PDF-Abgaben und Anhänge.  
+- lokale Studierenden- und Semesterordner.  
+- Ontologieeinträge zu Personen, Arbeiten und Prüfungsrollen.  
+- Outlook-Termine für Kolloquien.  
 
 ## Ablauf
 
@@ -29,12 +29,12 @@ flowchart TD
 
 ## Typische Aktionen
 
-- E-Mail als Bachelorarbeit oder Masterarbeit klassifizieren.
-- Anhänge speichern.
-- finale Abgabe erkennen.
-- Aufgabe oder Kalendereintrag anlegen.
-- Kolloquium vorbereiten.
-- externe Formular- oder Protokollwerkzeuge nutzen.
+- E-Mail als Bachelorarbeit oder Masterarbeit klassifizieren.  
+- Anhänge speichern.  
+- finale Abgabe erkennen.  
+- Aufgabe oder Kalendereintrag anlegen.  
+- Kolloquium vorbereiten.  
+- externe Formular- oder Protokollwerkzeuge nutzen.  
 
 ## Relevante Befehle
 
@@ -47,24 +47,24 @@ mcp-uni search "Kolloquium Bachelorarbeit"
 
 Der Workflow unterstützt:
 
-- konsistente Ablage von E-Mails und Anhängen.
-- bessere Übersicht über laufende Abschlussarbeiten.
-- Vorbereitung von Kolloquiumsterminen.
-- nachvollziehbare Verknüpfung von Person, Arbeit, Abgabe und Termin.
+- konsistente Ablage von E-Mails und Anhängen.  
+- bessere Übersicht über laufende Abschlussarbeiten.  
+- Vorbereitung von Kolloquiumsterminen.  
+- nachvollziehbare Verknüpfung von Person, Arbeit, Abgabe und Termin.  
 
 ## Qualitätskontrolle
 
 Prüfen Sie besonders:
 
-- ob die Arbeit der richtigen Person zugeordnet wurde.
-- ob Anhänge vollständig gespeichert wurden.
-- ob die E-Mail-Klasse korrekt ist.
-- ob Termine in der richtigen Zeitzone und mit der richtigen Dauer angelegt werden.
-- ob externe Formulare korrekt vorausgefüllt wurden.
+- ob die Arbeit der richtigen Person zugeordnet wurde.  
+- ob Anhänge vollständig gespeichert wurden.  
+- ob die E-Mail-Klasse korrekt ist.  
+- ob Termine in der richtigen Zeitzone und mit der richtigen Dauer angelegt werden.  
+- ob externe Formulare korrekt vorausgefüllt wurden.  
 
 ## Weiterführende Seiten
 
-- [Aktion 3 - Aufgabe Anhang lesen](../usage/actions/action-5-aufgabe-kalender.md)
-- [Aktion 4 - Kolloquium-Termin](../usage/actions/action-6-kolloquium-termin.md)
-- [Ontologie & Aliase](../usage/ontology-learning.md)
-- [Terminverwaltung](../usage/appointment-management.md)
+- [Aktion 3 - Aufgabe Anhang lesen](../usage/actions/action-5-aufgabe-kalender.md)  
+- [Aktion 4 - Kolloquium-Termin](../usage/actions/action-6-kolloquium-termin.md)  
+- [Ontologie & Aliase](../usage/ontology-learning.md)  
+- [Terminverwaltung](../usage/appointment-management.md)  

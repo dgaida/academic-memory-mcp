@@ -20,11 +20,11 @@ python scripts/process_sorted_emails.py
 
 Typical tasks:
 
-- display classified emails.
-- generate or review draft replies.
-- save attachments.
-- execute archiving actions.
-- prepare appointments or tasks in the context of final submissions.
+- display classified emails.  
+- generate or review draft replies.  
+- save attachments.  
+- execute archiving actions.  
+- prepare appointments or tasks in the context of final submissions.  
 
 See also: [Workflow: Reply to email](../workflows/email-reply.md).
 
@@ -38,9 +38,9 @@ python scripts/email_search_gui.py
 
 Typical tasks:
 
-- search by person, subject, attachments, or full text.
-- display search results.
-- open emails in Outlook or File Explorer.
+- search by person, subject, attachments, or full text.  
+- display search results.  
+- open emails in Outlook or File Explorer.  
 
 See also: [Email search](../usage/email-search.md).
 
@@ -59,13 +59,13 @@ See also: [Person profiles](../usage/profiles.md) and [TH Personal Graph](../pac
 
 ## Execution notes
 
-- Run scripts from the repository root directory.
-- Activate the appropriate environment first, for example `conda activate mcp-university`.
-- Check paths in `config/*.yaml`.
-- Close files that are still open in Windows or Outlook before they are moved.
+- Run scripts from the repository root directory.  
+- Activate the appropriate environment first, for example `conda activate mcp-university`.  
+- Check paths in `config/*.yaml`.  
+- Close files that are still open in Windows or Outlook before they are moved.  
 
 ## Further reading
 
-- [Helper scripts](../usage/scripts.md)
-- [Configuration](../configuration.md)
-- [Troubleshooting](../troubleshooting.md)
+- [Helper scripts](../usage/scripts.md)  
+- [Configuration](../configuration.md)  
+- [Troubleshooting](../troubleshooting.md)  

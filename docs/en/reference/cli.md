@@ -16,14 +16,14 @@ mcp-uni index
 
 Typical usage:
 
-- after changing folder configuration.
-- after adding new documents.
-- before larger search or RAG workflows.
+- after changing folder configuration.  
+- after adding new documents.  
+- before larger search or RAG workflows.  
 
 Related pages:
 
-- [Use local search](../workflows/local-search.md)
-- [Indexing details](../usage/indexing-details.md)
+- [Use local search](../workflows/local-search.md)  
+- [Indexing details](../usage/indexing-details.md)  
 
 ## `mcp-uni search`
 
@@ -55,9 +55,9 @@ The server exposes tools for compatible MCP clients. Use this mode when an agent
 
 Related pages:
 
-- [Connect an MCP agent](../workflows/mcp-agent.md)
-- [MCP integration](../usage/mcp.md)
-- [MCP tools](mcp-tools.md)
+- [Connect an MCP agent](../workflows/mcp-agent.md)  
+- [MCP integration](../usage/mcp.md)  
+- [MCP tools](mcp-tools.md)  
 
 ## Help and diagnostics
 
@@ -72,14 +72,14 @@ mcp-uni serve-mcp --help
 
 If a command fails, first check:
 
-1. Is the correct Python or Conda environment active?
-2. Did `pip install -e .` complete successfully?
-3. Are configuration files present?
-4. Is Ollama running if an LLM is required?
-5. Are local paths in `config/*.yaml` correct?
+1. Is the correct Python or Conda environment active?  
+2. Did `pip install -e .` complete successfully?  
+3. Are configuration files present?  
+4. Is Ollama running if an LLM is required?  
+5. Are local paths in `config/*.yaml` correct?  
 
 ## Further reading
 
-- [Quickstart](../quickstart.md)
-- [Configuration](../configuration.md)
-- [Troubleshooting](../troubleshooting.md)
+- [Quickstart](../quickstart.md)  
+- [Configuration](../configuration.md)  
+- [Troubleshooting](../troubleshooting.md)  

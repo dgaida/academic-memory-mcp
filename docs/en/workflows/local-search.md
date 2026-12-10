@@ -8,10 +8,10 @@ Local search should make academic information findable without sending documents
 
 ## Input data
 
-- PDF, DOCX, Markdown, and text files.
-- MSG and EML files.
-- local folder structures from `config/folders.yaml`.
-- metadata about files, persons, and topics.
+- PDF, DOCX, Markdown, and text files.  
+- MSG and EML files.  
+- local folder structures from `config/folders.yaml`.  
+- metadata about files, persons, and topics.  
 
 ## Process
 
@@ -43,9 +43,9 @@ You receive search results from local documents and emails. Depending on the imp
 
 ## Good search queries
 
-- Use domain-specific keywords.
-- Combine person, topic, and document type.
-- For ambiguous terms, search semantically instead of only exact wording.
+- Use domain-specific keywords.  
+- Combine person, topic, and document type.  
+- For ambiguous terms, search semantically instead of only exact wording.  
 
 Examples:
 
@@ -65,7 +65,7 @@ mcp-uni search "exam regulations internship project submission deadline"
 
 ## Further reading
 
-- [Indexing details](../usage/indexing-details.md)
-- [RAG process](../usage/rag-process.md)
-- [Configuration](../configuration.md)
-- [Troubleshooting](../troubleshooting.md)
+- [Indexing details](../usage/indexing-details.md)  
+- [RAG process](../usage/rag-process.md)  
+- [Configuration](../configuration.md)  
+- [Troubleshooting](../troubleshooting.md)  

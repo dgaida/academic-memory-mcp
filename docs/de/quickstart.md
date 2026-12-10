@@ -6,19 +6,19 @@ Diese Seite führt Sie vom lokalen Checkout bis zur ersten Suche und zum lokalen
 
 Am Ende dieses Schnellstarts können Sie:
 
-- MCP University lokal installieren.
-- eine minimale Konfiguration anlegen.
-- einen ersten Dokumentordner indexieren.
-- die lokale Suche ausführen.
-- den MCP-Server für kompatible KI-Clients starten.
+- MCP University lokal installieren.  
+- eine minimale Konfiguration anlegen.  
+- einen ersten Dokumentordner indexieren.  
+- die lokale Suche ausführen.  
+- den MCP-Server für kompatible KI-Clients starten.  
 
 ## Voraussetzungen
 
-- Python 3.10 oder neuer.
-- Eine aktivierte Python-Umgebung, empfohlen: Conda-Umgebung `mcp-university`.
-- Lokal laufendes Ollama mit dem Standardmodell `gemma4:e2b` oder einem in `config/models.yaml` eingetragenen Modell.
-- Zugriff auf lokale Dokumentordner mit PDF-, DOCX-, Markdown-, Text-, MSG- oder EML-Dateien.
-- Optional: Outlook auf Windows, wenn E-Mail-Export, Makros und Kalenderfunktionen genutzt werden sollen.
+- Python 3.10 oder neuer.  
+- Eine aktivierte Python-Umgebung, empfohlen: Conda-Umgebung `mcp-university`.  
+- Lokal laufendes Ollama mit dem Standardmodell `gemma4:e2b` oder einem in `config/models.yaml` eingetragenen Modell.  
+- Zugriff auf lokale Dokumentordner mit PDF-, DOCX-, Markdown-, Text-, MSG- oder EML-Dateien.  
+- Optional: Outlook auf Windows, wenn E-Mail-Export, Makros und Kalenderfunktionen genutzt werden sollen.  
 
 ## Schritt 1: Repository vorbereiten
 
@@ -110,25 +110,25 @@ python scripts/process_sorted_emails.py
 
 <div class="grid cards" markdown>
 
--   :material-email-fast:{ .lg .middle } __E-Mail-Workflow__
+-   :material-email-fast:{ .lg .middle } __E-Mail-Workflow__  
 
     Lernen Sie, wie eingehende E-Mails klassifiziert, archiviert und beantwortet werden.
 
     [:octicons-arrow-right-24: E-Mail-Workflow](usage/email-workflow.md)
 
--   :material-magnify:{ .lg .middle } __Lokale Suche__
+-   :material-magnify:{ .lg .middle } __Lokale Suche__  
 
     Verstehen Sie Indexierung, hybride Suche und RAG-Ablauf.
 
     [:octicons-arrow-right-24: Indexierung im Detail](usage/indexing-details.md)
 
--   :material-shield-lock:{ .lg .middle } __Datenschutz__
+-   :material-shield-lock:{ .lg .middle } __Datenschutz__  
 
     Sehen Sie, welche Daten lokal bleiben und wie Offline-First umgesetzt ist.
 
     [:octicons-arrow-right-24: Datenschutz & Offline-First](privacy.md)
 
--   :material-tools:{ .lg .middle } __Referenz__
+-   :material-tools:{ .lg .middle } __Referenz__  
 
     Finden Sie zentrale CLI-Befehle, Skripte und MCP-Werkzeuge.
 

@@ -8,10 +8,10 @@ Die lokale Suche soll fachliche Informationen auffindbar machen, ohne Dokumente 
 
 ## Eingangsdaten
 
-- PDF-, DOCX-, Markdown- und Textdateien.
-- MSG- und EML-Dateien.
-- lokale Ordnerstrukturen aus `config/folders.yaml`.
-- Metadaten zu Dateien, Personen und Themen.
+- PDF-, DOCX-, Markdown- und Textdateien.  
+- MSG- und EML-Dateien.  
+- lokale Ordnerstrukturen aus `config/folders.yaml`.  
+- Metadaten zu Dateien, Personen und Themen.  
 
 ## Ablauf
 
@@ -43,9 +43,9 @@ Sie erhalten Suchtreffer aus lokalen Dokumenten und E-Mails. Je nach Implementie
 
 ## Gute Suchanfragen
 
-- Verwenden Sie fachliche Schlüsselbegriffe.
-- Kombinieren Sie Person, Thema und Dokumenttyp.
-- Suchen Sie bei unklaren Begriffen semantisch, nicht nur nach exaktem Wortlaut.
+- Verwenden Sie fachliche Schlüsselbegriffe.  
+- Kombinieren Sie Person, Thema und Dokumenttyp.  
+- Suchen Sie bei unklaren Begriffen semantisch, nicht nur nach exaktem Wortlaut.  
 
 Beispiele:
 
@@ -65,7 +65,7 @@ mcp-uni search "Prüfungsordnung Praxisprojekt Abgabe Frist"
 
 ## Weiterführende Seiten
 
-- [Indexierung im Detail](../usage/indexing-details.md)
-- [RAG-Prozess](../usage/rag-process.md)
-- [Konfiguration](../configuration.md)
-- [Fehlerbehebung](../troubleshooting.md)
+- [Indexierung im Detail](../usage/indexing-details.md)  
+- [RAG-Prozess](../usage/rag-process.md)  
+- [Konfiguration](../configuration.md)  
+- [Fehlerbehebung](../troubleshooting.md)  

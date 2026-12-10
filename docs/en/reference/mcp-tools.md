@@ -41,18 +41,18 @@ Depending on the entry point, different tool sets may be active. The following t
 
 This tool accesses Outlook via `pywin32` and creates calendar appointments. Note:
 
-- Times should be passed in `YYYY-MM-DD HH:MM` format.
-- The project rules use the `Europe/Berlin` timezone.
-- Colloquium appointments may be extended to at least 60 minutes.
-- Check subject, recipient, and time range before execution.
+- Times should be passed in `YYYY-MM-DD HH:MM` format.  
+- The project rules use the `Europe/Berlin` timezone.  
+- Colloquium appointments may be extended to at least 60 minutes.  
+- Check subject, recipient, and time range before execution.  
 
 ### `save_email_attachments`
 
 This tool extracts attachments from an email file and stores them locally. Check:
 
-- whether `email_path` points to the correct MSG/EML file.
-- whether the target folder is correct.
-- whether files are still locked by Outlook or Windows.
+- whether `email_path` points to the correct MSG/EML file.  
+- whether the target folder is correct.  
+- whether files are still locked by Outlook or Windows.  
 
 ### `run_qmd_command`
 
@@ -60,14 +60,14 @@ This tool runs local `qmd` commands. The concrete side effect depends on the com
 
 ## Recommendations for agent clients
 
-- Clearly display tools with side effects in the client.
-- Ask for confirmation before calendar and file changes.
-- Use search and read tools before write tools.
-- Log relevant actions locally.
+- Clearly display tools with side effects in the client.  
+- Ask for confirmation before calendar and file changes.  
+- Use search and read tools before write tools.  
+- Log relevant actions locally.  
 
 ## Further reading
 
-- [MCP integration](../usage/mcp.md)
-- [Workflow: Connect an MCP agent](../workflows/mcp-agent.md)
-- [CLI reference](cli.md)
-- [Privacy & Offline-First](../privacy.md)
+- [MCP integration](../usage/mcp.md)  
+- [Workflow: Connect an MCP agent](../workflows/mcp-agent.md)  
+- [CLI reference](cli.md)  
+- [Privacy & Offline-First](../privacy.md)  

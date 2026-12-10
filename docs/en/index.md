@@ -12,37 +12,37 @@ At its core is a **local cognitive layer**: documents and emails are parsed, ind
 
 <div class="grid cards" markdown>
 
--   :material-rocket-launch:{ .lg .middle } __Start quickly__
+-   :material-rocket-launch:{ .lg .middle } __Start quickly__  
 
     Install, configure, build the first index, and run the first search.
 
     [:octicons-arrow-right-24: Quickstart](quickstart.md)
 
--   :material-email-fast:{ .lg .middle } __Process emails__
+-   :material-email-fast:{ .lg .middle } __Process emails__  
 
     Classify emails, archive them, save attachments, and review draft replies.
 
     [:octicons-arrow-right-24: Email workflow](workflows/email-reply.md)
 
--   :material-magnify:{ .lg .middle } __Use local search__
+-   :material-magnify:{ .lg .middle } __Use local search__  
 
     Find documents, emails, and notes through hybrid search.
 
     [:octicons-arrow-right-24: Local search](workflows/local-search.md)
 
--   :material-calendar-account:{ .lg .middle } __Prepare meetings__
+-   :material-calendar-account:{ .lg .middle } __Prepare meetings__  
 
     Combine person profiles, email histories, and local documents for meetings.
 
     [:octicons-arrow-right-24: Prepare a meeting](workflows/meeting-preparation.md)
 
--   :material-school:{ .lg .middle } __Track theses__
+-   :material-school:{ .lg .middle } __Track theses__  
 
     Manage final submissions, attachments, colloquia, and student folders consistently.
 
     [:octicons-arrow-right-24: Track theses](workflows/thesis-tracking.md)
 
--   :material-robot:{ .lg .middle } __Connect an MCP agent__
+-   :material-robot:{ .lg .middle } __Connect an MCP agent__  
 
     Expose local tools to compatible AI agents.
 
@@ -52,12 +52,12 @@ At its core is a **local cognitive layer**: documents and emails are parsed, ind
 
 ## Key features
 
-- **Offline-first:** Local processing of documents, emails, metadata, search indexes, and LLM calls.
-- **Hybrid search:** Combination of semantic search with local embeddings and classic BM25 keyword search.
-- **Email automation:** Classification, sorting, archiving, attachment handling, and draft replies.
-- **People and context memory:** Dossiers, ontology, alias resolution, and student context.
-- **Outlook integration:** Macros, MSG export, calendar, and appointment workflows for Windows workstations.
-- **MCP integration:** FastMCP server as a local tool layer for AI agents.
+- **Offline-first:** Local processing of documents, emails, metadata, search indexes, and LLM calls.  
+- **Hybrid search:** Combination of semantic search with local embeddings and classic BM25 keyword search.  
+- **Email automation:** Classification, sorting, archiving, attachment handling, and draft replies.  
+- **People and context memory:** Dossiers, ontology, alias resolution, and student context.  
+- **Outlook integration:** Macros, MSG export, calendar, and appointment workflows for Windows workstations.  
+- **MCP integration:** FastMCP server as a local tool layer for AI agents.  
 
 ## Architecture at a glance
 

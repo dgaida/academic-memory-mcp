@@ -41,18 +41,18 @@ Je nach Einstiegspunkt können unterschiedliche Tool-Sets aktiv sein. Die folgen
 
 Dieses Tool greift über `pywin32` auf Outlook zu und legt Termine im Kalender an. Beachten Sie:
 
-- Zeiten sollten im Format `YYYY-MM-DD HH:MM` übergeben werden.
-- Die Projektregeln verwenden die Zeitzone `Europe/Berlin`.
-- Kolloquiumstermine können auf mindestens 60 Minuten erweitert werden.
-- Prüfen Sie Betreff, Empfänger und Zeitraum vor der Ausführung.
+- Zeiten sollten im Format `YYYY-MM-DD HH:MM` übergeben werden.  
+- Die Projektregeln verwenden die Zeitzone `Europe/Berlin`.  
+- Kolloquiumstermine können auf mindestens 60 Minuten erweitert werden.  
+- Prüfen Sie Betreff, Empfänger und Zeitraum vor der Ausführung.  
 
 ### `save_email_attachments`
 
 Dieses Tool extrahiert Anhänge aus einer E-Mail-Datei und speichert sie lokal. Prüfen Sie:
 
-- ob `email_path` auf die richtige MSG/EML-Datei zeigt.
-- ob der Zielordner korrekt ist.
-- ob Dateien nicht noch durch Outlook oder Windows gesperrt sind.
+- ob `email_path` auf die richtige MSG/EML-Datei zeigt.  
+- ob der Zielordner korrekt ist.  
+- ob Dateien nicht noch durch Outlook oder Windows gesperrt sind.  
 
 ### `run_qmd_command`
 
@@ -60,14 +60,14 @@ Dieses Tool führt lokale `qmd`-Befehle aus. Der konkrete Seiteneffekt hängt vo
 
 ## Empfehlungen für Agenten-Clients
 
-- Zeigen Sie Werkzeuge mit Seiteneffekten deutlich im Client an.
-- Fordern Sie vor Kalender- und Dateiänderungen eine Bestätigung an.
-- Nutzen Sie Such- und Lesewerkzeuge vor schreibenden Werkzeugen.
-- Protokollieren Sie relevante Aktionen lokal.
+- Zeigen Sie Werkzeuge mit Seiteneffekten deutlich im Client an.  
+- Fordern Sie vor Kalender- und Dateiänderungen eine Bestätigung an.  
+- Nutzen Sie Such- und Lesewerkzeuge vor schreibenden Werkzeugen.  
+- Protokollieren Sie relevante Aktionen lokal.  
 
 ## Weiterführende Seiten
 
-- [MCP Integration](../usage/mcp.md)
-- [Workflow: MCP-Agent anbinden](../workflows/mcp-agent.md)
-- [CLI-Referenz](cli.md)
-- [Datenschutz & Offline-First](../privacy.md)
+- [MCP Integration](../usage/mcp.md)  
+- [Workflow: MCP-Agent anbinden](../workflows/mcp-agent.md)  
+- [CLI-Referenz](cli.md)  
+- [Datenschutz & Offline-First](../privacy.md)  

@@ -6,18 +6,18 @@ This workflow shows how MCP University combines appointments, person profiles, e
 
 Before a meeting, you should quickly see:
 
-- who participates.
-- which previous emails and topics are relevant.
-- which documents, theses, or tasks belong to the meeting.
-- whether open questions, deadlines, or next steps are known.
+- who participates.  
+- which previous emails and topics are relevant.  
+- which documents, theses, or tasks belong to the meeting.  
+- whether open questions, deadlines, or next steps are known.  
 
 ## Input data
 
-- Outlook appointments and participants.
-- local email archives.
-- person profiles and dossiers.
-- thesis and project documents.
-- metadata from SQLite and local search results.
+- Outlook appointments and participants.  
+- local email archives.  
+- person profiles and dossiers.  
+- thesis and project documents.  
+- metadata from SQLite and local search results.  
 
 ## Process
 
@@ -34,10 +34,10 @@ flowchart TD
 
 ## Typical usage
 
-1. Export or update Outlook data and email archives.
-2. Update the index.
-3. Create or update person profiles.
-4. Review appointment-related information in profiles or search.
+1. Export or update Outlook data and email archives.  
+2. Update the index.  
+3. Create or update person profiles.  
+4. Review appointment-related information in profiles or search.  
 
 ```bash
 mcp-uni index
@@ -48,21 +48,21 @@ python scripts/email_search_gui.py
 
 The workflow provides a compact briefing with:
 
-- known contact data and roles.
-- recent relevant emails.
-- active theses or projects.
-- potential open points.
-- links to local files and emails.
+- known contact data and roles.  
+- recent relevant emails.  
+- active theses or projects.  
+- potential open points.  
+- links to local files and emails.  
 
 ## Notes
 
-- Bulk emails should not be overvalued when determining individual salutation preferences.
-- Person profiles should be updated regularly, but only with locally available and authorized data.
-- Before sensitive meetings, automatically generated summaries should be reviewed manually.
+- Bulk emails should not be overvalued when determining individual salutation preferences.  
+- Person profiles should be updated regularly, but only with locally available and authorized data.  
+- Before sensitive meetings, automatically generated summaries should be reviewed manually.  
 
 ## Further reading
 
-- [Appointment management](../usage/appointment-management.md)
-- [Person profiles](../usage/profiles.md)
-- [Email search](../usage/email-search.md)
-- [Privacy & Offline-First](../privacy.md)
+- [Appointment management](../usage/appointment-management.md)  
+- [Person profiles](../usage/profiles.md)  
+- [Email search](../usage/email-search.md)  
+- [Privacy & Offline-First](../privacy.md)  

@@ -10,12 +10,12 @@ The system processes documents, emails, metadata, search indexes, and LLM respon
 
 Typical data sources are:
 
-- local documents such as PDF, DOCX, Markdown, and text files.
-- Outlook emails as MSG or EML files.
-- attachments from student correspondence.
-- metadata about students, modules, theses, and appointments.
-- local calendar and appointment data if Outlook workflows are used.
-- derived information such as summaries, classifications, aliases, and person profiles.
+- local documents such as PDF, DOCX, Markdown, and text files.  
+- Outlook emails as MSG or EML files.  
+- attachments from student correspondence.  
+- metadata about students, modules, theses, and appointments.  
+- local calendar and appointment data if Outlook workflows are used.  
+- derived information such as summaries, classifications, aliases, and person profiles.  
 
 ## Where is data stored?
 
@@ -31,14 +31,14 @@ Depending on the configuration, data is stored in the following locations:
 
 ## Which components run locally?
 
-- parsers for documents and emails.
-- crawler and file monitoring.
-- email classification.
-- SQLite Metadata Store.
-- Qdrant/BM25-based search.
-- local LLM calls via Ollama.
-- Gradio interfaces for review and search.
-- MCP server for local agent integration.
+- parsers for documents and emails.  
+- crawler and file monitoring.  
+- email classification.  
+- SQLite Metadata Store.  
+- Qdrant/BM25-based search.  
+- local LLM calls via Ollama.  
+- Gradio interfaces for review and search.  
+- MCP server for local agent integration.  
 
 ## Cloud LLMs and anonymization
 
@@ -51,22 +51,22 @@ The standard usage is offline-first. If a cloud-based LLM or a `--use-cloud` mod
 
 The following are particularly relevant in university contexts:
 
-- email addresses and names of students.
-- information about theses and examinations.
-- supervision and appointment histories.
-- documents with confidential content.
-- attachments, drafts, and personal feedback.
+- email addresses and names of students.  
+- information about theses and examinations.  
+- supervision and appointment histories.  
+- documents with confidential content.  
+- attachments, drafts, and personal feedback.  
 
 This data should only be stored in locally controlled folders, should not accidentally be placed in cloud synchronization folders, and should not be sent to external services without review.
 
 ## Practical recommendations
 
-1. Place working folders outside uncontrolled cloud sync directories.
-2. Check `config/folders.yaml` before indexing large or sensitive folders.
-3. Keep `.env` and `secrets.env` out of Git.
-4. Use local Ollama models as the default.
-5. Always review generated email drafts before sending.
-6. Document local installation and storage locations for later audits.
+1. Place working folders outside uncontrolled cloud sync directories.  
+2. Check `config/folders.yaml` before indexing large or sensitive folders.  
+3. Keep `.env` and `secrets.env` out of Git.  
+4. Use local Ollama models as the default.  
+5. Always review generated email drafts before sending.  
+6. Document local installation and storage locations for later audits.  
 
 ## Limits
 
@@ -74,7 +74,7 @@ MCP University supports privacy-friendly processing but does not replace an orga
 
 ## Further reading
 
-- [Configuration](configuration.md)
-- [Email workflow](usage/email-workflow.md)
-- [MCP integration](usage/mcp.md)
-- [Troubleshooting](troubleshooting.md)
+- [Configuration](configuration.md)  
+- [Email workflow](usage/email-workflow.md)  
+- [MCP integration](usage/mcp.md)  
+- [Troubleshooting](troubleshooting.md)  

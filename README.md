@@ -17,11 +17,11 @@ The **MCP University Memory System** is an offline-first, agentic knowledge and 
 
 **Most useful documentation entry points:**
 
-- [Quickstart](https://dgaida.github.io/academic-memory-mcp/quickstart/) — install, configure, index, search, and start the MCP server.
-- [Workflows](https://dgaida.github.io/academic-memory-mcp/workflows/) — email replies, meeting preparation, thesis tracking, local search, and MCP agents.
-- [Privacy & Offline-First](https://dgaida.github.io/academic-memory-mcp/privacy/) — local processing and data handling.
-- [CLI Reference](https://dgaida.github.io/academic-memory-mcp/reference/cli/) — central `mcp-uni` commands.
-- [MCP Tools Reference](https://dgaida.github.io/academic-memory-mcp/reference/mcp-tools/) — available local agent tools and side effects.
+- [Quickstart](https://dgaida.github.io/academic-memory-mcp/quickstart/) — install, configure, index, search, and start the MCP server.  
+- [Workflows](https://dgaida.github.io/academic-memory-mcp/workflows/) — email replies, meeting preparation, thesis tracking, local search, and MCP agents.  
+- [Privacy & Offline-First](https://dgaida.github.io/academic-memory-mcp/privacy/) — local processing and data handling.  
+- [CLI Reference](https://dgaida.github.io/academic-memory-mcp/reference/cli/) — central `mcp-uni` commands.  
+- [MCP Tools Reference](https://dgaida.github.io/academic-memory-mcp/reference/mcp-tools/) — available local agent tools and side effects.  
 
 ## What is this project really about?
 

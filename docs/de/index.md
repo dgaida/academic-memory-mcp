@@ -12,37 +12,37 @@ Im Mittelpunkt steht ein **lokaler kognitiver Layer**: Dokumente und E-Mails wer
 
 <div class="grid cards" markdown>
 
--   :material-rocket-launch:{ .lg .middle } __Schnell starten__
+-   :material-rocket-launch:{ .lg .middle } __Schnell starten__  
 
     Installieren, konfigurieren, ersten Index bauen und erste Suche ausführen.
 
     [:octicons-arrow-right-24: Schnellstart](quickstart.md)
 
--   :material-email-fast:{ .lg .middle } __E-Mails bearbeiten__
+-   :material-email-fast:{ .lg .middle } __E-Mails bearbeiten__  
 
     E-Mails klassifizieren, archivieren, Anhänge speichern und Antwortentwürfe prüfen.
 
     [:octicons-arrow-right-24: E-Mail-Workflow](workflows/email-reply.md)
 
--   :material-magnify:{ .lg .middle } __Lokale Suche nutzen__
+-   :material-magnify:{ .lg .middle } __Lokale Suche nutzen__  
 
     Dokumente, E-Mails und Notizen über hybride Suche wiederfinden.
 
     [:octicons-arrow-right-24: Lokale Suche](workflows/local-search.md)
 
--   :material-calendar-account:{ .lg .middle } __Termine vorbereiten__
+-   :material-calendar-account:{ .lg .middle } __Termine vorbereiten__  
 
     Personenprofile, E-Mail-Historien und lokale Dokumente für Besprechungen bündeln.
 
     [:octicons-arrow-right-24: Meeting vorbereiten](workflows/meeting-preparation.md)
 
--   :material-school:{ .lg .middle } __Abschlussarbeiten begleiten__
+-   :material-school:{ .lg .middle } __Abschlussarbeiten begleiten__  
 
     Finale Abgaben, Anhänge, Kolloquien und Studierendenordner konsistent verwalten.
 
     [:octicons-arrow-right-24: Abschlussarbeiten begleiten](workflows/thesis-tracking.md)
 
--   :material-robot:{ .lg .middle } __MCP-Agent anbinden__
+-   :material-robot:{ .lg .middle } __MCP-Agent anbinden__  
 
     Stellen Sie lokale Werkzeuge für kompatible KI-Agenten bereit.
 
@@ -52,12 +52,12 @@ Im Mittelpunkt steht ein **lokaler kognitiver Layer**: Dokumente und E-Mails wer
 
 ## Hauptmerkmale
 
-- **Offline-First:** Lokale Verarbeitung von Dokumenten, E-Mails, Metadaten, Suchindizes und LLM-Aufrufen.
-- **Hybride Suche:** Kombination aus semantischer Suche mit lokalen Embeddings und klassischer BM25-Stichwortsuche.
-- **E-Mail-Automation:** Klassifikation, Sortierung, Archivierung, Anhangsverarbeitung und Antwortentwürfe.
-- **Personen- und Kontextgedächtnis:** Steckbriefe, Ontologie, Aliasauflösung und Studierendenkontext.
-- **Outlook-Integration:** Makros, MSG-Export, Kalender- und Terminworkflows für Windows-Arbeitsplätze.
-- **MCP-Integration:** FastMCP-Server als lokale Werkzeugschicht für KI-Agenten.
+- **Offline-First:** Lokale Verarbeitung von Dokumenten, E-Mails, Metadaten, Suchindizes und LLM-Aufrufen.  
+- **Hybride Suche:** Kombination aus semantischer Suche mit lokalen Embeddings und klassischer BM25-Stichwortsuche.  
+- **E-Mail-Automation:** Klassifikation, Sortierung, Archivierung, Anhangsverarbeitung und Antwortentwürfe.  
+- **Personen- und Kontextgedächtnis:** Steckbriefe, Ontologie, Aliasauflösung und Studierendenkontext.  
+- **Outlook-Integration:** Makros, MSG-Export, Kalender- und Terminworkflows für Windows-Arbeitsplätze.  
+- **MCP-Integration:** FastMCP-Server als lokale Werkzeugschicht für KI-Agenten.  
 
 ## Architektur auf einen Blick
 

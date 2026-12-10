@@ -10,12 +10,12 @@ Das System verarbeitet Dokumente, E-Mails, Metadaten, Suchindizes und LLM-Antwor
 
 Typische Datenquellen sind:
 
-- lokale Dokumente wie PDF, DOCX, Markdown und Textdateien.
-- Outlook-E-Mails als MSG- oder EML-Dateien.
-- Anhänge aus studentischer Korrespondenz.
-- Metadaten zu Studierenden, Modulen, Abschlussarbeiten und Terminen.
-- lokale Kalender- und Terminverwaltungsdaten, sofern Outlook-Workflows genutzt werden.
-- abgeleitete Informationen wie Zusammenfassungen, Klassifikationen, Aliase und Personenprofile.
+- lokale Dokumente wie PDF, DOCX, Markdown und Textdateien.  
+- Outlook-E-Mails als MSG- oder EML-Dateien.  
+- Anhänge aus studentischer Korrespondenz.  
+- Metadaten zu Studierenden, Modulen, Abschlussarbeiten und Terminen.  
+- lokale Kalender- und Terminverwaltungsdaten, sofern Outlook-Workflows genutzt werden.  
+- abgeleitete Informationen wie Zusammenfassungen, Klassifikationen, Aliase und Personenprofile.  
 
 ## Wo werden Daten gespeichert?
 
@@ -31,14 +31,14 @@ Je nach Konfiguration werden Daten an folgenden Orten gespeichert:
 
 ## Welche Komponenten laufen lokal?
 
-- Parser für Dokumente und E-Mails.
-- Crawler und Dateiüberwachung.
-- E-Mail-Klassifikation.
-- SQLite Metadata Store.
-- Qdrant/BM25-basierte Suche.
-- Lokale LLM-Aufrufe über Ollama.
-- Gradio-Oberflächen für Review und Suche.
-- MCP-Server für lokale Agenten-Integration.
+- Parser für Dokumente und E-Mails.  
+- Crawler und Dateiüberwachung.  
+- E-Mail-Klassifikation.  
+- SQLite Metadata Store.  
+- Qdrant/BM25-basierte Suche.  
+- Lokale LLM-Aufrufe über Ollama.  
+- Gradio-Oberflächen für Review und Suche.  
+- MCP-Server für lokale Agenten-Integration.  
 
 ## Cloud-LLMs und Anonymisierung
 
@@ -51,22 +51,22 @@ Die Standardnutzung ist offline-first. Wenn bewusst ein cloudbasiertes LLM oder 
 
 Für Hochschulkontexte besonders relevant sind:
 
-- E-Mail-Adressen und Namen von Studierenden.
-- Angaben zu Abschlussarbeiten und Prüfungsleistungen.
-- Betreuungs- und Terminverläufe.
-- Dokumente mit vertraulichen Inhalten.
-- Anhänge, Entwürfe und personenbezogene Rückmeldungen.
+- E-Mail-Adressen und Namen von Studierenden.  
+- Angaben zu Abschlussarbeiten und Prüfungsleistungen.  
+- Betreuungs- und Terminverläufe.  
+- Dokumente mit vertraulichen Inhalten.  
+- Anhänge, Entwürfe und personenbezogene Rückmeldungen.  
 
 Diese Daten sollten nur in lokal kontrollierten Ordnern liegen, nicht versehentlich in Cloud-Synchronisationsordnern abgelegt werden und nicht ohne Prüfung an externe Dienste übertragen werden.
 
 ## Praktische Empfehlungen
 
-1. Legen Sie Arbeitsordner bewusst außerhalb unkontrollierter Cloud-Sync-Verzeichnisse an.
-2. Prüfen Sie `config/folders.yaml`, bevor Sie große oder sensible Ordner indexieren.
-3. Halten Sie `.env` und `secrets.env` aus Git heraus.
-4. Verwenden Sie lokale Ollama-Modelle als Standard.
-5. Prüfen Sie erzeugte Antwortentwürfe immer vor dem Versand.
-6. Dokumentieren Sie lokale Installations- und Speicherorte für spätere Audits.
+1. Legen Sie Arbeitsordner bewusst außerhalb unkontrollierter Cloud-Sync-Verzeichnisse an.  
+2. Prüfen Sie `config/folders.yaml`, bevor Sie große oder sensible Ordner indexieren.  
+3. Halten Sie `.env` und `secrets.env` aus Git heraus.  
+4. Verwenden Sie lokale Ollama-Modelle als Standard.  
+5. Prüfen Sie erzeugte Antwortentwürfe immer vor dem Versand.  
+6. Dokumentieren Sie lokale Installations- und Speicherorte für spätere Audits.  
 
 ## Grenzen
 
@@ -74,7 +74,7 @@ MCP University unterstützt datenschutzfreundliche Verarbeitung, ersetzt aber ke
 
 ## Weiterführende Seiten
 
-- [Konfiguration](configuration.md)
-- [E-Mail-Workflow](usage/email-workflow.md)
-- [MCP Integration](usage/mcp.md)
-- [Fehlerbehebung](troubleshooting.md)
+- [Konfiguration](configuration.md)  
+- [E-Mail-Workflow](usage/email-workflow.md)  
+- [MCP Integration](usage/mcp.md)  
+- [Fehlerbehebung](troubleshooting.md)  

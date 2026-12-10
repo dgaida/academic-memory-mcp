@@ -16,14 +16,14 @@ mcp-uni index
 
 Typische Verwendung:
 
-- nach Änderung der Ordnerkonfiguration.
-- nach Hinzufügen neuer Dokumente.
-- vor größeren Such- oder RAG-Workflows.
+- nach Änderung der Ordnerkonfiguration.  
+- nach Hinzufügen neuer Dokumente.  
+- vor größeren Such- oder RAG-Workflows.  
 
 Verwandte Seiten:
 
-- [Lokale Suche nutzen](../workflows/local-search.md)
-- [Indexierung im Detail](../usage/indexing-details.md)
+- [Lokale Suche nutzen](../workflows/local-search.md)  
+- [Indexierung im Detail](../usage/indexing-details.md)  
 
 ## `mcp-uni search`
 
@@ -55,9 +55,9 @@ Der Server stellt Werkzeuge für kompatible MCP-Clients bereit. Nutzen Sie diese
 
 Verwandte Seiten:
 
-- [MCP-Agent anbinden](../workflows/mcp-agent.md)
-- [MCP Integration](../usage/mcp.md)
-- [MCP-Tools](mcp-tools.md)
+- [MCP-Agent anbinden](../workflows/mcp-agent.md)  
+- [MCP Integration](../usage/mcp.md)  
+- [MCP-Tools](mcp-tools.md)  
 
 ## Hilfe und Diagnose
 
@@ -72,14 +72,14 @@ mcp-uni serve-mcp --help
 
 Wenn ein Befehl fehlschlägt, prüfen Sie zuerst:
 
-1. Ist die richtige Python- oder Conda-Umgebung aktiv?
-2. Wurde `pip install -e .` erfolgreich ausgeführt?
-3. Sind Konfigurationsdateien vorhanden?
-4. Läuft Ollama, falls ein LLM benötigt wird?
-5. Stimmen die lokalen Pfade in `config/*.yaml`?
+1. Ist die richtige Python- oder Conda-Umgebung aktiv?  
+2. Wurde `pip install -e .` erfolgreich ausgeführt?  
+3. Sind Konfigurationsdateien vorhanden?  
+4. Läuft Ollama, falls ein LLM benötigt wird?  
+5. Stimmen die lokalen Pfade in `config/*.yaml`?  
 
 ## Weiterführende Seiten
 
-- [Schnellstart](../quickstart.md)
-- [Konfiguration](../configuration.md)
-- [Fehlerbehebung](../troubleshooting.md)
+- [Schnellstart](../quickstart.md)  
+- [Konfiguration](../configuration.md)  
+- [Fehlerbehebung](../troubleshooting.md)  

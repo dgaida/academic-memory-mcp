@@ -8,11 +8,11 @@ An AI agent should not need unrestricted direct access to all files. Instead, it
 
 ## Input data
 
-- local search indexes.
-- SQLite metadata.
-- configured folders and models.
-- local parser, search, and summarization functions.
-- optional Outlook-related tools for appointments and emails.
+- local search indexes.  
+- SQLite metadata.  
+- configured folders and models.  
+- local parser, search, and summarization functions.  
+- optional Outlook-related tools for appointments and emails.  
 
 ## Process
 
@@ -55,7 +55,7 @@ The MCP server should only expose tools that you intentionally want to use local
 
 ## Further reading
 
-- [MCP integration](../usage/mcp.md)
-- [MCP tools reference](../reference/mcp-tools.md)
-- [CLI reference](../reference/cli.md)
-- [Privacy & Offline-First](../privacy.md)
+- [MCP integration](../usage/mcp.md)  
+- [MCP tools reference](../reference/mcp-tools.md)  
+- [CLI reference](../reference/cli.md)  
+- [Privacy & Offline-First](../privacy.md)  

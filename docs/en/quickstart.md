@@ -6,19 +6,19 @@ This page takes you from a local checkout to your first search and local MCP ser
 
 At the end of this quickstart, you can:
 
-- install MCP University locally.
-- create a minimal configuration.
-- index a first document folder.
-- run local search.
-- start the MCP server for compatible AI clients.
+- install MCP University locally.  
+- create a minimal configuration.  
+- index a first document folder.  
+- run local search.  
+- start the MCP server for compatible AI clients.  
 
 ## Prerequisites
 
-- Python 3.10 or newer.
-- An activated Python environment, preferably the Conda environment `mcp-university`.
-- A local Ollama instance with the default model `gemma4:e2b` or another model configured in `config/models.yaml`.
-- Access to local document folders containing PDF, DOCX, Markdown, text, MSG, or EML files.
-- Optional: Outlook on Windows if you want to use email export, macros, and calendar functions.
+- Python 3.10 or newer.  
+- An activated Python environment, preferably the Conda environment `mcp-university`.  
+- A local Ollama instance with the default model `gemma4:e2b` or another model configured in `config/models.yaml`.  
+- Access to local document folders containing PDF, DOCX, Markdown, text, MSG, or EML files.  
+- Optional: Outlook on Windows if you want to use email export, macros, and calendar functions.  
 
 ## Step 1: Prepare the repository
 
@@ -110,25 +110,25 @@ python scripts/process_sorted_emails.py
 
 <div class="grid cards" markdown>
 
--   :material-email-fast:{ .lg .middle } __Email workflow__
+-   :material-email-fast:{ .lg .middle } __Email workflow__  
 
     Learn how incoming emails are classified, archived, and answered.
 
     [:octicons-arrow-right-24: Email workflow](usage/email-workflow.md)
 
--   :material-magnify:{ .lg .middle } __Local search__
+-   :material-magnify:{ .lg .middle } __Local search__  
 
     Understand indexing, hybrid search, and the RAG process.
 
     [:octicons-arrow-right-24: Indexing details](usage/indexing-details.md)
 
--   :material-shield-lock:{ .lg .middle } __Privacy__
+-   :material-shield-lock:{ .lg .middle } __Privacy__  
 
     See which data stays local and how offline-first processing is implemented.
 
     [:octicons-arrow-right-24: Privacy & Offline-First](privacy.md)
 
--   :material-tools:{ .lg .middle } __Reference__
+-   :material-tools:{ .lg .middle } __Reference__  
 
     Find central CLI commands, scripts, and MCP tools.
 

@@ -16,25 +16,25 @@ This overview describes MCP University from the perspective of concrete work pro
 
 <div class="grid cards" markdown>
 
--   :material-email-fast:{ .lg .middle } __I want to process email faster__
+-   :material-email-fast:{ .lg .middle } __I want to process email faster__  
 
     Start with the email workflow and email search.
 
     [:octicons-arrow-right-24: Reply to email](email-reply.md)
 
--   :material-calendar-account:{ .lg .middle } __I want to be better prepared for meetings__
+-   :material-calendar-account:{ .lg .middle } __I want to be better prepared for meetings__  
 
     Use person profiles, local search, and appointment management.
 
     [:octicons-arrow-right-24: Prepare a meeting](meeting-preparation.md)
 
--   :material-school:{ .lg .middle } __I supervise theses__
+-   :material-school:{ .lg .middle } __I supervise theses__  
 
     Combine email classification, file archiving, and colloquium appointments.
 
     [:octicons-arrow-right-24: Track theses](thesis-tracking.md)
 
--   :material-robot:{ .lg .middle } __I want to connect an agent__
+-   :material-robot:{ .lg .middle } __I want to connect an agent__  
 
     Start the MCP server and expose local tools.
 
@@ -60,8 +60,8 @@ flowchart LR
 
 ## Further reading
 
-- [Quickstart](../quickstart.md)
-- [Email workflow](../usage/email-workflow.md)
-- [Appointment management](../usage/appointment-management.md)
-- [Indexing details](../usage/indexing-details.md)
-- [MCP integration](../usage/mcp.md)
+- [Quickstart](../quickstart.md)  
+- [Email workflow](../usage/email-workflow.md)  
+- [Appointment management](../usage/appointment-management.md)  
+- [Indexing details](../usage/indexing-details.md)  
+- [MCP integration](../usage/mcp.md)  

@@ -8,11 +8,11 @@ Ein KI-Agent soll nicht direkt auf alle Dateien zugreifen müssen, sondern über
 
 ## Eingangsdaten
 
-- lokale Suchindizes.
-- SQLite-Metadaten.
-- konfigurierte Ordner und Modelle.
-- lokale Parser-, Such- und Zusammenfassungsfunktionen.
-- optional Outlook-nahe Werkzeuge für Termine und E-Mails.
+- lokale Suchindizes.  
+- SQLite-Metadaten.  
+- konfigurierte Ordner und Modelle.  
+- lokale Parser-, Such- und Zusammenfassungsfunktionen.  
+- optional Outlook-nahe Werkzeuge für Termine und E-Mails.  
 
 ## Ablauf
 
@@ -55,7 +55,7 @@ Der MCP-Server sollte nur Werkzeuge bereitstellen, die Sie bewusst lokal nutzen 
 
 ## Weiterführende Seiten
 
-- [MCP Integration](../usage/mcp.md)
-- [MCP-Tools Referenz](../reference/mcp-tools.md)
-- [CLI-Referenz](../reference/cli.md)
-- [Datenschutz & Offline-First](../privacy.md)
+- [MCP Integration](../usage/mcp.md)  
+- [MCP-Tools Referenz](../reference/mcp-tools.md)  
+- [CLI-Referenz](../reference/cli.md)  
+- [Datenschutz & Offline-First](../privacy.md)  
