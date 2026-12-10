@@ -1189,6 +1189,39 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#email-quick-search-gui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Email Quick Search (GUI)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#email-search-by-email-class-gui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Email Search by Email Class (GUI)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#email-appointment-center-nicegui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Email &amp; Appointment Center (NiceGUI)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fix-email-folder-structure" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2723,6 +2756,39 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#email-quick-search-gui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Email Quick Search (GUI)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#email-search-by-email-class-gui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Email Search by Email Class (GUI)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#email-appointment-center-nicegui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Email &amp; Appointment Center (NiceGUI)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fix-email-folder-structure" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2913,28 +2979,40 @@
 </code></pre></div></p>
 <hr />
 <h2 id="email-management-classification">Email Management &amp; Classification<a class="headerlink" href="#email-management-classification" title="Permanent link">&para;</a></h2>
+<h3 id="email-quick-search-gui">Email Quick Search (GUI)<a class="headerlink" href="#email-quick-search-gui" title="Permanent link">&para;</a></h3>
+<p>Gradio interface for fast full-text searching across all archived emails.
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>scripts/email_search_gui.py
+</code></pre></div></p>
+<h3 id="email-search-by-email-class-gui">Email Search by Email Class (GUI)<a class="headerlink" href="#email-search-by-email-class-gui" title="Permanent link">&para;</a></h3>
+<p>Gradio interface for targeted searching of exchanged email addresses and emails per email class, including profile display and generation.
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>scripts/email_class_gui.py
+</code></pre></div></p>
+<h3 id="email-appointment-center-nicegui">Email &amp; Appointment Center (NiceGUI)<a class="headerlink" href="#email-appointment-center-nicegui" title="Permanent link">&para;</a></h3>
+<p>Modern NiceGUI interface for email classes, quick search, and the <strong>“Weekly Appointments &amp; Profile”</strong> tab. The appointment tab can switch between profiles when multiple people are invited, determines the matching email class from the appointment title (direct class name, trained classifier, local Ollama fallback), shows the class folder with a clickable top-level folder structure, and displays the matched person's <code>.emails_summary.md</code> in an enlarged view. See <a href="../appointment-management/">Appointment Management</a> for details.
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>scripts/email_class_gui_nicegui.py
+</code></pre></div></p>
 <h3 id="fix-email-folder-structure">Fix Email Folder Structure<a class="headerlink" href="#fix-email-folder-structure" title="Permanent link">&para;</a></h3>
 <p>Migrates emails to the standard structure: <code>Semester/Lastname/Inbox|SentItems/</code>. This is particularly important for correct assignment within the system.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>scripts/fix_email_folders.py<span class="w"> </span>data/classifier_paths.yaml
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>scripts/fix_email_folders.py<span class="w"> </span>data/classifier_paths.yaml
 </code></pre></div></p>
 <p><strong>Options:</strong><br />
 - <code>--dry-run</code>: Shows only detected errors without fixing them.<br />
 - <code>--verify</code>: Recursively checks all emails in all subfolders for correct semester, name, and folder assignment.  </p>
 <h3 id="restructure-classifier-data">Restructure Classifier Data<a class="headerlink" href="#restructure-classifier-data" title="Permanent link">&para;</a></h3>
 <p>Restructures the classifier's training and test data to prepare it for training.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>scripts/restructure_classifier_data.py
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python<span class="w"> </span>scripts/restructure_classifier_data.py
 </code></pre></div></p>
 <h3 id="replenish-datasets">Replenish Datasets<a class="headerlink" href="#replenish-datasets" title="Permanent link">&para;</a></h3>
 <p>Replenishes training and test data with old emails from original directories if a minimum count is not met.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>scripts/replenish_datasets.py<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>python<span class="w"> </span>scripts/replenish_datasets.py<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span>
 </code></pre></div></p>
 <h3 id="summarize-classes-data-augmentation">Summarize Classes (Data Augmentation)<a class="headerlink" href="#summarize-classes-data-augmentation" title="Permanent link">&para;</a></h3>
 <p>Analyzes training folders and creates LLM summaries for classes with limited data (&lt;= 50 emails). These summaries include topics, style, and personnel identified from <code>th_personal.db</code>.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>scripts/summarize_classes.py
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>python<span class="w"> </span>scripts/summarize_classes.py
 </code></pre></div></p>
 <h3 id="generate-synthetic-emails">Generate Synthetic Emails<a class="headerlink" href="#generate-synthetic-emails" title="Permanent link">&para;</a></h3>
 <p>Generates artificial emails based on the previously created class summaries to increase the size of the training dataset.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python<span class="w"> </span>scripts/generate_synthetic_emails.py
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python<span class="w"> </span>scripts/generate_synthetic_emails.py
 </code></pre></div></p>
 <hr />
 <h2 id="knowledge-graph-personnel-database">Knowledge Graph &amp; Personnel Database<a class="headerlink" href="#knowledge-graph-personnel-database" title="Permanent link">&para;</a></h2>
@@ -2952,28 +3030,28 @@
 <h2 id="knowledge-base-memory">Knowledge Base &amp; Memory<a class="headerlink" href="#knowledge-base-memory" title="Permanent link">&para;</a></h2>
 <h3 id="index-memory-crawler">Index Memory (Crawler)<a class="headerlink" href="#index-memory-crawler" title="Permanent link">&para;</a></h3>
 <p>Indexes documents from the paths defined in the configuration into the vector database.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>mcp-uni<span class="w"> </span>memory<span class="w"> </span>update
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>mcp-uni<span class="w"> </span>memory<span class="w"> </span>update
 </code></pre></div>
 Or directly via the script:
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>python<span class="w"> </span>scripts/index_memory.py
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>python<span class="w"> </span>scripts/index_memory.py
 </code></pre></div></p>
 <h3 id="summarize-lecture-slides">Summarize Lecture Slides<a class="headerlink" href="#summarize-lecture-slides" title="Permanent link">&para;</a></h3>
 <p>Searches for PDFs in a folder and generates compact Markdown summaries. Skips files that have already been processed.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python<span class="w"> </span>scripts/summarize_lectures.py<span class="w"> </span>/path/to/lectures
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>python<span class="w"> </span>scripts/summarize_lectures.py<span class="w"> </span>/path/to/lectures
 </code></pre></div></p>
 <h3 id="build-document-knowledge-graph">Build Document Knowledge Graph<a class="headerlink" href="#build-document-knowledge-graph" title="Permanent link">&para;</a></h3>
 <p>Builds the knowledge graph from extracted email summaries and other sources in <code>university.db</code>.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>python<span class="w"> </span>scripts/build_knowledge_graph.py
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>python<span class="w"> </span>scripts/build_knowledge_graph.py
 </code></pre></div></p>
 <hr />
 <h2 id="appointments-colloquia-analytics">Appointments, Colloquia &amp; Analytics<a class="headerlink" href="#appointments-colloquia-analytics" title="Permanent link">&para;</a></h2>
 <h3 id="create-colloquium-configuration">Create Colloquium Configuration<a class="headerlink" href="#create-colloquium-configuration" title="Permanent link">&para;</a></h3>
 <p>Creates JSON configuration files for the <code>colloquium-protocol-creator</code>.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>python<span class="w"> </span>scripts/create_colloquium_config.py<span class="w"> </span><span class="s2">"Candidate Name"</span><span class="w"> </span>--date<span class="w"> </span><span class="s2">"2023-10-27"</span><span class="w"> </span>--time<span class="w"> </span><span class="s2">"10:00"</span><span class="w"> </span>--location-type<span class="w"> </span>campus<span class="w"> </span>--room<span class="w"> </span><span class="s2">"R3.14"</span>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>python<span class="w"> </span>scripts/create_colloquium_config.py<span class="w"> </span><span class="s2">"Candidate Name"</span><span class="w"> </span>--date<span class="w"> </span><span class="s2">"2023-10-27"</span><span class="w"> </span>--time<span class="w"> </span><span class="s2">"10:00"</span><span class="w"> </span>--location-type<span class="w"> </span>campus<span class="w"> </span>--room<span class="w"> </span><span class="s2">"R3.14"</span>
 </code></pre></div></p>
 <h3 id="visualize-embeddings">Visualize Embeddings<a class="headerlink" href="#visualize-embeddings" title="Permanent link">&para;</a></h3>
 <p>Creates a 2D visualization of email embeddings using t-SNE to analyze the separability of classes.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>python<span class="w"> </span>scripts/visualize_embeddings.py
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>python<span class="w"> </span>scripts/visualize_embeddings.py
 </code></pre></div></p>
 
 

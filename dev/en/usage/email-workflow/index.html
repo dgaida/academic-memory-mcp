@@ -1,264 +1,140 @@
 
-<!doctype html>
-<html lang="en" class="no-js">
-  <head>
-    
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width,initial-scale=1">
-      
-        <meta name="description" content="Lokales, agentisches Wissenssystem für Universitäten und Forschung.">
-      
-      
-        <meta name="author" content="Senior Python Architect">
-      
-      
-        <link rel="canonical" href="https://dgaida.github.io/academic-memory-mcp/dev/en/usage/email-workflow/">
-      
-      
-        <link rel="prev" href="../appointment-management/">
-      
-      
-        <link rel="next" href="../actions/action-1-antwort-schreiben/">
-      
-      
-        
-          <link rel="alternate" href="../../../usage/email-workflow/" hreflang="de">
-        
-          <link rel="alternate" href="./" hreflang="en">
-        
-      
-      
-      <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
-    
-    
-      
-        <title>Übersicht - MCP University Memory System</title>
-      
-    
-    
-      <link rel="stylesheet" href="../../../assets/stylesheets/main.ec1eaa64.min.css">
-      
-        
-        <link rel="stylesheet" href="../../../assets/stylesheets/palette.ab4e12ef.min.css">
-      
-      
+<!DOCTYPE html>
 
-
-    
-    
-      
-    
-    
-      
-        
-        
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
-      
-    
-    
-      <link rel="stylesheet" href="../../../assets/_mkdocstrings.css">
-    
-      <link rel="stylesheet" href="../../../assets/_mkdocstrings.css">
-    
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-    
-      
-
-    
-    
-  </head>
-  
-  
-    
-    
-      
-    
-    
-    
-    
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
-  
-    
-    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
-    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
-    <label class="md-overlay" for="__drawer"></label>
-    <div data-md-component="skip">
-      
-        
-        <a href="#email-management-workflow" class="md-skip">
+<html class="no-js" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="Lokales, agentisches Wissenssystem für Universitäten und Forschung." name="description"/>
+<meta content="Senior Python Architect" name="author"/>
+<link href="https://dgaida.github.io/academic-memory-mcp/dev/en/usage/email-workflow/" rel="canonical"/>
+<link href="../appointment-management/" rel="prev"/>
+<link href="../actions/action-1-antwort-schreiben/" rel="next"/>
+<link href="../../../usage/email-workflow/" hreflang="de" rel="alternate"/>
+<link href="./" hreflang="en" rel="alternate"/>
+<link href="../../../assets/images/favicon.png" rel="icon"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.7.7" name="generator"/>
+<title>Übersicht - MCP University Memory System</title>
+<link href="../../../assets/stylesheets/main.ec1eaa64.min.css" rel="stylesheet"/>
+<link href="../../../assets/stylesheets/palette.ab4e12ef.min.css" rel="stylesheet"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback" rel="stylesheet"/>
+<style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+<link href="../../../assets/_mkdocstrings.css" rel="stylesheet"/>
+<link href="../../../assets/_mkdocstrings.css" rel="stylesheet"/>
+<script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+</head>
+<body data-md-color-accent="indigo" data-md-color-primary="indigo" data-md-color-scheme="default" dir="ltr">
+<input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
+<input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
+<label class="md-overlay" for="__drawer"></label>
+<div data-md-component="skip">
+<a class="md-skip" href="#automated-email-drafting-and-processing">
           Skip to content
         </a>
-      
-    </div>
-    <div data-md-component="announce">
-      
-    </div>
-    
-      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
-        
-      </div>
-    
-    
-      
-
+</div>
+<div data-md-component="announce">
+</div>
+<div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+</div>
 <header class="md-header" data-md-component="header">
-  <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../" title="MCP University Memory System" class="md-header__button md-logo" aria-label="MCP University Memory System" data-md-component="logo">
-      
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
-
-    </a>
-    <label class="md-header__button md-icon" for="__drawer">
-      
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
-    </label>
-    <div class="md-header__title" data-md-component="header-title">
-      <div class="md-header__ellipsis">
-        <div class="md-header__topic">
-          <span class="md-ellipsis">
+<nav aria-label="Header" class="md-header__inner md-grid">
+<a aria-label="MCP University Memory System" class="md-header__button md-logo" data-md-component="logo" href="../../" title="MCP University Memory System">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+</a>
+<label class="md-header__button md-icon" for="__drawer">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+</label>
+<div class="md-header__title" data-md-component="header-title">
+<div class="md-header__ellipsis">
+<div class="md-header__topic">
+<span class="md-ellipsis">
             MCP University Memory System
           </span>
-        </div>
-        <div class="md-header__topic" data-md-component="header-topic">
-          <span class="md-ellipsis">
+</div>
+<div class="md-header__topic" data-md-component="header-topic">
+<span class="md-ellipsis">
             
               Übersicht
             
           </span>
-        </div>
-      </div>
-    </div>
-    
-      
-        <form class="md-header__option" data-md-component="palette">
-  
-    
-    
-    
-    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
-    
-      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
-      </label>
-    
-  
-    
-    
-    
-    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
-    
-      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
-      </label>
-    
-  
+</div>
+</div>
+</div>
+<form class="md-header__option" data-md-component="palette">
+<input aria-label="Switch to dark mode" class="md-option" data-md-color-accent="indigo" data-md-color-media="(prefers-color-scheme: light)" data-md-color-primary="indigo" data-md-color-scheme="default" id="__palette_0" name="__palette" type="radio"/>
+<label class="md-header__button md-icon" for="__palette_1" hidden="" title="Switch to dark mode">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"></path></svg>
+</label>
+<input aria-label="Switch to light mode" class="md-option" data-md-color-accent="indigo" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-primary="indigo" data-md-color-scheme="slate" id="__palette_1" name="__palette" type="radio"/>
+<label class="md-header__button md-icon" for="__palette_0" hidden="" title="Switch to light mode">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"></path></svg>
+</label>
 </form>
-      
-    
-    
-      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
-    
-    
-      <div class="md-header__option">
-  <div class="md-select">
-    
-    <button class="md-header__button md-icon" aria-label="Select language">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
-    </button>
-    <div class="md-select__inner">
-      <ul class="md-select__list">
-        
-          <li class="md-select__item">
-            <a href="../../../usage/email-workflow/" hreflang="de" class="md-select__link">
+<script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+<div class="md-header__option">
+<div class="md-select">
+<button aria-label="Select language" class="md-header__button md-icon">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"></path></svg>
+</button>
+<div class="md-select__inner">
+<ul class="md-select__list">
+<li class="md-select__item">
+<a class="md-select__link" href="../../../usage/email-workflow/" hreflang="de">
               Deutsch
             </a>
-          </li>
-        
-          <li class="md-select__item">
-            <a href="./" hreflang="en" class="md-select__link">
+</li>
+<li class="md-select__item">
+<a class="md-select__link" href="./" hreflang="en">
               English
             </a>
-          </li>
-        
-      </ul>
-    </div>
-  </div>
+</li>
+</ul>
 </div>
-    
-    
-      
-      
-        <label class="md-header__button md-icon" for="__search">
-          
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
-        </label>
-        <div class="md-search" data-md-component="search" role="dialog">
-  <label class="md-search__overlay" for="__search"></label>
-  <div class="md-search__inner" role="search">
-    <form class="md-search__form" name="search">
-      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
-      <label class="md-search__icon md-icon" for="__search">
-        
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
-        
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
-      </label>
-      <nav class="md-search__options" aria-label="Search">
-        
-          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
-            
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
-          </a>
-        
-        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
-          
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-        </button>
-      </nav>
-      
-        <div class="md-search__suggest" data-md-component="search-suggest"></div>
-      
-    </form>
-    <div class="md-search__output">
-      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
-        <div class="md-search-result" data-md-component="search-result">
-          <div class="md-search-result__meta">
+</div>
+</div>
+<label class="md-header__button md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+</label>
+<div class="md-search" data-md-component="search" role="dialog">
+<label class="md-search__overlay" for="__search"></label>
+<div class="md-search__inner" role="search">
+<form class="md-search__form" name="search">
+<input aria-label="Search" autocapitalize="off" autocomplete="off" autocorrect="off" class="md-search__input" data-md-component="search-query" name="query" placeholder="Search" required="" spellcheck="false" type="text"/>
+<label class="md-search__icon md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+</label>
+<nav aria-label="Search" class="md-search__options">
+<a aria-label="Share" class="md-search__icon md-icon" data-clipboard="" data-clipboard-text="" data-md-component="search-share" href="javascript:void(0)" tabindex="-1" title="Share">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"></path></svg>
+</a>
+<button aria-label="Clear" class="md-search__icon md-icon" tabindex="-1" title="Clear" type="reset">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+</button>
+</nav>
+<div class="md-search__suggest" data-md-component="search-suggest"></div>
+</form>
+<div class="md-search__output">
+<div class="md-search__scrollwrap" data-md-scrollfix="" tabindex="0">
+<div class="md-search-result" data-md-component="search-result">
+<div class="md-search-result__meta">
             Initializing search
           </div>
-          <ol class="md-search-result__list" role="presentation"></ol>
-        </div>
-      </div>
-    </div>
-  </div>
+<ol class="md-search-result__list" role="presentation"></ol>
 </div>
-      
-    
-    
-  </nav>
-  
+</div>
+</div>
+</div>
+</div>
+</nav>
 </header>
-    
-    <div class="md-container" data-md-component="container">
-      
-      
-        
-          
-            
-<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
-  <div class="md-grid">
-    <ul class="md-tabs__list">
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../" class="md-tabs__link">
+<div class="md-container" data-md-component="container">
+<nav aria-label="Tabs" class="md-tabs" data-md-component="tabs">
+<div class="md-grid">
+<ul class="md-tabs__list">
+<li class="md-tabs__item">
+<a class="md-tabs__link" href="../../">
         
   
   
@@ -267,97 +143,44 @@
   Home
 
       </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-    
-  
-  
-    
-    
-      <li class="md-tabs__item md-tabs__item--active">
-        <a href="../../getting-started/" class="md-tabs__link">
+</li>
+<li class="md-tabs__item md-tabs__item--active">
+<a class="md-tabs__link" href="../../getting-started/">
           
   
   
   Endnutzer-Handbuch
 
         </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../requirements/" class="md-tabs__link">
+</li>
+<li class="md-tabs__item">
+<a class="md-tabs__link" href="../../requirements/">
           
   
   
   Technische Dokumentation
 
         </a>
-      </li>
-    
-  
-
-      
-    </ul>
-  </div>
+</li>
+</ul>
+</div>
 </nav>
-          
-        
-      
-      <main class="md-main" data-md-component="main">
-        <div class="md-main__inner md-grid">
-          
-            
-              
-              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
-                <div class="md-sidebar__scrollwrap">
-                  <div class="md-sidebar__inner">
-                    
-
-
-  
-
-
-<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
-  <label class="md-nav__title" for="__drawer">
-    <a href="../../" title="MCP University Memory System" class="md-nav__button md-logo" aria-label="MCP University Memory System" data-md-component="logo">
-      
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
-
-    </a>
+<main class="md-main" data-md-component="main">
+<div class="md-main__inner md-grid">
+<div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Navigation" class="md-nav md-nav--primary md-nav--lifted" data-md-level="0">
+<label class="md-nav__title" for="__drawer">
+<a aria-label="MCP University Memory System" class="md-nav__button md-logo" data-md-component="logo" href="../../" title="MCP University Memory System">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+</a>
     MCP University Memory System
   </label>
-  
-  <ul class="md-nav__list" data-md-scrollfix>
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../">
+<span class="md-ellipsis">
     
   
     Home
@@ -365,47 +188,12 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    
-    
-    
-    
-      
-        
-        
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+<input checked="" class="md-nav__toggle md-toggle" id="__nav_2" type="checkbox"/>
+<label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+<span class="md-ellipsis">
     
   
     Endnutzer-Handbuch
@@ -413,35 +201,21 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_2">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="true" aria-labelledby="__nav_2_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_2">
+<span class="md-nav__icon md-icon"></span>
             
   
     Endnutzer-Handbuch
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../getting-started/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../getting-started/">
+<span class="md-ellipsis">
     
   
     Start
@@ -449,48 +223,12 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-    
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+<input checked="" class="md-nav__toggle md-toggle" id="__nav_2_2" type="checkbox"/>
+<label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+<span class="md-ellipsis">
     
   
     Use Cases
@@ -498,35 +236,21 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_2_2">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="true" aria-labelledby="__nav_2_2_label" class="md-nav" data-md-level="2">
+<label class="md-nav__title" for="__nav_2_2">
+<span class="md-nav__icon md-icon"></span>
             
   
     Use Cases
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../email-search/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../email-search/">
+<span class="md-ellipsis">
     
   
     E-Mail Suche
@@ -534,27 +258,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../appointment-management/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../appointment-management/">
+<span class="md-ellipsis">
     
   
     Terminverwaltung
@@ -562,45 +270,12 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-    
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2_3" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_2_2_3" id="__nav_2_2_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item md-nav__item--active md-nav__item--nested">
+<input checked="" class="md-nav__toggle md-toggle" id="__nav_2_2_3" type="checkbox"/>
+<label class="md-nav__link" for="__nav_2_2_3" id="__nav_2_2_3_label" tabindex="0">
+<span class="md-ellipsis">
     
   
     Automatisiertes Beantworten von E-Mails
@@ -608,44 +283,22 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_2_3_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_2_2_3">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="true" aria-labelledby="__nav_2_2_3_label" class="md-nav" data-md-level="3">
+<label class="md-nav__title" for="__nav_2_2_3">
+<span class="md-nav__icon md-icon"></span>
             
   
     Automatisiertes Beantworten von E-Mails
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-    
-  
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item md-nav__item--active">
+<input class="md-nav__toggle md-toggle" id="__toc" type="checkbox"/>
+<label class="md-nav__link md-nav__link--active" for="__toc">
+<span class="md-ellipsis">
     
   
     Übersicht
@@ -653,17 +306,10 @@
 
     
   </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="./" class="md-nav__link md-nav__link--active">
-        
-  
-  
-  <span class="md-ellipsis">
+<span class="md-nav__icon md-icon"></span>
+</label>
+<a class="md-nav__link md-nav__link--active" href="./">
+<span class="md-ellipsis">
     
   
     Übersicht
@@ -671,254 +317,145 @@
 
     
   </span>
-  
-  
-
-      </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
+</a>
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
       Table of contents
     </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#overall-process">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#phase-1-data-export-and-preparation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 1: Data Export and Preparation
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Phase 1: Data Export and Preparation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#export-from-outlook" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Export from Outlook
+        Overall process
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#1-provide-data-from-outlook">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#phase-2-automatic-classification-and-pre-sorting" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 2: Automatic Classification and Pre-sorting
+        1. Provide data from Outlook
       
     </span>
-  </a>
-  
+</a>
 </li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#2-start-the-gui">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#phase-3-ai-powered-analysis-llm" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 3: AI-Powered Analysis (LLM)
+        2. Start the GUI
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Phase 3: AI-Powered Analysis (LLM)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#information-passed-to-the-llm" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#3-automatic-classification">
+<span class="md-ellipsis">
       
-        Information Passed to the LLM:
+        3. Automatic classification
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#4-determine-names-and-archive-paths">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#phase-4-actions-and-automation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 4: Actions and Automation
+        4. Determine names and archive paths
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Phase 4: Actions and Automation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#list-of-actions" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#5-tab-1-quick-sorting">
+<span class="md-ellipsis">
       
-        List of Actions
+        5. Tab 1: quick sorting
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#6-tab-2-detailed-review-and-action-selection">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#gradio-gui" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 5: Interactive Management (Gradio GUI)
+        6. Tab 2: detailed review and action selection
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Phase 5: Interactive Management (Gradio GUI)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#tab-1-quick-sorting" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#7-context-for-reply-generation">
+<span class="md-ellipsis">
       
-        Tab 1: Quick Sorting
+        7. Context for reply generation
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Tab 1: Quick Sorting">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#how-automatic-classification-sorting-works" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#8-actions">
+<span class="md-ellipsis">
       
-        How Automatic Classification &amp; Sorting Works:
+        8. Actions
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tab-2-detail-view-processing" class="md-nav__link">
-    <span class="md-ellipsis">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#9-appointment-logic-in-action-1">
+<span class="md-ellipsis">
       
-        Tab 2: Detail View &amp; Processing
+        9. Appointment logic in Action 1
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#10-generated-files-and-reports">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#phase-6-execution-of-actions-details" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 6: Execution of Actions (Details)
+        10. Generated files and reports
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Phase 6: Execution of Actions (Details)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#detailed-logic-of-actions" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#typical-workflow">
+<span class="md-ellipsis">
       
-        Detailed Logic of Actions:
+        Typical workflow
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#troubleshooting">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#further-links" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Further Links
+        Troubleshooting
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Further Links">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#diagnosis-and-logging" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#related-pages">
+<span class="md-ellipsis">
       
-        Diagnosis and Logging
+        Related pages
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-    </ul>
-  
+</ul>
 </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../actions/action-1-antwort-schreiben/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../actions/action-1-antwort-schreiben/">
+<span class="md-ellipsis">
     
   
     Aktion 1 - Antwort schreiben
@@ -926,27 +463,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../actions/action-4-nur-archivieren/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../actions/action-4-nur-archivieren/">
+<span class="md-ellipsis">
     
   
     Aktion 2 - Nur archivieren
@@ -954,27 +475,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../actions/action-5-aufgabe-kalender/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../actions/action-5-aufgabe-kalender/">
+<span class="md-ellipsis">
     
   
     Aktion 3 - Aufgabe "Anhang lesen" (Finale Abgabe)
@@ -982,27 +487,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../actions/action-6-kolloquium-termin/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../actions/action-6-kolloquium-termin/">
+<span class="md-ellipsis">
     
   
     Aktion 4 - Kolloquium-Termin
@@ -1010,35 +499,14 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../profiles/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../profiles/">
+<span class="md-ellipsis">
     
   
     Personaldatenbank
@@ -1046,27 +514,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../outlook-macros/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../outlook-macros/">
+<span class="md-ellipsis">
     
   
     Outlook Makros
@@ -1074,92 +526,37 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle md-toggle--indeterminate" id="__nav_2_3" type="checkbox"/>
+<label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+<span class="md-ellipsis">
     
   
-    Installation & Einrichtung
+    Installation &amp; Einrichtung
   
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_3">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_2_3_label" class="md-nav" data-md-level="2">
+<label class="md-nav__title" for="__nav_2_3">
+<span class="md-nav__icon md-icon"></span>
             
   
-    Installation & Einrichtung
+    Installation &amp; Einrichtung
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../installation/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../installation/">
+<span class="md-ellipsis">
     
   
     Installation
@@ -1167,27 +564,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../setup/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../setup/">
+<span class="md-ellipsis">
     
   
     Einrichtung
@@ -1195,27 +576,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../configuration/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../configuration/">
+<span class="md-ellipsis">
     
   
     Konfiguration
@@ -1223,27 +588,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../troubleshooting/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../troubleshooting/">
+<span class="md-ellipsis">
     
   
     Fehlerbehandlung
@@ -1251,56 +600,15 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle md-toggle--indeterminate" id="__nav_2_4" type="checkbox"/>
+<label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+<span class="md-ellipsis">
     
   
     Sonstiges
@@ -1308,35 +616,21 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_4">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_2_4_label" class="md-nav" data-md-level="2">
+<label class="md-nav__title" for="__nav_2_4">
+<span class="md-nav__icon md-icon"></span>
             
   
     Sonstiges
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../scripts/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../scripts/">
+<span class="md-ellipsis">
     
   
     Hilfsskripte
@@ -1344,60 +638,18 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle md-toggle--indeterminate" id="__nav_3" type="checkbox"/>
+<label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+<span class="md-ellipsis">
     
   
     Technische Dokumentation
@@ -1405,35 +657,21 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_3_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_3">
+<span class="md-nav__icon md-icon"></span>
             
   
     Technische Dokumentation
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../requirements/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../requirements/">
+<span class="md-ellipsis">
     
   
     Systemanforderungen
@@ -1441,27 +679,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../architecture/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../architecture/">
+<span class="md-ellipsis">
     
   
     Architektur
@@ -1469,27 +691,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../">
+<span class="md-ellipsis">
     
   
     Nutzung (Expert)
@@ -1497,27 +703,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../indexing-details/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../indexing-details/">
+<span class="md-ellipsis">
     
   
     Indexierung im Detail
@@ -1525,27 +715,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../database-management/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../database-management/">
+<span class="md-ellipsis">
     
   
     Datenbank-Management
@@ -1553,27 +727,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../database-processes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../database-processes/">
+<span class="md-ellipsis">
     
   
     Datenbank-Prozesse
@@ -1581,27 +739,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../mcp/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../mcp/">
+<span class="md-ellipsis">
     
   
     MCP Integration
@@ -1609,27 +751,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../rag-process/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../rag-process/">
+<span class="md-ellipsis">
     
   
     RAG Prozess
@@ -1637,27 +763,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../memory/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../memory/">
+<span class="md-ellipsis">
     
   
     Memory Update
@@ -1665,55 +775,23 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ontology-learning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../ontology-learning/">
+<span class="md-ellipsis">
     
   
-    Ontology & Aliase
+    Ontology &amp; Aliase
   
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../api/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../api/">
+<span class="md-ellipsis">
     
   
     API
@@ -1721,45 +799,12 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_12" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_12" id="__nav_3_12_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle md-toggle--indeterminate" id="__nav_3_12" type="checkbox"/>
+<label class="md-nav__link" for="__nav_3_12" id="__nav_3_12_label" tabindex="0">
+<span class="md-ellipsis">
     
   
     Packages
@@ -1767,53 +812,22 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_12_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_12">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_3_12_label" class="md-nav" data-md-level="2">
+<label class="md-nav__title" for="__nav_3_12">
+<span class="md-nav__icon md-icon"></span>
             
   
     Packages
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_12_1" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_12_1" id="__nav_3_12_1_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle md-toggle--indeterminate" id="__nav_3_12_1" type="checkbox"/>
+<label class="md-nav__link" for="__nav_3_12_1" id="__nav_3_12_1_label" tabindex="0">
+<span class="md-ellipsis">
     
   
     E-Mail Klassifizierer
@@ -1821,35 +835,21 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_12_1_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_12_1">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_3_12_1_label" class="md-nav" data-md-level="3">
+<label class="md-nav__title" for="__nav_3_12_1">
+<span class="md-nav__icon md-icon"></span>
             
   
     E-Mail Klassifizierer
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/email-classifier/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/email-classifier/">
+<span class="md-ellipsis">
     
   
     Übersicht
@@ -1857,27 +857,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/email-classifier/usage/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/email-classifier/usage/">
+<span class="md-ellipsis">
     
   
     Nutzung der Skripte
@@ -1885,83 +869,35 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/email-classifier/training/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/email-classifier/training/">
+<span class="md-ellipsis">
     
   
-    Training & Evaluierung
+    Training &amp; Evaluierung
   
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/email-classifier/analysis/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/email-classifier/analysis/">
+<span class="md-ellipsis">
     
   
-    XAI & Visualisierung
+    XAI &amp; Visualisierung
   
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/email-classifier/nn_architecture/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/email-classifier/nn_architecture/">
+<span class="md-ellipsis">
     
   
     Neuronale Netzarchitektur
@@ -1969,53 +905,15 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_12_2" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_12_2" id="__nav_3_12_2_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle md-toggle--indeterminate" id="__nav_3_12_2" type="checkbox"/>
+<label class="md-nav__link" for="__nav_3_12_2" id="__nav_3_12_2_label" tabindex="0">
+<span class="md-ellipsis">
     
   
     TH Personal Graph
@@ -2023,35 +921,21 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_12_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_12_2">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_3_12_2_label" class="md-nav" data-md-level="3">
+<label class="md-nav__title" for="__nav_3_12_2">
+<span class="md-nav__icon md-icon"></span>
             
   
     TH Personal Graph
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/th-personal-graph/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/th-personal-graph/">
+<span class="md-ellipsis">
     
   
     Übersicht
@@ -2059,27 +943,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/th-personal-graph/crawler/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/th-personal-graph/crawler/">
+<span class="md-ellipsis">
     
   
     TH Personal Crawler
@@ -2087,27 +955,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/th-personal-graph/usage/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/th-personal-graph/usage/">
+<span class="md-ellipsis">
     
   
     Nutzung der Skripte
@@ -2115,27 +967,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/th-personal-graph/mocogi/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/th-personal-graph/mocogi/">
+<span class="md-ellipsis">
     
   
     MOCOGI Extraktion
@@ -2143,81 +979,27 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/th-personal-graph/architecture/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/th-personal-graph/architecture/">
+<span class="md-ellipsis">
     
   
-    Architektur & Logik
+    Architektur &amp; Logik
   
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_12_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_12_3" id="__nav_3_12_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle md-toggle--indeterminate" id="__nav_3_12_3" type="checkbox"/>
+<label class="md-nav__link" for="__nav_3_12_3" id="__nav_3_12_3_label" tabindex="0">
+<span class="md-ellipsis">
     
   
     Parser
@@ -2225,35 +1007,21 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_12_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_12_3">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_3_12_3_label" class="md-nav" data-md-level="3">
+<label class="md-nav__title" for="__nav_3_12_3">
+<span class="md-nav__icon md-icon"></span>
             
   
     Parser
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/parser/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/parser/">
+<span class="md-ellipsis">
     
   
     Übersicht
@@ -2261,81 +1029,27 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/parser/email-parsing/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/parser/email-parsing/">
+<span class="md-ellipsis">
     
   
-    E-Mail-Parsing & Namensextraktion
+    E-Mail-Parsing &amp; Namensextraktion
   
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_12_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_12_4" id="__nav_3_12_4_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle md-toggle--indeterminate" id="__nav_3_12_4" type="checkbox"/>
+<label class="md-nav__link" for="__nav_3_12_4" id="__nav_3_12_4_label" tabindex="0">
+<span class="md-ellipsis">
     
   
     OKF (Open Knowledge Format)
@@ -2343,35 +1057,21 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_12_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_12_4">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_3_12_4_label" class="md-nav" data-md-level="3">
+<label class="md-nav__title" for="__nav_3_12_4">
+<span class="md-nav__icon md-icon"></span>
             
   
     OKF (Open Knowledge Format)
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/okf/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/okf/">
+<span class="md-ellipsis">
     
   
     Übersicht
@@ -2379,27 +1079,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../packages/okf/email-recommendations/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../packages/okf/email-recommendations/">
+<span class="md-ellipsis">
     
   
     Empfehlungen für E-Mails
@@ -2407,61 +1091,18 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_13" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_13" id="__nav_3_13_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle md-toggle--indeterminate" id="__nav_3_13" type="checkbox"/>
+<label class="md-nav__link" for="__nav_3_13" id="__nav_3_13_label" tabindex="0">
+<span class="md-ellipsis">
     
   
     Entwicklung
@@ -2469,35 +1110,21 @@
 
     
   </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_13">
-            <span class="md-nav__icon md-icon"></span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_3_13_label" class="md-nav" data-md-level="2">
+<label class="md-nav__title" for="__nav_3_13">
+<span class="md-nav__icon md-icon"></span>
             
   
     Entwicklung
   
 
           </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../development/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../development/">
+<span class="md-ellipsis">
     
   
     Übersicht
@@ -2505,27 +1132,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../development/docstring-guide/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../development/docstring-guide/">
+<span class="md-ellipsis">
     
   
     Docstring Guide
@@ -2533,27 +1144,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../development/changelog/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../development/changelog/">
+<span class="md-ellipsis">
     
   
     Changelog
@@ -2561,27 +1156,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../development/versioning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../development/versioning/">
+<span class="md-ellipsis">
     
   
     Versionierung
@@ -2589,27 +1168,11 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../metrics/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../metrics/">
+<span class="md-ellipsis">
     
   
     Metriken
@@ -2617,533 +1180,479 @@
 
     
   </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-  </ul>
+</a>
+</li>
+</ul>
 </nav>
-                  </div>
-                </div>
-              </div>
-            
-            
-              
-              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
-                <div class="md-sidebar__scrollwrap">
-                  <div class="md-sidebar__inner">
-                    
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</div>
+</div>
+</div>
+<div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
       Table of contents
     </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#overall-process">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#phase-1-data-export-and-preparation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 1: Data Export and Preparation
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Phase 1: Data Export and Preparation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#export-from-outlook" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Export from Outlook
+        Overall process
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#1-provide-data-from-outlook">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#phase-2-automatic-classification-and-pre-sorting" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 2: Automatic Classification and Pre-sorting
+        1. Provide data from Outlook
       
     </span>
-  </a>
-  
+</a>
 </li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#2-start-the-gui">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#phase-3-ai-powered-analysis-llm" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 3: AI-Powered Analysis (LLM)
+        2. Start the GUI
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Phase 3: AI-Powered Analysis (LLM)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#information-passed-to-the-llm" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#3-automatic-classification">
+<span class="md-ellipsis">
       
-        Information Passed to the LLM:
+        3. Automatic classification
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#4-determine-names-and-archive-paths">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#phase-4-actions-and-automation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 4: Actions and Automation
+        4. Determine names and archive paths
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Phase 4: Actions and Automation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#list-of-actions" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#5-tab-1-quick-sorting">
+<span class="md-ellipsis">
       
-        List of Actions
+        5. Tab 1: quick sorting
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#6-tab-2-detailed-review-and-action-selection">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#gradio-gui" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 5: Interactive Management (Gradio GUI)
+        6. Tab 2: detailed review and action selection
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Phase 5: Interactive Management (Gradio GUI)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#tab-1-quick-sorting" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#7-context-for-reply-generation">
+<span class="md-ellipsis">
       
-        Tab 1: Quick Sorting
+        7. Context for reply generation
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Tab 1: Quick Sorting">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#how-automatic-classification-sorting-works" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#8-actions">
+<span class="md-ellipsis">
       
-        How Automatic Classification &amp; Sorting Works:
+        8. Actions
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tab-2-detail-view-processing" class="md-nav__link">
-    <span class="md-ellipsis">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#9-appointment-logic-in-action-1">
+<span class="md-ellipsis">
       
-        Tab 2: Detail View &amp; Processing
+        9. Appointment logic in Action 1
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#10-generated-files-and-reports">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#phase-6-execution-of-actions-details" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 6: Execution of Actions (Details)
+        10. Generated files and reports
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Phase 6: Execution of Actions (Details)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#detailed-logic-of-actions" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#typical-workflow">
+<span class="md-ellipsis">
       
-        Detailed Logic of Actions:
+        Typical workflow
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#troubleshooting">
+<span class="md-ellipsis">
       
-        <li class="md-nav__item">
-  <a href="#further-links" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Further Links
+        Troubleshooting
       
     </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Further Links">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#diagnosis-and-logging" class="md-nav__link">
-    <span class="md-ellipsis">
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#related-pages">
+<span class="md-ellipsis">
       
-        Diagnosis and Logging
+        Related pages
       
     </span>
-  </a>
-  
+</a>
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-    </ul>
-  
+</ul>
 </nav>
-                  </div>
-                </div>
-              </div>
-            
-          
-          
-            <div class="md-content" data-md-component="content">
-              
-              <article class="md-content__inner md-typeset">
-                
-                  
-
-
-
-<h1 id="email-management-workflow">Email Management Workflow<a class="headerlink" href="#email-management-workflow" title="Permanent link">&para;</a></h1>
-<p>This workflow describes the complete process from capturing an email in Microsoft Outlook to automated analysis, classification, and the creation of reply drafts or calendar entries. The system is designed to streamline communication with students and automate administrative tasks (such as appointment bookings or saving final theses).</p>
-<hr />
-<h2 id="phase-1-data-export-and-preparation">Phase 1: Data Export and Preparation<a class="headerlink" href="#phase-1-data-export-and-preparation" title="Permanent link">&para;</a></h2>
-<p>The process begins directly in Microsoft Outlook. Since the system works locally on exported data, the relevant information must first be provided.</p>
-<h3 id="export-from-outlook">Export from Outlook<a class="headerlink" href="#export-from-outlook" title="Permanent link">&para;</a></h3>
-<p>Use the VBA macros provided in the project to export data into the <code>inbox</code> folder:</p>
+</div>
+</div>
+</div>
+<div class="md-content" data-md-component="content">
+<article class="md-content__inner md-typeset">
+<h1 id="automated-email-drafting-and-processing">Automated Email Drafting and Processing<a class="headerlink" href="#automated-email-drafting-and-processing" title="Permanent link">¶</a></h1>
+<p>The email workflow describes the path from exported Outlook emails to classified, archived, and, if needed, answered cases. It combines local classification, person and student context, RAG search, Outlook integration, attachments, and calendar logic.</p>
+<div class="admonition info">
+<p class="admonition-title">Goal of the workflow</p>
+<p>The workflow is designed to speed up recurring university communication without giving up expert control. The GUI suggests actions, displays context, and creates drafts; the final decision remains with the user.</p>
+</div>
+<h2 id="overall-process">Overall process<a class="headerlink" href="#overall-process" title="Permanent link">¶</a></h2>
+<div class="mermaid">graph TD
+    A[Outlook export] --&gt; B[Inbox / source folder]
+    B --&gt; C[Gradio GUI]
+    C --&gt; D[Classification]
+    D --&gt; E[Determine archive path]
+    E --&gt; F[Load context]
+    F --&gt; G[Choose action]
+    G --&gt; H[Reply, archive, task, or appointment]
+    H --&gt; I[Reports and summaries]
+</div>
+<h2 id="1-provide-data-from-outlook">1. Provide data from Outlook<a class="headerlink" href="#1-provide-data-from-outlook" title="Permanent link">¶</a></h2>
+<p>The system works locally on exported files. Emails are saved as <code>.msg</code>; calendar data is exported as Markdown files.</p>
+<p>Typical sources:</p>
 <ul>
-<li><strong>Emails:</strong> Exports emails (mostly from students) as <code>.msg</code> files. The system automatically detects the sender, date, and subject.  </li>
-<li><strong>Calendar Data / Appointments:</strong> Exports free time slots from your Outlook calendar into a file named <code>free_slots.yaml</code>. Additionally, existing calendar appointments are also exported, which are required for the calendar GUI to provide an overview and assist in scheduling.  </li>
+<li>emails from Outlook, usually in an inbox or export folder,  </li>
+<li><code>data/appointments.md</code> for existing appointments,  </li>
+<li><code>data/free_slots.md</code> for free time slots,  </li>
+<li>attachments such as theses, exposés, or forms.  </li>
 </ul>
-<hr />
-<h2 id="phase-2-automatic-classification-and-pre-sorting">Phase 2: Automatic Classification and Pre-sorting<a class="headerlink" href="#phase-2-automatic-classification-and-pre-sorting" title="Permanent link">&para;</a></h2>
-<p>Running sorting scripts manually via the command line is <strong>no longer required</strong>, as reading, classification, and sorting are now handled entirely through the Gradio GUI (see Phase 3). The system performs all topic recognition and name resolution in the background when you start the GUI or trigger the scanning process there.</p>
-<hr />
-<h2 id="phase-3-ai-powered-analysis-llm">Phase 3: AI-Powered Analysis (LLM)<a class="headerlink" href="#phase-3-ai-powered-analysis-llm" title="Permanent link">&para;</a></h2>
-<p>After the emails are sorted, the actual intelligence work is performed by <code>scripts/process_sorted_emails.py</code>. The LLM (Large Language Model) analyzes each email in detail.</p>
-<h3 id="information-passed-to-the-llm">Information Passed to the LLM:<a class="headerlink" href="#information-passed-to-the-llm" title="Permanent link">&para;</a></h3>
-<p>To generate a high-quality and context-sensitive response, the LLM receives a variety of information:</p>
+<p>The Outlook macros are described under <a href="../outlook-macros/">Outlook Macros</a>.</p>
+<h2 id="2-start-the-gui">2. Start the GUI<a class="headerlink" href="#2-start-the-gui" title="Permanent link">¶</a></h2>
+<p>The central workflow runs through the Gradio interface:</p>
+<div class="language-bash highlight"><pre><span></span><code><a href="#__codelineno-0-1" id="__codelineno-0-1" name="__codelineno-0-1"></a>python<span class="w"> </span>scripts/process_sorted_emails.py
+</code></pre></div>
+<p>The GUI handles reading, classification, pre-sorting, detailed review, and execution of the selected actions. Manual pre-sorting scripts are normally not required.</p>
+<h2 id="3-automatic-classification">3. Automatic classification<a class="headerlink" href="#3-automatic-classification" title="Permanent link">¶</a></h2>
+<p>During scanning, the system analyzes the email and assigns it to an email class. The class determines both the domain context and the target folder.</p>
+<p>Examples of classes:</p>
 <ul>
-<li><strong>Current Email Content:</strong> The text of the latest message in the conversation.  </li>
-<li><strong>Conversation History:</strong> Previous emails in the same folder are included to maintain context.  </li>
-<li><strong>Person Profiles:</strong>  <ul>
-<li><strong>Student Profile:</strong> Information about the sender (role, previous topics). Details can be found under <a href="../profiles/">Person Profiles</a>.  </li>
-<li><strong>User Profile:</strong> Your own persona (name, role, tone), defined in <code>config/user.yaml</code>.  </li>
+<li><code>BachelorThesis</code>, <code>MasterThesis</code>, <code>PraxisProjekt</code>, <code>InformatikProjekt</code>,  </li>
+<li><code>PAV_Prüfungsanmeldung</code>, <code>PAV_Nachteilsausgleich</code>, <code>PAV_PO-Wechsel</code>,  </li>
+<li>module-related classes such as <code>BA_DL_ML_KI</code>,  </li>
+<li>organizational classes such as <code>Campus-IT</code>, <code>Institutssitzung</code>, or <code>TH_Dekanat</code>.  </li>
 </ul>
-</li>
-<li><strong>Skills:</strong> For each email class, there is a Markdown file (e.g., <code>SKILL_Bachelor_Thesis.md</code>) containing specific instructions and expertise for that topic.  </li>
-<li><strong>Summary:</strong> The system creates a concise summary of the previous conversation history in the student folder (<code>.emails_summary.md</code>). This primarily serves as context for the LLM during reply generation. In the <a href="#gradio-gui">Gradio GUI</a>, however, a separate, short (2-sentence) summary of the current content is displayed for each email to provide a quick overview.  <ul>
-<li>An example of the resulting structure can be found under <a href="../indexing-details/#example-email-structures">Example Email Structures</a>.  </li>
-<li>If an email is reclassified in the GUI, the <code>.emails_summary.md</code> is automatically moved to the new target folder.  </li>
+<p>Target paths are defined in <code>config/classifier_paths.yaml</code>.</p>
+<h2 id="4-determine-names-and-archive-paths">4. Determine names and archive paths<a class="headerlink" href="#4-determine-names-and-archive-paths" title="Permanent link">¶</a></h2>
+<p>After classification, the matching person or student folder is determined. The system uses robust name extraction:</p>
+<ol>
+<li>“On behalf of” headers are handled first.  </li>
+<li>Display name and email local part are matched greedily.  </li>
+<li>If needed, dot-separated email components are used.  </li>
+<li>Names are normalized and returned in title case.  </li>
+<li>SentItems are always archived and do not require a reply action.  </li>
+</ol>
+<p>Archive structure:</p>
+<div class="language-text highlight"><pre><span></span><code><a href="#__codelineno-1-1" id="__codelineno-1-1" name="__codelineno-1-1"></a>&lt;Class&gt;/&lt;Semester&gt;/&lt;Lastname&gt;/Inbox/&lt;date&gt; - &lt;subject&gt;.msg
+<a href="#__codelineno-1-2" id="__codelineno-1-2" name="__codelineno-1-2"></a>&lt;Class&gt;/&lt;Semester&gt;/&lt;Lastname&gt;/SentItems/&lt;date&gt; - &lt;subject&gt;.msg
+</code></pre></div>
+<p>For BA and MA module classes, the structure may be directly under Semester/Inbox or Semester/SentItems depending on the configuration.</p>
+<h2 id="5-tab-1-quick-sorting">5. Tab 1: quick sorting<a class="headerlink" href="#5-tab-1-quick-sorting" title="Permanent link">¶</a></h2>
+<p>Tab 1 is intended for many emails where automatic classification is plausible.</p>
+<p>Features:</p>
+<ul>
+<li>scan and classify without immediately moving files,  </li>
+<li>separate lists for Inbox and SentItems,  </li>
+<li>display all sorted emails so none are hidden,  </li>
+<li>open the email or folder directly from the GUI,  </li>
+<li>choose whether attachments should be saved,  </li>
+<li>bulk archive confirmed emails,  </li>
+<li>move individual emails to Tab 2 for detailed review.  </li>
 </ul>
-</li>
-<li><strong>RAG Context (Retrieval Augmented Generation):</strong> The system performs a deep AI analysis of emails in the background using a RAG process.  <ul>
-<li><strong>Semantic Search:</strong> Based on the email content, the system searches a local vector database (Qdrant) for highly relevant documents such as examination regulations, module handbooks, or past email conversations.  </li>
-<li><strong>Knowledge Injection:</strong> These retrieved documents are injected as additional context into the prompt for the LLM. This enables the AI to draft highly accurate and context-sensitive replies tailored to the rules and regulations of TH Köln.  </li>
-<li><strong>Enhanced Response Quality:</strong> The RAG process minimizes hallucinations and ensures that specific deadlines or examination rules are mentioned correctly.  </li>
-<li><strong>Technical Details Link:</strong> For a detailed explanation of multi-stage filtering, vector search, and the technical workflow, see the technical documentation under <a href="../rag-process/">RAG Process</a>.  </li>
+<p>If “Save attachment” is enabled, attachments are stored in the student's main folder, one level above <code>Inbox</code> or <code>SentItems</code>.</p>
+<h2 id="6-tab-2-detailed-review-and-action-selection">6. Tab 2: detailed review and action selection<a class="headerlink" href="#6-tab-2-detailed-review-and-action-selection" title="Permanent link">¶</a></h2>
+<p>Tab 2 is intended for emails that require a reply, appointment logic, or closer inspection.</p>
+<p>It displays:</p>
+<ul>
+<li>AI short summary of the current email,  </li>
+<li>similar previous emails from the archive,  </li>
+<li>target class and target folder,  </li>
+<li>possible actions,  </li>
+<li>instructions for the LLM,  </li>
+<li>option to save attachments.  </li>
 </ul>
-</li>
-<li><strong>Similarity Search:</strong> The system searches for the 3 most recent, thematically similar emails from the same student in the archive to ensure consistent responses.  </li>
-</ul>
-<hr />
-<h2 id="phase-4-actions-and-automation">Phase 4: Actions and Automation<a class="headerlink" href="#phase-4-actions-and-automation" title="Permanent link">&para;</a></h2>
-<p>Based on the analysis, the system suggests one of five actions. In the <a href="#gradio-gui">Gradio Interface</a>, you can confirm or change this selection.</p>
-<h3 id="list-of-actions">List of Actions<a class="headerlink" href="#list-of-actions" title="Permanent link">&para;</a></h3>
+<p>Instructions are useful when the reply should have a specific tone or content, for example “short and friendly”, “suggest Zoom appointments”, or “refer to the examination regulations”.</p>
+<h2 id="7-context-for-reply-generation">7. Context for reply generation<a class="headerlink" href="#7-context-for-reply-generation" title="Permanent link">¶</a></h2>
+<p>Before generating a reply, the system collects several local context sources:</p>
 <table>
 <thead>
 <tr>
-<th style="text-align: left;">Action</th>
-<th style="text-align: left;">Description</th>
-<th style="text-align: left;">Technical Consequence</th>
+<th>Context</th>
+<th>Purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><strong>1) Write Reply</strong></td>
-<td style="text-align: left;">Standard or topic-specific response. Also incorporates the intelligent appointment booking and conflict checking (automatic booking on student confirmation / proposing alternative slots on conflict).</td>
-<td style="text-align: left;">Generates a text draft in Outlook, or directly books an appointment if a student confirmation is detected.</td>
+<td>current email</td>
+<td>understand the immediate request.</td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>2) Reply with Appointment Proposal</strong></td>
-<td style="text-align: left;">Searches for free slots in <code>free_slots.yaml</code>.</td>
-<td style="text-align: left;">Inserts concrete time suggestions into the reply draft.</td>
+<td>previous email history</td>
+<td>consider agreements and history.</td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>3) Archive Only</strong></td>
-<td style="text-align: left;">No reply needed (e.g., purely informational).</td>
-<td style="text-align: left;">Marks the email as handled without further action.</td>
+<td><code>.emails_summary.md</code></td>
+<td>compact summary of the person folder.</td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>4) Task "Read Attachment"</strong></td>
-<td style="text-align: left;">Specifically for final submissions of theses.</td>
-<td style="text-align: left;">Creates an Outlook task/appointment for 7 days later for grading and saves attachments.</td>
+<td>person profile</td>
+<td>salutation, role, topics, and communication style.</td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>5) Colloquium Appointment (with <code>config.json</code> Automation)</strong></td>
-<td style="text-align: left;">Special booking for final presentations with <code>config.json</code> automation.</td>
-<td style="text-align: left;">Creates a 60-minute calendar entry in Outlook, creates/updates <code>config.json</code> in the student folder, and saves PDF filenames and presentation date/time.</td>
+<td>skills and class documents</td>
+<td>domain-specific rules and instructions.</td>
+</tr>
+<tr>
+<td>RAG hits</td>
+<td>relevant documents, examination regulations, or module information.</td>
+</tr>
+<tr>
+<td>calendar data</td>
+<td>conflict checking and appointment suggestions.</td>
 </tr>
 </tbody>
 </table>
-<hr />
-<h2 id="gradio-gui">Phase 5: Interactive Management (Gradio GUI)<a class="headerlink" href="#gradio-gui" title="Permanent link">&para;</a></h2>
-<p>The entire process is controlled directly via the Gradio GUI (<code>scripts/process_sorted_emails.py</code>). The GUI offers two specialized tabs for different workflows.</p>
-<h3 id="tab-1-quick-sorting">Tab 1: Quick Sorting<a class="headerlink" href="#tab-1-quick-sorting" title="Permanent link">&para;</a></h3>
-<p>This tab is optimized for bulk processing of emails where the automatic classification is already sufficient. You no longer need to run CLI scripts manually; all steps are executed at the click of a button in the GUI.</p>
-<h4 id="how-automatic-classification-sorting-works">How Automatic Classification &amp; Sorting Works:<a class="headerlink" href="#how-automatic-classification-sorting-works" title="Permanent link">&para;</a></h4>
+<p>The technical RAG flow is described under <a href="../rag-process/">RAG Process</a>.</p>
+<h2 id="8-actions">8. Actions<a class="headerlink" href="#8-actions" title="Permanent link">¶</a></h2>
+<p>The GUI suggests an action. You can change it before execution.</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Purpose</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1) Write reply</strong></td>
+<td>Create a reply draft and optionally detect/book appointments.</td>
+<td>Outlook draft or Markdown fallback; optional calendar appointment.</td>
+</tr>
+<tr>
+<td><strong>2) Archive only</strong></td>
+<td>No reply required.</td>
+<td>Email is archived and documented as processed.</td>
+</tr>
+<tr>
+<td><strong>3) Task “Read attachment”</strong></td>
+<td>Track final submissions or important attachments.</td>
+<td>Save attachments and create a calendar reminder for grading.</td>
+</tr>
+<tr>
+<td><strong>4) Colloquium appointment</strong></td>
+<td>Plan a final presentation.</td>
+<td>Create appointment and update <code>config.json</code> in the student folder.</td>
+</tr>
+</tbody>
+</table>
+<p>Automatic archiving is suggested when an email is old, already answered, or located in <code>SentItems</code>.</p>
+<h2 id="9-appointment-logic-in-action-1">9. Appointment logic in Action 1<a class="headerlink" href="#9-appointment-logic-in-action-1" title="Permanent link">¶</a></h2>
+<p>When “Write reply” is selected, the system detects appointment requests and confirmations:</p>
 <ol>
-<li><strong>Topic Recognition:</strong> The <a href="../../packages/email-classifier/">Email Classification</a> system uses an advanced machine learning model (transformer-based) to assign the content of the email to a category (e.g., <em>Bachelor Thesis</em>, <em>Project</em>, <em>PO-Change</em>).  </li>
-<li><strong>File System Structure:</strong> Once approved in the GUI, the emails are automatically moved into a three-level archive hierarchy: <code>Semester (e.g., 2023_24_WS) / Lastname / (Inbox or SentItems)</code>.  </li>
-<li><strong>Lastname Extraction:</strong> The lastname is automatically extracted from the email address or display name (using Greedy Name Matching / Dot-Separated Fallback).  <ul>
-<li><em>Example 1:</em> <code>max.mustermann@th-koeln.de</code> -&gt; Folder: <code>Mustermann</code>  </li>
-<li><em>Example 2:</em> <code>mustermann@stud.th-koeln.de</code> -&gt; Folder: <code>Mustermann</code>  </li>
-<li><em>Example 3:</em> <code>Mustermann-Schmidt, Erika &lt;erika.mustermann@...&gt;</code> -&gt; Folder: <code>Mustermann_Schmidt</code>  </li>
-</ul>
-</li>
-<li>
-<p><strong>Normalization:</strong> Names are normalized (umlauts replaced, special characters cleaned) to ensure compatibility with the file system.  </p>
-</li>
-<li>
-<p><strong>Scan &amp; Classification:</strong> Reads all emails from the source folder and assigns them a class using the model without physically moving them.  </p>
-</li>
-<li><strong>List View:</strong> Separate display of <code>Inbox</code> and <code>SentItems</code>.  </li>
-<li><strong>Remove:</strong> Emails that require closer inspection can be moved to the second tab by selecting their index.  </li>
-<li><strong>Attachments:</strong> For each email, you can already select here whether attachments should be saved during archiving.  <ul>
-<li><strong>Storage Location &amp; Path of Attachments:</strong> If the option is selected, attachments are automatically saved directly in the student's main directory (<code>Semester / Lastname /</code>) (which is the parent directory of the archived email folder).  <ul>
-<li><em>Example:</em> If an email is archived as <code>Bachelor Thesis</code> for the student <code>Mustermann</code> in the semester <code>2023_24_WS</code> (email path: <code>2023_24_WS/Mustermann/Inbox/20231120_143000_Expose.msg</code>), the attachment (e.g., <code>Expose_Max_Mustermann.pdf</code>) will be saved in the following folder:<br />
-<code>2023_24_WS/Mustermann/Expose_Max_Mustermann.pdf</code>  </li>
-</ul>
-</li>
-</ul>
-</li>
-<li><strong>Archive:</strong> All remaining emails in the lists are moved directly to their respective archive paths with one click.  </li>
+<li>General request: suggest free slots from <code>data/free_slots.md</code>.  </li>
+<li>Concrete proposal: check against <code>data/appointments.md</code>.  </li>
+<li>Confirmation: book the appointment if the slot is free.  </li>
+<li>Conflict: suggest alternatives.  </li>
 </ol>
-<h3 id="tab-2-detail-view-processing">Tab 2: Detail View &amp; Processing<a class="headerlink" href="#tab-2-detail-view-processing" title="Permanent link">&para;</a></h3>
-<p>This is where emails go that were removed from Tab 1 or that require a deeper analysis.</p>
+<p>Calendar bookings are performed via <code>manage_calendar_appointment</code> in the <code>Europe/Berlin</code> timezone.</p>
+<h2 id="10-generated-files-and-reports">10. Generated files and reports<a class="headerlink" href="#10-generated-files-and-reports" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sorted_emails.md</code></td>
+<td>Preliminarily classified emails.</td>
+</tr>
+<tr>
+<td><code>emails_to_process.md</code></td>
+<td>Emails for detailed processing.</td>
+</tr>
+<tr>
+<td><code>processed_emails.md</code></td>
+<td>Final report with status per email.</td>
+</tr>
+<tr>
+<td><code>.emails_summary.md</code></td>
+<td>Summary of previous communication in the person folder.</td>
+</tr>
+<tr>
+<td><code>*_reply.md</code></td>
+<td>Fallback reply if no Outlook draft could be created.</td>
+</tr>
+<tr>
+<td><code>process_emails.log</code></td>
+<td>Detailed processing log.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="typical-workflow">Typical workflow<a class="headerlink" href="#typical-workflow" title="Permanent link">¶</a></h2>
+<ol>
+<li>Export Outlook emails.  </li>
+<li>Start the GUI:  </li>
+</ol>
+<div class="language-bash highlight"><pre><span></span><code><a href="#__codelineno-2-1" id="__codelineno-2-1" name="__codelineno-2-1"></a>python<span class="w"> </span>scripts/process_sorted_emails.py
+</code></pre></div>
+<ol>
+<li>Scan in Tab 1 and archive plausible emails.  </li>
+<li>Move unclear or reply-relevant emails to Tab 2.  </li>
+<li>Review context, choose action, and optionally add instructions.  </li>
+<li>Select “Save &amp; Execute”.  </li>
+<li>Check Outlook draft, calendar appointment, saved attachments, and reports.  </li>
+</ol>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Solution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GUI shows no emails</td>
+<td>Check <code>process_emails.log</code> and make sure the source folder contains files.</td>
+</tr>
+<tr>
+<td>Wrong class</td>
+<td>Correct the target class in Tab 2; if repeated, review training data.</td>
+</tr>
+<tr>
+<td>Attachments are missing</td>
+<td>Check whether “Save attachment” was enabled in Tab 1 or Tab 2.</td>
+</tr>
+<tr>
+<td>No reply generated</td>
+<td>Check Ollama configuration and fallback file <code>*_reply.md</code>.</td>
+</tr>
+<tr>
+<td>Appointment not booked</td>
+<td>Check <code>data/appointments.md</code>, <code>data/free_slots.md</code>, and conflict logic.</td>
+</tr>
+<tr>
+<td>SentItems appears as reply case</td>
+<td>Check whether the path contains a recognized SentItems folder.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="related-pages">Related pages<a class="headerlink" href="#related-pages" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>AI Summary:</strong> A concise 2-sentence summary is generated for each email.  </li>
-<li><strong>Context &amp; Similarity:</strong> Displays the most similar emails from the archive (Similarity Search).  </li>
-<li><strong>Action Selection:</strong> Manual selection of the action (Reply, book appointment, etc.) and target folder.  </li>
-<li><strong>Attachments:</strong> Option to selectively save email attachments.  </li>
+<li><a href="../email-search/">Email Search</a> </li>
+<li><a href="../appointment-management/">Appointment Management</a> </li>
+<li><a href="../profiles/">Person Profiles</a> </li>
+<li><a href="../rag-process/">RAG Process</a> </li>
+<li><a href="../../packages/email-classifier/">Email Classification</a> </li>
+<li><a href="../../configuration/">Configuration</a> </li>
 </ul>
-<hr />
-<h2 id="phase-6-execution-of-actions-details">Phase 6: Execution of Actions (Details)<a class="headerlink" href="#phase-6-execution-of-actions-details" title="Permanent link">&para;</a></h2>
-<p>As soon as you click "Save &amp; Execute" in the GUI, the selected action is technically implemented. This is where the <strong>Person Profiles</strong> (Student &amp; User Persona) and <strong>Skills</strong> (expertise Markdown files) are integrated.</p>
-<h3 id="detailed-logic-of-actions">Detailed Logic of Actions:<a class="headerlink" href="#detailed-logic-of-actions" title="Permanent link">&para;</a></h3>
-<p>Before a reply is generated, the system creates a concise summary of the previous conversation history in the student folder (<code>.emails_summary.md</code>). This serves as crucial context for the LLM to stay informed about prior agreements. Details on how each action works and is executed can be found directly in their respective descriptions:</p>
-<ul>
-<li><strong><a href="../actions/action-1-antwort-schreiben/">Action 1: Write Reply (including Appointment Booking)</a></strong>  </li>
-<li><strong><a href="actions/action-2-antwort-terminvorschlag.md">Action 2: Reply with Appointment Suggestion</a></strong>  </li>
-<li><strong><a href="../actions/action-4-nur-archivieren/">Action 3: Archive Only</a></strong>  </li>
-<li><strong><a href="../actions/action-5-aufgabe-kalender/">Action 4: Create Task in Calendar (Final Submission)</a></strong>  </li>
-<li><strong><a href="../actions/action-6-kolloquium-termin/">Action 5: Colloquium Appointment</a></strong>  </li>
-</ul>
-<hr />
-<h2 id="further-links">Further Links<a class="headerlink" href="#further-links" title="Permanent link">&para;</a></h2>
-<ul>
-<li><a href="../database-processes/">Database Processes</a>: Learn more about managing <code>profiles_tracking.db</code> and the Knowledge Graph.  </li>
-<li><a href="../../packages/email-classifier/">Email Classification</a>: Details on the machine learning models and memory indices.  </li>
-<li><a href="../../configuration/">Configuration</a>: How to customize paths and LLM settings.  </li>
-</ul>
-<div class="admonition info">
-<p class="admonition-title">Automatic Archiving</p>
-<p>The system automatically suggests the action <strong>"4) Archive Only"</strong> for specific emails:<br />
-- <strong>Old Emails:</strong> Emails older than the configured threshold (e.g., 6 months).<br />
-- <strong>SentItems:</strong> Emails in the <code>SentItems</code> folder never require a reply action.<br />
-- <strong>Already Answered:</strong> Emails where the system detects no need for further action.  </p>
+</article>
 </div>
-<h3 id="diagnosis-and-logging">Diagnosis and Logging<a class="headerlink" href="#diagnosis-and-logging" title="Permanent link">&para;</a></h3>
-<p>The system logs every step of email processing in detail in <code>process_emails.log</code>. If the GUI does not display any emails even though they are listed in <code>sorted_emails.md</code>, check the log file for warnings regarding missing model files or access issues.</p>
-
-
-
-
-
-
-
-
-
-
-
-
-                
-              </article>
-            </div>
-          
-          
-  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
-
+<script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
-        </div>
-        
-          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+</div>
+<button class="md-top md-icon" data-md-component="top" hidden="" type="button">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
   Back to top
 </button>
-        
-      </main>
-      
-        <footer class="md-footer">
-  
-    
-      
-      <nav class="md-footer__inner md-grid" aria-label="Footer" >
-        
-          
-          <a href="../appointment-management/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Terminverwaltung">
-            <div class="md-footer__button md-icon">
-              
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
-            </div>
-            <div class="md-footer__title">
-              <span class="md-footer__direction">
+</main>
+<footer class="md-footer">
+<nav aria-label="Footer" class="md-footer__inner md-grid">
+<a aria-label="Previous: Terminverwaltung" class="md-footer__link md-footer__link--prev" href="../appointment-management/">
+<div class="md-footer__button md-icon">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+</div>
+<div class="md-footer__title">
+<span class="md-footer__direction">
                 Previous
               </span>
-              <div class="md-ellipsis">
+<div class="md-ellipsis">
                 Terminverwaltung
               </div>
-            </div>
-          </a>
-        
-        
-          
-          <a href="../actions/action-1-antwort-schreiben/" class="md-footer__link md-footer__link--next" aria-label="Next: Aktion 1 - Antwort schreiben">
-            <div class="md-footer__title">
-              <span class="md-footer__direction">
+</div>
+</a>
+<a aria-label="Next: Aktion 1 - Antwort schreiben" class="md-footer__link md-footer__link--next" href="../actions/action-1-antwort-schreiben/">
+<div class="md-footer__title">
+<span class="md-footer__direction">
                 Next
               </span>
-              <div class="md-ellipsis">
+<div class="md-ellipsis">
                 Aktion 1 - Antwort schreiben
               </div>
-            </div>
-            <div class="md-footer__button md-icon">
-              
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
-            </div>
-          </a>
-        
-      </nav>
-    
-  
-  <div class="md-footer-meta md-typeset">
-    <div class="md-footer-meta__inner md-grid">
-      <div class="md-copyright">
+</div>
+<div class="md-footer__button md-icon">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
+</div>
+</a>
+</nav>
+<div class="md-footer-meta md-typeset">
+<div class="md-footer-meta__inner md-grid">
+<div class="md-copyright">
   
   
     Made with
-    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+    <a href="https://squidfunk.github.io/mkdocs-material/" rel="noopener" target="_blank">
       Material for MkDocs
     </a>
-  
 </div>
-      
-    </div>
-  </div>
+</div>
+</div>
 </footer>
-      
-    </div>
-    <div class="md-dialog" data-md-component="dialog">
-      <div class="md-dialog__inner md-typeset"></div>
-    </div>
-    
-    
-    
-      
-      
-      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "content.tabs.link", "content.code.annotate", "content.code.copy", "content.tooltips", "content.code.annotate", "navigation.footer"], "search": "../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
-    
-    
-      <script src="../../../assets/javascripts/bundle.d7400e89.min.js"></script>
-      
-    
-  </body>
+</div>
+<div class="md-dialog" data-md-component="dialog">
+<div class="md-dialog__inner md-typeset"></div>
+</div>
+<script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "content.tabs.link", "content.code.annotate", "content.code.copy", "content.tooltips", "content.code.annotate", "navigation.footer"], "search": "../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+<script src="../../../assets/javascripts/bundle.d7400e89.min.js"></script>
+<script type="module">import mermaid from "https://unpkg.com/mermaid@10.4.0/dist/mermaid.esm.min.mjs";
+mermaid.initialize({
+    theme: "default"
+});</script></body>
 </html>
