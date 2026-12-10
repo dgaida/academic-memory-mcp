@@ -4,68 +4,97 @@
 ![Build Status](https://img.shields.io/badge/build-passing-brightgreen)
 ![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)
 
-Das **MCP University Memory System** ist ein lokales, agentisches Wissens- und Gedächtnissystem, das speziell für die Anforderungen in Universitäten, Forschung und Studentenmanagement entwickelt wurde.
+Das **MCP University Memory System** ist ein lokales, agentisches Wissens- und Gedächtnissystem für Hochschullehre, Forschung und studentische Betreuung. Es verbindet lokale Dokumente, E-Mails, Termine, Studierendendaten und KI-gestützte Werkzeuge zu einer datenschutzfreundlichen Arbeitsumgebung.
 
-Es nutzt lokale Large Language Models (LLMs) und moderne Retrieval-Technologien, um eine datenschutzkonforme und leistungsstarke Wissensbasis aufzubauen.
+Im Mittelpunkt steht ein **lokaler kognitiver Layer**: Dokumente und E-Mails werden lokal geparst, indiziert, klassifiziert und über den Model Context Protocol Server für KI-Agenten nutzbar gemacht. Standardmäßig bleiben Daten auf dem eigenen Rechner und werden mit lokalen Modellen über Ollama verarbeitet.
+
+## Einstieg nach Ziel
 
 <div class="grid cards" markdown>
 
--   :material-email-fast:{ .lg .middle } __Automatisiertes Verfassen von E-Mails__  
+-   :material-rocket-launch:{ .lg .middle } __Schnell starten__
 
-    Nutzen Sie KI, um passgenaue Antwortentwürfe basierend auf dem Konversationsverlauf zu erstellen.
+    Installieren, konfigurieren, ersten Index bauen und erste Suche ausführen.
 
-    [:octicons-arrow-right-24: E-Mail Workflow](usage/email-workflow.md)
+    [:octicons-arrow-right-24: Schnellstart](quickstart.md)
 
--   :material-calendar-check:{ .lg .middle } __Terminvorbereitung__  
+-   :material-email-fast:{ .lg .middle } __E-Mails bearbeiten__
 
-    Bereiten Sie sich effizient auf Termine vor, indem Sie alle relevanten Informationen auf einen Blick sehen.
+    E-Mails klassifizieren, archivieren, Anhänge speichern und Antwortentwürfe prüfen.
 
-    [:octicons-arrow-right-24: Terminverwaltung](usage/appointment-management.md)
+    [:octicons-arrow-right-24: E-Mail-Workflow](workflows/email-reply.md)
 
--   :material-magnify:{ .lg .middle } __E-Mail Suche__  
+-   :material-magnify:{ .lg .middle } __Lokale Suche nutzen__
 
-    Durchsuchen Sie tausende archivierte E-Mails blitzschnell mit der dedizierten Such-GUI.
+    Dokumente, E-Mails und Notizen über hybride Suche wiederfinden.
 
-    [:octicons-arrow-right-24: E-Mail Suche](usage/email-search.md)
+    [:octicons-arrow-right-24: Lokale Suche](workflows/local-search.md)
 
--   :material-account-details:{ .lg .middle } __Wissensbasis & Personen__  
+-   :material-calendar-account:{ .lg .middle } __Termine vorbereiten__
 
-    Verwalten Sie Personen-Steckbriefe und nutzen Sie den Wissensgraphen für tiefe Einblicke.
+    Personenprofile, E-Mail-Historien und lokale Dokumente für Besprechungen bündeln.
 
-    [:octicons-arrow-right-24: Personen-Profile](usage/profiles.md)
+    [:octicons-arrow-right-24: Meeting vorbereiten](workflows/meeting-preparation.md)
 
--   :material-file-search:{ .lg .middle } __Suche von Dateien__  
+-   :material-school:{ .lg .middle } __Abschlussarbeiten begleiten__
 
-    Finden Sie relevante Dokumente und lokale Dateien über die indexierte Wissensbasis.
+    Finale Abgaben, Anhänge, Kolloquien und Studierendenordner konsistent verwalten.
 
-    [:octicons-arrow-right-24: Dateisuche](usage/index.md#suche-search)
+    [:octicons-arrow-right-24: Abschlussarbeiten begleiten](workflows/thesis-tracking.md)
 
--   :material-server-network:{ .lg .middle } __MCP-Server__  
+-   :material-robot:{ .lg .middle } __MCP-Agent anbinden__
 
-    Stellen Sie das System als lokalen MCP-Server für KI-Agenten und kompatible Clients bereit.
+    Stellen Sie lokale Werkzeuge für kompatible KI-Agenten bereit.
 
-    [:octicons-arrow-right-24: MCP-Server](usage/mcp.md)
+    [:octicons-arrow-right-24: MCP-Agent](workflows/mcp-agent.md)
 
 </div>
 
 ## Hauptmerkmale
 
-*   **Lokale Verarbeitung:** Alle Daten bleiben auf Ihrem System. Nutzung von Ollama für LLMs.  
-*   **Intelligentes Crawling:** Automatische Indexierung lokaler Ordner und Dokumente.  
-*   **Strukturierte Zusammenfassungen:** Erstellung von Datei- und Ordner-Summaries im universitären Kontext.  
-*   **Hybride Suche:** Kombination aus semantischer Suche (Vektoren) und klassischer Stichwortsuche (BM25).  
-*   **MCP-Integration:** Nahtlose Anbindung an KI-Agenten über das Model Context Protocol.  
+- **Offline-First:** Lokale Verarbeitung von Dokumenten, E-Mails, Metadaten, Suchindizes und LLM-Aufrufen.
+- **Hybride Suche:** Kombination aus semantischer Suche mit lokalen Embeddings und klassischer BM25-Stichwortsuche.
+- **E-Mail-Automation:** Klassifikation, Sortierung, Archivierung, Anhangsverarbeitung und Antwortentwürfe.
+- **Personen- und Kontextgedächtnis:** Steckbriefe, Ontologie, Aliasauflösung und Studierendenkontext.
+- **Outlook-Integration:** Makros, MSG-Export, Kalender- und Terminworkflows für Windows-Arbeitsplätze.
+- **MCP-Integration:** FastMCP-Server als lokale Werkzeugschicht für KI-Agenten.
 
 ## Architektur auf einen Blick
 
 ```mermaid
 graph TD
-    A[Dateisystem] --> B[Crawler]
-    B --> C[Parser]
+    A[Lokale Dateien und E-Mails] --> B[Crawler]
+    B --> C[Parser: PDF, DOCX, MSG, EML]
     C --> D[Summarizer / Ollama]
-    C --> E[Search Index / Suchindex]
+    C --> E[Hybride Suche: Qdrant + BM25]
     D --> F[Metadata Store / SQLite]
     E --> F
-    F --> G[MCP Server]
-    G --> H[KI Agenten / Clients]
+    F --> G[FastMCP Server]
+    G --> H[KI-Agenten / Clients]
+    F --> I[Gradio GUIs]
 ```
+
+## Typische Workflows
+
+| Workflow | Beschreibung | Einstieg |
+|---|---|---|
+| E-Mail beantworten | Klassifikation, Kontextsuche und Antwortentwurf | [Workflow öffnen](workflows/email-reply.md) |
+| Meeting vorbereiten | Informationen zu Teilnehmenden und Themen bündeln | [Workflow öffnen](workflows/meeting-preparation.md) |
+| Abschlussarbeiten begleiten | Abgaben, Anhänge und Kolloquien strukturieren | [Workflow öffnen](workflows/thesis-tracking.md) |
+| Lokale Suche nutzen | Dokumente und E-Mails indexieren und durchsuchen | [Workflow öffnen](workflows/local-search.md) |
+| MCP-Agent anbinden | lokale Werkzeuge für KI-Clients bereitstellen | [Workflow öffnen](workflows/mcp-agent.md) |
+
+## Schnellstart
+
+```bash
+pip install -e .
+mcp-uni index
+mcp-uni search "Themenvorschlag Bachelorarbeit Machine Learning"
+mcp-uni serve-mcp
+```
+
+Für den vollständigen Einstieg siehe [Schnellstart](quickstart.md).
+
+## Datenschutz
+
+MCP University ist auf lokale Verarbeitung ausgelegt. Besonders sensible Hochschuldaten wie E-Mails, Abschlussarbeiten, Anhänge, Studierendeninformationen und Kalenderdaten bleiben in der Standardkonfiguration lokal. Details finden Sie unter [Datenschutz & Offline-First](privacy.md).

@@ -98,63 +98,75 @@ extra:
 
 nav:
   - Home: index.md
-  - Endnutzer-Handbuch:
-      - Start: getting-started.md
-      - Use Cases:
-          - E-Mail Suche: usage/email-search.md
-          - Terminverwaltung: usage/appointment-management.md
-          - Automatisiertes Beantworten von E-Mails:
-              - Übersicht: usage/email-workflow.md
-              - Aktion 1 - Antwort schreiben: usage/actions/action-1-antwort-schreiben.md
-              - Aktion 2 - Nur archivieren: usage/actions/action-4-nur-archivieren.md
-              - Aktion 3 - Aufgabe "Anhang lesen" (Finale Abgabe): usage/actions/action-5-aufgabe-kalender.md
-              - Aktion 4 - Kolloquium-Termin: usage/actions/action-6-kolloquium-termin.md
-          - Personaldatenbank: usage/profiles.md
-          - Outlook Makros: usage/outlook-macros.md
-      - Installation & Einrichtung:
-          - Installation: installation.md
-          - Einrichtung: setup.md
-          - Konfiguration: configuration.md
-          - Fehlerbehandlung: troubleshooting.md
-      - Sonstiges:
-          - Hilfsskripte: usage/scripts.md
-  - Technische Dokumentation:
-      - Systemanforderungen: requirements.md
-      - Architektur: architecture/index.md
+  - Schnellstart:
+      - Überblick: getting-started.md
+      - In 15 Minuten zum ersten Ergebnis: quickstart.md
+      - Installation: installation.md
+      - Einrichtung: setup.md
+      - Konfiguration: configuration.md
+      - Datenschutz & Offline-First: privacy.md
+      - Fehlerbehandlung: troubleshooting.md
+  - Workflows:
+      - Überblick: workflows/index.md
+      - E-Mail beantworten: workflows/email-reply.md
+      - Meeting vorbereiten: workflows/meeting-preparation.md
+      - Abschlussarbeiten begleiten: workflows/thesis-tracking.md
+      - Lokale Suche nutzen: workflows/local-search.md
+      - MCP-Agent anbinden: workflows/mcp-agent.md
+  - Outlook & E-Mail:
+      - E-Mail-Suche: usage/email-search.md
+      - Automatisiertes Beantworten:
+          - Übersicht: usage/email-workflow.md
+          - Aktion 1 - Antwort schreiben: usage/actions/action-1-antwort-schreiben.md
+          - Aktion 2 - Nur archivieren: usage/actions/action-4-nur-archivieren.md
+          - Aktion 3 - Aufgabe "Anhang lesen" (Finale Abgabe): usage/actions/action-5-aufgabe-kalender.md
+          - Aktion 4 - Kolloquium-Termin: usage/actions/action-6-kolloquium-termin.md
+      - Outlook-Makros: usage/outlook-macros.md
+      - E-Mail-Parsing: packages/parser/email-parsing.md
+      - E-Mail-Klassifizierer:
+          - Übersicht: packages/email-classifier/index.md
+          - Nutzung der Skripte: packages/email-classifier/usage.md
+          - Training & Evaluierung: packages/email-classifier/training.md
+          - XAI & Visualisierung: packages/email-classifier/analysis.md
+          - Neuronale Netzarchitektur: packages/email-classifier/nn_architecture.md
+  - Architektur:
+      - Überblick: architecture/index.md
       - Nutzung (Expert): usage/index.md
       - Indexierung im Detail: usage/indexing-details.md
-      - Datenbank-Management: usage/database-management.md
-      - Datenbank-Prozesse: usage/database-processes.md
-      - MCP Integration: usage/mcp.md
       - RAG Prozess: usage/rag-process.md
       - Memory Update: usage/memory.md
+      - Personenprofile: usage/profiles.md
       - Ontology & Aliase: usage/ontology-learning.md
+      - Datenbank:
+          - Datenbank-Management: usage/database-management.md
+          - Datenbank-Prozesse: usage/database-processes.md
+      - MCP Integration: usage/mcp.md
+  - Referenz:
+      - CLI: reference/cli.md
+      - Skripte: reference/scripts.md
+      - MCP-Tools: reference/mcp-tools.md
+      - Hilfsskripte: usage/scripts.md
+      - Terminverwaltung: usage/appointment-management.md
+      - Systemanforderungen: requirements.md
       - API: api/index.md
-      - Packages:
-          - E-Mail Klassifizierer:
-              - Übersicht: packages/email-classifier/index.md
-              - Nutzung der Skripte: packages/email-classifier/usage.md
-              - Training & Evaluierung: packages/email-classifier/training.md
-              - XAI & Visualisierung: packages/email-classifier/analysis.md
-              - Neuronale Netzarchitektur: packages/email-classifier/nn_architecture.md
-          - TH Personal Graph:
-              - Übersicht: packages/th-personal-graph/index.md
-              - TH Personal Crawler: packages/th-personal-graph/crawler.md
-              - Nutzung der Skripte: packages/th-personal-graph/usage.md
-              - MOCOGI Extraktion: packages/th-personal-graph/mocogi.md
-              - Architektur & Logik: packages/th-personal-graph/architecture.md
-          - Parser:
-              - Übersicht: packages/parser/index.md
-              - E-Mail-Parsing & Namensextraktion: packages/parser/email-parsing.md
-          - OKF (Open Knowledge Format):
-              - Übersicht: packages/okf/index.md
-              - Empfehlungen für E-Mails: packages/okf/email-recommendations.md
-      - Entwicklung:
-          - Übersicht: development/index.md
-          - Docstring Guide: development/docstring-guide.md
-          - Changelog: development/changelog.md
-          - Versionierung: development/versioning.md
-          - Metriken: metrics.md
+      - Metriken: metrics.md
+  - Packages:
+      - Parser:
+          - Übersicht: packages/parser/index.md
+      - TH Personal Graph:
+          - Übersicht: packages/th-personal-graph/index.md
+          - TH Personal Crawler: packages/th-personal-graph/crawler.md
+          - Nutzung der Skripte: packages/th-personal-graph/usage.md
+          - MOCOGI Extraktion: packages/th-personal-graph/mocogi.md
+          - Architektur & Logik: packages/th-personal-graph/architecture.md
+      - OKF (Open Knowledge Format):
+          - Übersicht: packages/okf/index.md
+          - Empfehlungen für E-Mails: packages/okf/email-recommendations.md
+  - Entwicklung:
+      - Übersicht: development/index.md
+      - Docstring Guide: development/docstring-guide.md
+      - Changelog: development/changelog.md
+      - Versionierung: development/versioning.md
 
 validation:
   omitted_files: warn
