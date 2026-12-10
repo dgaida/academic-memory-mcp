@@ -1,125 +1,192 @@
-# Email Management Workflow
+# Automated Email Drafting and Processing
 
-This workflow describes the complete process from capturing an email in Microsoft Outlook to automated analysis, classification, and the creation of reply drafts or calendar entries. The system is designed to streamline communication with students and automate administrative tasks (such as appointment bookings or saving final theses).
+The email workflow describes the path from exported Outlook emails to classified, archived, and, if needed, answered cases. It combines local classification, person and student context, RAG search, Outlook integration, attachments, and calendar logic.
 
----
+!!! info "Goal of the workflow"
+    The workflow is designed to speed up recurring university communication without giving up expert control. The GUI suggests actions, displays context, and creates drafts; the final decision remains with the user.
 
-## Phase 1: Data Export and Preparation
-The process begins directly in Microsoft Outlook. Since the system works locally on exported data, the relevant information must first be provided.
+## Overall process
 
-### Export from Outlook
-Use the VBA macros provided in the project to export data into the `inbox` folder:
+```mermaid
+graph TD
+    A[Outlook export] --> B[Inbox / source folder]
+    B --> C[Gradio GUI]
+    C --> D[Classification]
+    D --> E[Determine archive path]
+    E --> F[Load context]
+    F --> G[Choose action]
+    G --> H[Reply, archive, task, or appointment]
+    H --> I[Reports and summaries]
+```
 
-- **Emails:** Exports emails (mostly from students) as `.msg` files. The system automatically detects the sender, date, and subject.  
-- **Calendar Data / Appointments:** Exports free time slots from your Outlook calendar into a file named `free_slots.yaml`. Additionally, existing calendar appointments are also exported, which are required for the calendar GUI to provide an overview and assist in scheduling.  
+## 1. Provide data from Outlook
 
----
+The system works locally on exported files. Emails are saved as `.msg`; calendar data is exported as Markdown files.
 
-## Phase 2: Automatic Classification and Pre-sorting
-Running sorting scripts manually via the command line is **no longer required**, as reading, classification, and sorting are now handled entirely through the Gradio GUI (see Phase 3). The system performs all topic recognition and name resolution in the background when you start the GUI or trigger the scanning process there.
+Typical sources:
 
----
+- emails from Outlook, usually in an inbox or export folder,
+- `data/appointments.md` for existing appointments,
+- `data/free_slots.md` for free time slots,
+- attachments such as theses, exposés, or forms.
 
-## Phase 3: AI-Powered Analysis (LLM)
-After the emails are sorted, the actual intelligence work is performed by `scripts/process_sorted_emails.py`. The LLM (Large Language Model) analyzes each email in detail.
+The Outlook macros are described under [Outlook Macros](outlook-macros.md).
 
-### Information Passed to the LLM:
-To generate a high-quality and context-sensitive response, the LLM receives a variety of information:
+## 2. Start the GUI
 
-- **Current Email Content:** The text of the latest message in the conversation.  
-- **Conversation History:** Previous emails in the same folder are included to maintain context.  
-- **Person Profiles:**  
-    - **Student Profile:** Information about the sender (role, previous topics). Details can be found under [Person Profiles](profiles.md).  
-    - **User Profile:** Your own persona (name, role, tone), defined in `config/user.yaml`.  
-- **Skills:** For each email class, there is a Markdown file (e.g., `SKILL_Bachelor_Thesis.md`) containing specific instructions and expertise for that topic.  
-- **Summary:** The system creates a concise summary of the previous conversation history in the student folder (`.emails_summary.md`). This primarily serves as context for the LLM during reply generation. In the [Gradio GUI](#gradio-gui), however, a separate, short (2-sentence) summary of the current content is displayed for each email to provide a quick overview.  
-    - An example of the resulting structure can be found under [Example Email Structures](indexing-details.md#example-email-structures).  
-    - If an email is reclassified in the GUI, the `.emails_summary.md` is automatically moved to the new target folder.  
-- **RAG Context (Retrieval Augmented Generation):** The system performs a deep AI analysis of emails in the background using a RAG process.  
-    - **Semantic Search:** Based on the email content, the system searches a local vector database (Qdrant) for highly relevant documents such as examination regulations, module handbooks, or past email conversations.  
-    - **Knowledge Injection:** These retrieved documents are injected as additional context into the prompt for the LLM. This enables the AI to draft highly accurate and context-sensitive replies tailored to the rules and regulations of TH Köln.  
-    - **Enhanced Response Quality:** The RAG process minimizes hallucinations and ensures that specific deadlines or examination rules are mentioned correctly.  
-    - **Technical Details Link:** For a detailed explanation of multi-stage filtering, vector search, and the technical workflow, see the technical documentation under [RAG Process](rag-process.md).  
-- **Similarity Search:** The system searches for the 3 most recent, thematically similar emails from the same student in the archive to ensure consistent responses.  
+The central workflow runs through the Gradio interface:
 
----
+```bash
+python scripts/process_sorted_emails.py
+```
 
-## Phase 4: Actions and Automation
-Based on the analysis, the system suggests one of five actions. In the [Gradio Interface](#gradio-gui), you can confirm or change this selection.
+The GUI handles reading, classification, pre-sorting, detailed review, and execution of the selected actions. Manual pre-sorting scripts are normally not required.
 
-### List of Actions
+## 3. Automatic classification
 
-| Action | Description | Technical Consequence |
-| :--- | :--- | :--- |
-| **1) Write Reply** | Standard or topic-specific response. Also incorporates the intelligent appointment booking and conflict checking (automatic booking on student confirmation / proposing alternative slots on conflict). | Generates a text draft in Outlook, or directly books an appointment if a student confirmation is detected. |
-| **2) Reply with Appointment Proposal** | Searches for free slots in `free_slots.yaml`. | Inserts concrete time suggestions into the reply draft. |
-| **3) Archive Only** | No reply needed (e.g., purely informational). | Marks the email as handled without further action. |
-| **4) Task "Read Attachment"** | Specifically for final submissions of theses. | Creates an Outlook task/appointment for 7 days later for grading and saves attachments. |
-| **5) Colloquium Appointment (with `config.json` Automation)** | Special booking for final presentations with `config.json` automation. | Creates a 60-minute calendar entry in Outlook, creates/updates `config.json` in the student folder, and saves PDF filenames and presentation date/time. |
+During scanning, the system analyzes the email and assigns it to an email class. The class determines both the domain context and the target folder.
 
----
+Examples of classes:
 
-## Phase 5: Interactive Management (Gradio GUI) {#gradio-gui}
-The entire process is controlled directly via the Gradio GUI (`scripts/process_sorted_emails.py`). The GUI offers two specialized tabs for different workflows.
+- `BachelorThesis`, `MasterThesis`, `PraxisProjekt`, `InformatikProjekt`,
+- `PAV_Prüfungsanmeldung`, `PAV_Nachteilsausgleich`, `PAV_PO-Wechsel`,
+- module-related classes such as `BA_DL_ML_KI`,
+- organizational classes such as `Campus-IT`, `Institutssitzung`, or `TH_Dekanat`.
 
-### Tab 1: Quick Sorting
-This tab is optimized for bulk processing of emails where the automatic classification is already sufficient. You no longer need to run CLI scripts manually; all steps are executed at the click of a button in the GUI.
+Target paths are defined in `config/classifier_paths.yaml`.
 
-#### How Automatic Classification & Sorting Works:  
-1. **Topic Recognition:** The [Email Classification](../packages/email-classifier/index.md) system uses an advanced machine learning model (transformer-based) to assign the content of the email to a category (e.g., *Bachelor Thesis*, *Project*, *PO-Change*).  
-2. **File System Structure:** Once approved in the GUI, the emails are automatically moved into a three-level archive hierarchy: `Semester (e.g., 2023_24_WS) / Lastname / (Inbox or SentItems)`.  
-3. **Lastname Extraction:** The lastname is automatically extracted from the email address or display name (using Greedy Name Matching / Dot-Separated Fallback).  
-    - *Example 1:* `max.mustermann@th-koeln.de` -> Folder: `Mustermann`  
-    - *Example 2:* `mustermann@stud.th-koeln.de` -> Folder: `Mustermann`  
-    - *Example 3:* `Mustermann-Schmidt, Erika <erika.mustermann@...>` -> Folder: `Mustermann_Schmidt`  
-4. **Normalization:** Names are normalized (umlauts replaced, special characters cleaned) to ensure compatibility with the file system.  
+## 4. Determine names and archive paths
 
-- **Scan & Classification:** Reads all emails from the source folder and assigns them a class using the model without physically moving them.  
-- **List View:** Separate display of `Inbox` and `SentItems`.  
-- **Remove:** Emails that require closer inspection can be moved to the second tab by selecting their index.  
-- **Attachments:** For each email, you can already select here whether attachments should be saved during archiving.  
-    - **Storage Location & Path of Attachments:** If the option is selected, attachments are automatically saved directly in the student's main directory (`Semester / Lastname /`) (which is the parent directory of the archived email folder).  
-        - *Example:* If an email is archived as `Bachelor Thesis` for the student `Mustermann` in the semester `2023_24_WS` (email path: `2023_24_WS/Mustermann/Inbox/20231120_143000_Expose.msg`), the attachment (e.g., `Expose_Max_Mustermann.pdf`) will be saved in the following folder:  
-          `2023_24_WS/Mustermann/Expose_Max_Mustermann.pdf`  
-- **Archive:** All remaining emails in the lists are moved directly to their respective archive paths with one click.  
+After classification, the matching person or student folder is determined. The system uses robust name extraction:
 
-### Tab 2: Detail View & Processing
-This is where emails go that were removed from Tab 1 or that require a deeper analysis.
+1. “On behalf of” headers are handled first.
+2. Display name and email local part are matched greedily.
+3. If needed, dot-separated email components are used.
+4. Names are normalized and returned in title case.
+5. SentItems are always archived and do not require a reply action.
 
-- **AI Summary:** A concise 2-sentence summary is generated for each email.  
-- **Context & Similarity:** Displays the most similar emails from the archive (Similarity Search).  
-- **Action Selection:** Manual selection of the action (Reply, book appointment, etc.) and target folder.  
-- **Stage Directions / Instructions for LLM:** When "1) Write Reply" is selected, a text field appears to the right of the action dropdown menu. Users can enter custom instructions (e.g., "Propose some meeting times via Zoom", "be especially friendly") or rough bullet points for the email direction, which are forwarded directly to the LLM during reply drafting.  
-- **Attachments:** Option to selectively save email attachments.  
+Archive structure:
 
----
+```text
+<Class>/<Semester>/<Lastname>/Inbox/<date> - <subject>.msg
+<Class>/<Semester>/<Lastname>/SentItems/<date> - <subject>.msg
+```
 
-## Phase 6: Execution of Actions (Details)
-As soon as you click "Save & Execute" in the GUI, the selected action is technically implemented. This is where the **Person Profiles** (Student & User Persona) and **Skills** (expertise Markdown files) are integrated.
+For BA and MA module classes, the structure may be directly under Semester/Inbox or Semester/SentItems depending on the configuration.
 
-### Detailed Logic of Actions:
+## 5. Tab 1: quick sorting
 
-Before a reply is generated, the system creates a concise summary of the previous conversation history in the student folder (`.emails_summary.md`). This serves as crucial context for the LLM to stay informed about prior agreements. Details on how each action works and is executed can be found directly in their respective descriptions:
+Tab 1 is intended for many emails where automatic classification is plausible.
 
-*   **[Action 1: Write Reply (including Appointment Booking)](actions/action-1-antwort-schreiben.md)**  
-*   **[Action 2: Reply with Appointment Suggestion](actions/action-2-antwort-terminvorschlag.md)**  
-*   **[Action 3: Archive Only](actions/action-4-nur-archivieren.md)**  
-*   **[Action 4: Create Task in Calendar (Final Submission)](actions/action-5-aufgabe-kalender.md)**  
-*   **[Action 5: Colloquium Appointment](actions/action-6-kolloquium-termin.md)**  
+Features:
 
----
+- scan and classify without immediately moving files,
+- separate lists for Inbox and SentItems,
+- display all sorted emails so none are hidden,
+- open the email or folder directly from the GUI,
+- choose whether attachments should be saved,
+- bulk archive confirmed emails,
+- move individual emails to Tab 2 for detailed review.
 
-## Further Links  
-- [Database Processes](database-processes.md): Learn more about managing `profiles_tracking.db` and the Knowledge Graph.  
-- [Email Classification](../packages/email-classifier/index.md): Details on the machine learning models and memory indices.  
-- [Configuration](../configuration.md): How to customize paths and LLM settings.  
+If “Save attachment” is enabled, attachments are stored in the student's main folder, one level above `Inbox` or `SentItems`.
 
+## 6. Tab 2: detailed review and action selection
 
-!!! info "Automatic Archiving"
-    The system automatically suggests the action **"4) Archive Only"** for specific emails:  
-    - **Old Emails:** Emails older than the configured threshold (e.g., 6 months).  
-    - **SentItems:** Emails in the `SentItems` folder never require a reply action.  
-    - **Already Answered:** Emails where the system detects no need for further action.  
+Tab 2 is intended for emails that require a reply, appointment logic, or closer inspection.
 
-### Diagnosis and Logging
-The system logs every step of email processing in detail in `process_emails.log`. If the GUI does not display any emails even though they are listed in `sorted_emails.md`, check the log file for warnings regarding missing model files or access issues.
+It displays:
+
+- AI short summary of the current email,
+- similar previous emails from the archive,
+- target class and target folder,
+- possible actions,
+- instructions for the LLM,
+- option to save attachments.
+
+Instructions are useful when the reply should have a specific tone or content, for example “short and friendly”, “suggest Zoom appointments”, or “refer to the examination regulations”.
+
+## 7. Context for reply generation
+
+Before generating a reply, the system collects several local context sources:
+
+| Context | Purpose |
+|---|---|
+| current email | understand the immediate request. |
+| previous email history | consider agreements and history. |
+| `.emails_summary.md` | compact summary of the person folder. |
+| person profile | salutation, role, topics, and communication style. |
+| skills and class documents | domain-specific rules and instructions. |
+| RAG hits | relevant documents, examination regulations, or module information. |
+| calendar data | conflict checking and appointment suggestions. |
+
+The technical RAG flow is described under [RAG Process](rag-process.md).
+
+## 8. Actions
+
+The GUI suggests an action. You can change it before execution.
+
+| Action | Purpose | Result |
+|---|---|---|
+| **1) Write reply** | Create a reply draft and optionally detect/book appointments. | Outlook draft or Markdown fallback; optional calendar appointment. |
+| **2) Archive only** | No reply required. | Email is archived and documented as processed. |
+| **3) Task “Read attachment”** | Track final submissions or important attachments. | Save attachments and create a calendar reminder for grading. |
+| **4) Colloquium appointment** | Plan a final presentation. | Create appointment and update `config.json` in the student folder. |
+
+Automatic archiving is suggested when an email is old, already answered, or located in `SentItems`.
+
+## 9. Appointment logic in Action 1
+
+When “Write reply” is selected, the system detects appointment requests and confirmations:
+
+1. General request: suggest free slots from `data/free_slots.md`.
+2. Concrete proposal: check against `data/appointments.md`.
+3. Confirmation: book the appointment if the slot is free.
+4. Conflict: suggest alternatives.
+
+Calendar bookings are performed via `manage_calendar_appointment` in the `Europe/Berlin` timezone.
+
+## 10. Generated files and reports
+
+| File | Content |
+|---|---|
+| `sorted_emails.md` | Preliminarily classified emails. |
+| `emails_to_process.md` | Emails for detailed processing. |
+| `processed_emails.md` | Final report with status per email. |
+| `.emails_summary.md` | Summary of previous communication in the person folder. |
+| `*_reply.md` | Fallback reply if no Outlook draft could be created. |
+| `process_emails.log` | Detailed processing log. |
+
+## Typical workflow
+
+1. Export Outlook emails.
+2. Start the GUI:
+
+```bash
+python scripts/process_sorted_emails.py
+```
+
+3. Scan in Tab 1 and archive plausible emails.
+4. Move unclear or reply-relevant emails to Tab 2.
+5. Review context, choose action, and optionally add instructions.
+6. Select “Save & Execute”.
+7. Check Outlook draft, calendar appointment, saved attachments, and reports.
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| GUI shows no emails | Check `process_emails.log` and make sure the source folder contains files. |
+| Wrong class | Correct the target class in Tab 2; if repeated, review training data. |
+| Attachments are missing | Check whether “Save attachment” was enabled in Tab 1 or Tab 2. |
+| No reply generated | Check Ollama configuration and fallback file `*_reply.md`. |
+| Appointment not booked | Check `data/appointments.md`, `data/free_slots.md`, and conflict logic. |
+| SentItems appears as reply case | Check whether the path contains a recognized SentItems folder. |
+
+## Related pages
+
+- [Email Search](email-search.md)
+- [Appointment Management](appointment-management.md)
+- [Person Profiles](profiles.md)
+- [RAG Process](rag-process.md)
+- [Email Classification](../packages/email-classifier/index.md)
+- [Configuration](../configuration.md)

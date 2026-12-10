@@ -1,16 +1,27 @@
 """Schnittstelle zum hybriden Suchindex (qmd oder native Qdrant+BM25)."""
-import logging
-import json
-import pickle
-import subprocess
-import os
-import re
+from contextlib import contextmanager
 import hashlib
+import json
+import logging
+import os
 from pathlib import Path
-from typing import List, Dict, Any
+import pickle
+import re
+import subprocess
+import tempfile
+import threading
+import time
+from typing import Any, Dict, Iterator, List, Optional
 import numpy as np
 from mcp_university.config import get_config
 from mcp_university.utils.torch_utils import get_device
+
+try:
+    import portalocker
+    PORTALOCKER_AVAILABLE = True
+except ImportError:
+    portalocker = None
+    PORTALOCKER_AVAILABLE = False
 
 try:
     from qdrant_client import QdrantClient, models
@@ -23,9 +34,20 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 _MODEL_CACHE = {}
+DEFAULT_LOCK_TIMEOUT_SECONDS = 30.0
+QDRANT_RETRY_INTERVAL_SECONDS = 0.2
+
 
 def get_model(model_name: str, offline: bool = False) -> Any:
-    """Gibt ein SentenceTransformer-Modell aus dem Cache zurück oder lädt es."""
+    """Gibt ein SentenceTransformer-Modell aus dem Cache zurück oder lädt es.
+
+    Args:
+        model_name (str): Name oder Pfad des SentenceTransformer-Modells.
+        offline (bool): Wenn True, wird ausschließlich lokal geladen.
+
+    Returns:
+        Any: Geladenes SentenceTransformer-Modell.
+    """
     if model_name in _MODEL_CACHE:
         return _MODEL_CACHE[model_name]
 
@@ -52,18 +74,31 @@ class SearchIndex:
     Python-Implementierung als Fallback verwendet.
     """
 
-    def __init__(self, location: str, embedding_model_name: str = "BAAI/bge-m3", store: Any = None) -> None:
+    def __init__(
+        self,
+        location: str,
+        embedding_model_name: str = "BAAI/bge-m3",
+        store: Any = None,
+        lock_timeout: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
+    ) -> None:
         """Initialisiert den SearchIndex.
 
         Args:
             location (str): Pfad zum Speicherort des Index.
             embedding_model_name (str): Name des Embedding-Modells.
             store (MetadataStore, optional): Metadaten-Speicher zur Anreicherung der Ergebnisse.
+            lock_timeout (float): Maximale Wartezeit in Sekunden auf den Dateilock.
         """
         self.location = Path(location)
         self.store = store
         self.location.mkdir(parents=True, exist_ok=True)
         self.embedding_model_name = embedding_model_name
+        self.lock_timeout = lock_timeout
+        self.lock_path = self.location / ".search_index.lock"
+        self.client: Optional[Any] = None
+        self._thread_lock = threading.RLock()
+        self._corpus_mtime: Optional[float] = None
+        self._bm25_mtime: Optional[float] = None
         self._model = None
 
         self.use_shell = os.name == 'nt'
@@ -81,7 +116,11 @@ class SearchIndex:
             self._init_native()
 
     def _check_qmd(self) -> bool:
-        """Prüft, ob das qmd-Tool verfügbar ist."""
+        """Prüft, ob das qmd-Tool verfügbar ist.
+
+        Returns:
+            bool: True, wenn die qmd-CLI verfügbar ist.
+        """
         try:
             logger.debug("Checking for qmd CLI availability...")
             result = subprocess.run(["qmd", "--version"],
@@ -97,39 +136,164 @@ class SearchIndex:
 
     @property
     def model(self) -> Any:
-        """Gibt das SentenceTransformer-Modell zurück (Lazy Loading)."""
+        """Gibt das SentenceTransformer-Modell zurück (Lazy Loading).
+
+        Returns:
+            Any: Das geladene SentenceTransformer-Modell.
+        """
         config = get_config()
         return get_model(self.embedding_model_name, offline=config.offline)
 
     def _init_native(self) -> None:
         """Initialisiert die native Fallback-Suche."""
         logger.info(f"Initializing native search with model: {self.embedding_model_name}")
-        self.client = QdrantClient(path=str(self.location))
         self.collection_name = "university_documents"
-
 
         self.bm25_path = self.location / "bm25_index.pkl"
         self.corpus_path = self.location / "corpus.json"
 
-        self._ensure_collection()
-        self._load_bm25()
+        with self._index_lock():
+            self._load_bm25()
 
-    def _ensure_collection(self) -> None:
-        """Stellt sicher, dass die Qdrant-Collection existiert."""
-        collections = self.client.get_collections().collections
+    @contextmanager
+    def _index_lock(self) -> Iterator[None]:
+        """Synchronisiert Index-Zugriffe innerhalb und zwischen Prozessen.
+
+        Yields:
+            Iterator[None]: Kontext mit gehaltenem Thread- und Dateilock.
+        """
+        self.location.mkdir(parents=True, exist_ok=True)
+        with self._thread_lock:
+            if not PORTALOCKER_AVAILABLE or portalocker is None:
+                yield
+                return
+
+            try:
+                with portalocker.Lock(
+                    str(self.lock_path),
+                    mode="a+",
+                    timeout=self.lock_timeout,
+                    check_interval=0.1,
+                    fail_when_locked=False,
+                ):
+                    yield
+            except Exception as exc:
+                logger.error(f"Fehler beim Erwerben des Index-Locks {self.lock_path}: {exc}")
+                raise
+
+    def _open_qdrant_client(self) -> Any:
+        """Öffnet den lokalen QdrantClient mit kurzem Retry bei fremdem Lock.
+
+        Returns:
+            Any: Geöffnete QdrantClient-Instanz.
+        """
+        deadline = time.monotonic() + min(self.lock_timeout, 5.0)
+        while True:
+            try:
+                return QdrantClient(path=str(self.location))
+            except RuntimeError as exc:
+                if "already accessed by another instance" not in str(exc):
+                    raise
+                if time.monotonic() >= deadline:
+                    logger.error(
+                        f"Qdrant-Speicher {self.location} wird weiterhin von einem anderen "
+                        "Prozess gesperrt (ggf. laufenden Watchdog neu starten)."
+                    )
+                    raise
+                time.sleep(QDRANT_RETRY_INTERVAL_SECONDS)
+
+    @contextmanager
+    def _qdrant_session(self, ensure_collection: bool = True) -> Iterator[Any]:
+        """Öffnet einen QdrantClient für eine Operation und schließt ihn danach wieder.
+
+        Args:
+            ensure_collection (bool): Ob sichergestellt werden soll, dass die Collection existiert.
+
+        Yields:
+            Iterator[Any]: Aktive QdrantClient-Instanz.
+        """
+        if self.client is not None:
+            with self._thread_lock:
+                if ensure_collection:
+                    self._ensure_collection(self.client)
+                yield self.client
+                return
+
+        with self._index_lock():
+            qdrant_client = self._open_qdrant_client()
+            try:
+                if ensure_collection:
+                    self._ensure_collection(qdrant_client)
+                yield qdrant_client
+            finally:
+                if hasattr(qdrant_client, "close"):
+                    try:
+                        qdrant_client.close()
+                    except Exception as close_exc:
+                        logger.warning(f"Fehler beim Schließen des QdrantClient: {close_exc}")
+
+    def _ensure_collection(self, client: Optional[Any] = None) -> None:
+        """Stellt sicher, dass die Qdrant-Collection existiert.
+
+        Args:
+            client (Optional[Any]): Zu verwendender QdrantClient. Falls None, wird self.client genutzt.
+        """
+        target_client = client or self.client
+        if target_client is None:
+            return
+
+        collections = target_client.get_collections().collections
         exists = any(c.name == self.collection_name for c in collections)
 
         if not exists:
             logger.info(f"Creating Qdrant collection: {self.collection_name}")
             dummy_vector = self.model.encode("dummy") if self.model else [0]*1024
             vector_size = len(dummy_vector)
-            self.client.create_collection(
+            target_client.create_collection(
                 collection_name=self.collection_name,
                 vectors_config=models.VectorParams(
                     size=vector_size,
                     distance=models.Distance.COSINE
                 )
             )
+
+    def _get_mtime(self, file_path: Path) -> Optional[float]:
+        """Ermittelt die Änderungszeit einer Datei, falls sie existiert.
+
+        Args:
+            file_path (Path): Zu prüfender Dateipfad.
+
+        Returns:
+            Optional[float]: Änderungszeitstempel oder None.
+        """
+        if not file_path.exists():
+            return None
+        return file_path.stat().st_mtime
+
+    def _sync_bm25_if_changed(self) -> None:
+        """Lädt Corpus und BM25-Index neu, falls ein anderer Prozess sie aktualisiert hat."""
+        current_corpus_mtime = self._get_mtime(self.corpus_path)
+        current_bm25_mtime = self._get_mtime(self.bm25_path)
+        if current_corpus_mtime != self._corpus_mtime or current_bm25_mtime != self._bm25_mtime:
+            self._load_bm25()
+
+    def _write_corpus_locked(self) -> None:
+        """Schreibt den Corpus atomar in corpus.json (erfordert gehaltenen Lock)."""
+        self.corpus_path.parent.mkdir(parents=True, exist_ok=True)
+        temp_fd, temp_path_str = tempfile.mkstemp(
+            dir=str(self.corpus_path.parent),
+            prefix=".corpus_",
+            suffix=".tmp",
+        )
+        temp_path = Path(temp_path_str)
+        try:
+            with os.fdopen(temp_fd, "w", encoding="utf-8") as file_handle:
+                json.dump(self.corpus, file_handle, ensure_ascii=False, indent=2)
+            os.replace(temp_path, self.corpus_path)
+        finally:
+            if temp_path.exists():
+                temp_path.unlink(missing_ok=True)
+        self._corpus_mtime = self._get_mtime(self.corpus_path)
 
     def _load_bm25(self) -> None:
         """Loads the BM25 index and corpus."""
@@ -145,19 +309,44 @@ class SearchIndex:
                     self.bm25 = pickle.load(f)
             else:
                 self._rebuild_bm25()
+        self._corpus_mtime = self._get_mtime(self.corpus_path)
+        self._bm25_mtime = self._get_mtime(self.bm25_path)
 
     def _rebuild_bm25(self) -> None:
         """Rebuilds the BM25 index from corpus."""
         if not self.corpus:
+            if self.bm25_path.exists():
+                self.bm25_path.unlink(missing_ok=True)
+            self.bm25 = None
+            self._bm25_mtime = None
             return
         logger.info(f"Rebuilding BM25 index for {len(self.corpus)} documents")
         tokenized_corpus = [doc["content"].lower().split() for doc in self.corpus]
         self.bm25 = BM25Okapi(tokenized_corpus)
-        with open(self.bm25_path, "wb") as f:
-            pickle.dump(self.bm25, f)
+        self.bm25_path.parent.mkdir(parents=True, exist_ok=True)
+        temp_fd, temp_path_str = tempfile.mkstemp(
+            dir=str(self.bm25_path.parent),
+            prefix=".bm25_",
+            suffix=".tmp",
+        )
+        temp_path = Path(temp_path_str)
+        try:
+            with os.fdopen(temp_fd, "wb") as file_handle:
+                pickle.dump(self.bm25, file_handle)
+            os.replace(temp_path, self.bm25_path)
+        finally:
+            if temp_path.exists():
+                temp_path.unlink(missing_ok=True)
+        self._bm25_mtime = self._get_mtime(self.bm25_path)
 
     def add_document(self, doc_id: str, content: str, metadata: Dict[str, Any]) -> None:
-        """Fügt ein Dokument zum Index hinzu (Native Implementierung)."""
+        """Fügt ein Dokument zum Index hinzu (Native Implementierung).
+
+        Args:
+            doc_id (str): Eindeutige Dokument-ID (Pfad).
+            content (str): Zu indexierender Textinhalt.
+            metadata (Dict[str, Any]): Metadaten des Dokuments.
+        """
         if not NATIVE_AVAILABLE:
             return
 
@@ -165,22 +354,23 @@ class SearchIndex:
         vector = self.model.encode(content).tolist()
         doc_hash = int(hashlib.md5(doc_id.encode()).hexdigest(), 16) % (2**63 - 1)
 
-        self.client.upsert(
-            collection_name=self.collection_name,
-            points=[
-                models.PointStruct(
-                    id=doc_hash,
-                    vector=vector,
-                    payload={"doc_id": doc_id, "content": content, **metadata}
-                )
-            ]
-        )
+        with self._qdrant_session(ensure_collection=True) as qdrant_client:
+            self._sync_bm25_if_changed()
+            qdrant_client.upsert(
+                collection_name=self.collection_name,
+                points=[
+                    models.PointStruct(
+                        id=doc_hash,
+                        vector=vector,
+                        payload={"doc_id": doc_id, "content": content, **metadata}
+                    )
+                ]
+            )
 
-        self.corpus = [doc for doc in self.corpus if doc["doc_id"] != doc_id]
-        self.corpus.append({"doc_id": doc_id, "content": content, "metadata": metadata})
-        with open(self.corpus_path, "w", encoding="utf-8") as f:
-            json.dump(self.corpus, f, ensure_ascii=False, indent=2)
-        self._rebuild_bm25()
+            self.corpus = [doc for doc in self.corpus if doc["doc_id"] != doc_id]
+            self.corpus.append({"doc_id": doc_id, "content": content, "metadata": metadata})
+            self._write_corpus_locked()
+            self._rebuild_bm25()
 
     def delete_document(self, doc_id: str) -> None:
         """Löscht ein Dokument aus dem Index (Native Implementierung).
@@ -194,17 +384,18 @@ class SearchIndex:
         logger.debug(f"Deleting document from native index: {doc_id}")
         doc_hash = int(hashlib.md5(doc_id.encode()).hexdigest(), 16) % (2**63 - 1)
 
-        # Lösche aus Qdrant
-        self.client.delete(
-            collection_name=self.collection_name,
-            points_selector=models.PointIdsList(points=[doc_hash])
-        )
+        with self._qdrant_session(ensure_collection=True) as qdrant_client:
+            self._sync_bm25_if_changed()
+            # Lösche aus Qdrant
+            qdrant_client.delete(
+                collection_name=self.collection_name,
+                points_selector=models.PointIdsList(points=[doc_hash])
+            )
 
-        # Lösche aus Corpus und BM25
-        self.corpus = [doc for doc in self.corpus if doc["doc_id"] != doc_id]
-        with open(self.corpus_path, "w", encoding="utf-8") as f:
-            json.dump(self.corpus, f, ensure_ascii=False, indent=2)
-        self._rebuild_bm25()
+            # Lösche aus Corpus und BM25
+            self.corpus = [doc for doc in self.corpus if doc["doc_id"] != doc_id]
+            self._write_corpus_locked()
+            self._rebuild_bm25()
 
 
     def add_documents(self, documents: List[Dict[str, Any]]) -> None:
@@ -240,22 +431,29 @@ class SearchIndex:
             doc_ids_to_remove.add(doc_id)
             new_corpus_entries.append({"doc_id": doc_id, "content": content, "metadata": metadata})
 
-        # Batch Upsert in Qdrant
-        self.client.upsert(
-            collection_name=self.collection_name,
-            points=points
-        )
+        with self._qdrant_session(ensure_collection=True) as qdrant_client:
+            self._sync_bm25_if_changed()
+            # Batch Upsert in Qdrant
+            qdrant_client.upsert(
+                collection_name=self.collection_name,
+                points=points
+            )
 
-        # Update local corpus
-        self.corpus = [doc for doc in self.corpus if doc["doc_id"] not in doc_ids_to_remove]
-        self.corpus.extend(new_corpus_entries)
-
-        with open(self.corpus_path, "w", encoding="utf-8") as f:
-            json.dump(self.corpus, f, ensure_ascii=False, indent=2)
-
-        self._rebuild_bm25()
+            # Update local corpus
+            self.corpus = [doc for doc in self.corpus if doc["doc_id"] not in doc_ids_to_remove]
+            self.corpus.extend(new_corpus_entries)
+            self._write_corpus_locked()
+            self._rebuild_bm25()
     def search(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
-        """Führt eine Suche aus, bevorzugt via qmd."""
+        """Führt eine Suche aus, bevorzugt via qmd.
+
+        Args:
+            query (str): Die Suchanfrage.
+            top_k (int): Maximale Anzahl der Treffer.
+
+        Returns:
+            List[Dict[str, Any]]: Gefundene Dokumente mit Relevanz-Scores.
+        """
         logger.info(f"Searching for: '{query}' (top_k={top_k})")
 
         if self._qmd_available:
@@ -274,7 +472,15 @@ class SearchIndex:
         return []
 
     def _enrich_with_summary(self, path: str, default_content: str) -> str:
-        """Versucht, den Inhalt durch die gespeicherte Zusammenfassung zu ersetzen."""
+        """Versucht, den Inhalt durch die gespeicherte Zusammenfassung zu ersetzen.
+
+        Args:
+            path (str): Dateipfad des Dokuments.
+            default_content (str): Fallback-Inhalt, falls keine Zusammenfassung existiert.
+
+        Returns:
+            str: Gespeicherte Zusammenfassung oder Fallback-Inhalt.
+        """
         if not self.store:
             return default_content
 
@@ -292,7 +498,15 @@ class SearchIndex:
         return default_content
 
     def _search_qmd(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
-        """Sucht mittels qmd CLI."""
+        """Sucht mittels qmd CLI.
+
+        Args:
+            query (str): Die Suchanfrage.
+            top_k (int): Maximale Anzahl der Treffer.
+
+        Returns:
+            List[Dict[str, Any]]: Gefundene Dokumente aus qmd.
+        """
         try:
             # Try 'query' (hybrid) first
             logger.debug("Executing 'qmd query'...")
@@ -336,16 +550,29 @@ class SearchIndex:
         return []
 
     def _search_native(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
-        """Sucht mittels nativer Python-Implementierung."""
+        """Sucht mittels nativer Python-Implementierung.
+
+        Args:
+            query (str): Die Suchanfrage.
+            top_k (int): Maximale Anzahl der Treffer.
+
+        Returns:
+            List[Dict[str, Any]]: Sortierte Treffer aus Qdrant- und BM25-Suche.
+        """
         logger.debug("Encoding query vector...")
         query_vector = self.model.encode(query).tolist()
 
         logger.debug("Querying Qdrant...")
-        query_res = self.client.query_points(
-            collection_name=self.collection_name,
-            query=query_vector,
-            limit=top_k * 2
-        )
+        with self._qdrant_session(ensure_collection=True) as qdrant_client:
+            self._sync_bm25_if_changed()
+            query_res = qdrant_client.query_points(
+                collection_name=self.collection_name,
+                query=query_vector,
+                limit=top_k * 2
+            )
+            bm25_index = self.bm25
+            corpus_snapshot = list(self.corpus)
+
         dense_results = getattr(query_res, "points", query_res)
 
         results_map = {}
@@ -360,14 +587,14 @@ class SearchIndex:
                 "metadata": res.payload
             }
 
-        if self.bm25:
+        if bm25_index:
             logger.debug("Executing BM25 scoring...")
             tokenized_query = query.lower().split()
-            scores = self.bm25.get_scores(tokenized_query)
+            scores = bm25_index.get_scores(tokenized_query)
             top_n = np.argsort(scores)[::-1][:top_k * 2]
             for idx in top_n:
                 if scores[idx] > 0:
-                    doc = self.corpus[idx]
+                    doc = corpus_snapshot[idx]
                     path = doc["doc_id"]
                     if path in results_map:
                         results_map[path]["score"] += float(scores[idx]) * 0.1

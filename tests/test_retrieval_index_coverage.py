@@ -4,13 +4,10 @@ This module provides unit tests targeting previously uncovered lines and edge ca
 in the SearchIndex class.
 """
 
-import os
 import sys
 import pytest
 import json
 import pickle
-import subprocess
-import hashlib
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 import numpy as np
@@ -168,11 +165,15 @@ def test_add_document_singular(tmp_path: Path) -> None:
     loc = tmp_path / "add_doc_index"
     loc.mkdir()
 
-    idx = SearchIndex(location=str(loc))
-    idx.add_document("doc1.txt", "Some text body here", {"filename": "doc1.txt"})
-    assert idx.client.upsert.called
-    assert len(idx.corpus) == 1
-    assert idx.corpus[0]["doc_id"] == "doc1.txt"
+    mock_qdrant = MagicMock()
+    with patch("mcp_university.retrieval.index.QdrantClient", return_value=mock_qdrant):
+        idx = SearchIndex(location=str(loc))
+        assert idx.client is None
+        idx.add_document("doc1.txt", "Some text body here", {"filename": "doc1.txt"})
+        assert mock_qdrant.upsert.called
+        assert mock_qdrant.close.called
+        assert len(idx.corpus) == 1
+        assert idx.corpus[0]["doc_id"] == "doc1.txt"
 
 
 def test_enrich_with_summary_exception(tmp_path: Path) -> None:
@@ -348,11 +349,105 @@ def test_search_native_blending(tmp_path: Path) -> None:
     mock_point = MagicMock()
     mock_point.payload = {"doc_id": "doc1", "filename": "doc1.txt", "content": "hello"}
     mock_point.score = 0.5
-    idx.client.query_points.return_value = [mock_point]
+    mock_qdrant = MagicMock()
+    mock_qdrant.query_points.return_value = [mock_point]
 
     # BM25 should score both doc1 and doc2 (doc2 goes into else block, covering 374-376)
-    res = idx._search_native("hello world")
+    with patch("mcp_university.retrieval.index.QdrantClient", return_value=mock_qdrant):
+        res = idx._search_native("hello world")
+    assert mock_qdrant.close.called
     assert len(res) >= 2
     paths = [r["path"] for r in res]
     assert "doc1" in paths
     assert "doc2" in paths
+
+
+def test_search_index_does_not_hold_qdrant_lock_at_init(tmp_path: Path) -> None:
+    """Verify SearchIndex keeps QdrantClient closed until an operation runs.
+
+    Args:
+        tmp_path: Pytest temporary directory fixture.
+
+    Returns:
+        None
+    """
+    with patch("mcp_university.retrieval.index.QdrantClient") as mock_qdrant_cls:
+        idx = SearchIndex(location=str(tmp_path / "index"))
+        assert idx.client is None
+        mock_qdrant_cls.assert_not_called()
+
+
+def test_search_index_reloads_bm25_when_updated_externally(tmp_path: Path) -> None:
+    """Verify SearchIndex reloads corpus.json and bm25_index.pkl when modified by another instance.
+
+    Args:
+        tmp_path: Pytest temporary directory fixture.
+
+    Returns:
+        None
+    """
+    index_dir = tmp_path / "shared_index"
+    mock_qdrant = MagicMock()
+    mock_qdrant.query_points.return_value = []
+
+    with patch("mcp_university.retrieval.index.QdrantClient", return_value=mock_qdrant), \
+         patch("mcp_university.retrieval.index.SearchIndex._check_qmd", return_value=False):
+        reader_index = SearchIndex(location=str(index_dir))
+        writer_index = SearchIndex(location=str(index_dir))
+
+        assert reader_index.corpus == []
+        writer_index.add_document("doc_ext.txt", "externally added content", {"filename": "doc_ext.txt"})
+        assert mock_qdrant.close.call_count == 1
+
+        # Simulate BM25 score > 0 for the newly added document after reload
+        with patch.object(reader_index, "_load_bm25", wraps=reader_index._load_bm25) as mock_reload:
+            reader_index.search("externally")
+            mock_reload.assert_called_once()
+        assert len(reader_index.corpus) == 1
+        assert reader_index.corpus[0]["doc_id"] == "doc_ext.txt"
+        assert mock_qdrant.close.call_count == 2
+
+
+def test_open_qdrant_client_retries_on_transient_lock(tmp_path: Path) -> None:
+    """Verify _open_qdrant_client retries when Qdrant temporarily reports an active lock.
+
+    Args:
+        tmp_path: Pytest temporary directory fixture.
+
+    Returns:
+        None
+    """
+    mock_client = MagicMock()
+    lock_error = RuntimeError(
+        "Storage folder is already accessed by another instance of Qdrant client."
+    )
+    with patch(
+        "mcp_university.retrieval.index.QdrantClient",
+        side_effect=[lock_error, mock_client],
+    ) as mock_qdrant_cls, patch("mcp_university.retrieval.index.time.sleep"):
+        idx = SearchIndex(location=str(tmp_path / "retry_index"), lock_timeout=2.0)
+        opened_client = idx._open_qdrant_client()
+        assert opened_client is mock_client
+        assert mock_qdrant_cls.call_count == 2
+
+
+def test_delete_last_document_clears_bm25(tmp_path: Path) -> None:
+    """Verify deleting the final document clears bm25 and removes bm25_index.pkl.
+
+    Args:
+        tmp_path: Pytest temporary directory fixture.
+
+    Returns:
+        None
+    """
+    mock_qdrant = MagicMock()
+    with patch("mcp_university.retrieval.index.QdrantClient", return_value=mock_qdrant):
+        idx = SearchIndex(location=str(tmp_path / "del_index"))
+        idx.add_document("only.txt", "single document", {"filename": "only.txt"})
+        assert idx.bm25_path.exists()
+
+        idx.delete_document("only.txt")
+        assert idx.corpus == []
+        assert idx.bm25 is None
+        assert not idx.bm25_path.exists()
+        assert mock_qdrant.close.call_count == 2

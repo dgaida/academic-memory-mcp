@@ -9,7 +9,37 @@ from email import policy
 from email.utils import parsedate_to_datetime, getaddresses
 from datetime import datetime
 from mcp_university.config import get_config
-logging.getLogger("extract_msg").setLevel(logging.ERROR)
+
+
+class _SuppressExtractMsgSignedAttachmentFilter(logging.Filter):
+    """Unterdrückt bekannte extract-msg Tracebacks für defekte signierte Anhänge."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Prüft, ob ein LogRecord ausgegeben werden soll.
+
+        Args:
+            record: Der zu prüfende LogRecord.
+
+        Returns:
+            bool: False für bekannte, abgefangene SignedAttachment-Fehler, sonst True.
+        """
+        message = record.getMessage()
+        return "Signed message was an OLE file, but could not be read as an MSG file" not in message
+
+
+def _configure_extract_msg_logging() -> None:
+    """Konfiguriert extract-msg-Logging für bekannte, abgefangene Sonderfälle.
+
+    Returns:
+        None
+    """
+    signed_attachment_logger = logging.getLogger("extract_msg.attachments.signed_att")
+    if not any(isinstance(log_filter, _SuppressExtractMsgSignedAttachmentFilter) for log_filter in signed_attachment_logger.filters):
+        signed_attachment_logger.addFilter(_SuppressExtractMsgSignedAttachmentFilter())
+    logging.getLogger("extract_msg").setLevel(logging.ERROR)
+
+
+_configure_extract_msg_logging()
 
 logger = logging.getLogger(__name__)
 
@@ -176,6 +206,60 @@ class MailParser:
 
         return extracted_text
 
+    def _is_standard_violation_error(self, exc: Exception) -> bool:
+        """Prüft, ob eine Exception von einem extract-msg-Standardverstoß stammt.
+
+        Args:
+            exc: Die zu prüfende Exception.
+
+        Returns:
+            bool: True, wenn es sich um einen StandardViolationError handelt.
+        """
+        return "StandardViolationError" in str(type(exc))
+
+    def _is_signed_attachment_error(self, exc: Exception) -> bool:
+        """Prüft auf bekannte Fehler durch defekte signierte MSG-Anhänge.
+
+        Args:
+            exc: Die zu prüfende Exception.
+
+        Returns:
+            bool: True, wenn der Fehler zu einem nicht lesbaren signierten Anhang passt.
+        """
+        message = str(exc)
+        return self._is_standard_violation_error(exc) or "File does not contain a property stream" in message
+
+    def _get_attachment_name(self, attachment: Any) -> Optional[str]:
+        """Liest den Namen eines Anhangs robust aus.
+
+        Args:
+            attachment: Ein extract-msg-Anhangsobjekt.
+
+        Returns:
+            Optional[str]: Dateiname des Anhangs oder None, wenn er nicht lesbar ist.
+        """
+        name = None
+        if hasattr(attachment, "getFilename"):
+            try:
+                name = attachment.getFilename()
+            except Exception as exc:
+                if self._is_signed_attachment_error(exc):
+                    logger.warning(f"Signierter/defekter MSG-Anhang wird übersprungen: {exc}")
+                    return None
+                logger.debug(f"Anhangsname konnte nicht über getFilename gelesen werden: {exc}")
+
+        if not name:
+            try:
+                name = getattr(attachment, "name", None) or getattr(attachment, "longFilename", None)
+            except Exception as exc:
+                if self._is_signed_attachment_error(exc):
+                    logger.warning(f"Signierter/defekter MSG-Anhang wird übersprungen: {exc}")
+                else:
+                    logger.debug(f"Anhangsname konnte nicht gelesen werden: {exc}")
+                return None
+
+        return name
+
     def _parse_msg(self, file_path: Path) -> Optional[str]:
         """Parsen einer Outlook .msg Datei mit extract-msg."""
         try:
@@ -194,17 +278,17 @@ class MailParser:
                 body = msg.body or ''
 
                 attachment_names = []
-                for att in msg.attachments:
-                    name = None
-                    if hasattr(att, "getFilename"):
-                        try:
-                            name = att.getFilename()
-                        except Exception:
-                            pass
+                try:
+                    attachments = msg.attachments
+                except Exception as exc:
+                    if self._is_signed_attachment_error(exc):
+                        logger.warning(f"Signierte/defekte MSG-Anhänge in {file_path} werden übersprungen: {exc}")
+                        attachments = []
+                    else:
+                        raise
 
-                    if not name:
-                        name = getattr(att, "name", None) or getattr(att, "longFilename", None)
-
+                for att in attachments:
+                    name = self._get_attachment_name(att)
                     if name:
                         attachment_names.append(name)
 
@@ -495,20 +579,29 @@ class MailParser:
                     pass
 
             with extract_msg.openMsg(str(file_path)) as msg:
-                for att in msg.attachments:
-                    filename = None
-                    if hasattr(att, "getFilename"):
-                        try:
-                            filename = att.getFilename()
-                        except Exception:
-                            pass
-                    if not filename:
-                        filename = getattr(att, "name", None) or getattr(att, "longFilename", None)
+                try:
+                    attachments = msg.attachments
+                except Exception as exc:
+                    if self._is_signed_attachment_error(exc):
+                        logger.warning(f"Signierte/defekte MSG-Anhänge in {file_path} werden übersprungen: {exc}")
+                        attachments = []
+                    else:
+                        raise
 
+                for att in attachments:
+                    filename = self._get_attachment_name(att)
                     if filename:
+                        try:
+                            attachment_data = att.data
+                        except Exception as exc:
+                            if self._is_signed_attachment_error(exc):
+                                logger.warning(f"Signierter/defekter MSG-Anhang {filename} wird nicht gespeichert: {exc}")
+                                continue
+                            raise
+
                         dest = self._get_unique_path(target_dir / filename)
                         with open(dest, 'wb') as f:
-                            f.write(att.data)
+                            f.write(attachment_data)
                         saved_paths.append(dest)
         except (StandardViolationError, Exception) as e:
             if "StandardViolationError" in str(type(e)):

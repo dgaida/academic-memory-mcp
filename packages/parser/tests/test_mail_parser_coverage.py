@@ -541,3 +541,60 @@ def test_standard_violation_error_imports(academic_parser: MailParser, tmp_path:
             res = academic_parser.parse(tmp_path / "dummy.msg")
             # Falls back to parse_eml
             assert res is None
+
+
+def test_parse_msg_skips_signed_attachment_collection_error(academic_parser: MailParser, tmp_path: Path) -> None:
+    """Testet, dass fehlerhafte signierte MSG-Anhänge beim Parsen übersprungen werden.
+
+    Args:
+        academic_parser: Die MailParser-Instanz.
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None
+    """
+    msg_path = tmp_path / "signed_attachment.msg"
+    msg_path.touch()
+
+    with patch("extract_msg.openMsg") as mock_open:
+        mock_msg = mock_open.return_value.__enter__.return_value
+        mock_msg.subject = "Betreff"
+        mock_msg.sender = "sender@test.invalid"
+        mock_msg.date = "Date"
+        mock_msg.body = "Body"
+        type(mock_msg).attachments = property(
+            lambda self: (_ for _ in ()).throw(StandardViolationError("File does not contain a property stream."))
+        )
+
+        content = academic_parser.parse(msg_path)
+
+    assert "Subject: Betreff" in content
+    assert "Anhänge:" not in content
+
+
+def test_save_msg_attachments_skips_signed_attachment_data_error(academic_parser: MailParser, tmp_path: Path) -> None:
+    """Testet, dass defekte signierte MSG-Anhänge beim Speichern übersprungen werden.
+
+    Args:
+        academic_parser: Die MailParser-Instanz.
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None
+    """
+    msg_path = tmp_path / "signed_attachment.msg"
+    msg_path.touch()
+
+    with patch("extract_msg.openMsg") as mock_open:
+        mock_msg = mock_open.return_value.__enter__.return_value
+        attachment = MagicMock()
+        attachment.getFilename.return_value = "smime.p7m"
+        type(attachment).data = property(
+            lambda self: (_ for _ in ()).throw(StandardViolationError("File does not contain a property stream."))
+        )
+        mock_msg.attachments = [attachment]
+
+        saved_paths = academic_parser._save_msg_attachments(msg_path, tmp_path)
+
+    assert saved_paths == []
+    assert not (tmp_path / "smime.p7m").exists()

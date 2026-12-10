@@ -1,105 +1,142 @@
-# Email Search (Email Search GUI)
+# Email Search
 
-The Email Quick Search allows you to search through thousands of archived emails in seconds. It is particularly useful for quickly finding context on a request without having to open Outlook.
+Email Search is a fast local interface for finding archived `.msg` and `.eml` files. It is designed for situations where you quickly need context about a person, subject, email address, or archived case without manually searching Outlook.
 
-## Starting the GUI
+!!! info "Scope"
+    This page describes search in archived emails. To search arbitrary documents, PDFs, scripts, and memory folders, use [File Search](index.md#search-search).
 
-Run the following script:
+## Starting the interfaces
+
+For the compact Gradio quick search:
 
 ```bash
 python scripts/email_search_gui.py
 ```
 
-The GUI will automatically open in your default browser.
-
-## Features
-
-*   **Quick Search:** Search by names, email addresses, subject lines, or filenames.  
-*   **Fuzzy Search (Fault-Tolerant):** Finds emails even when hyphens, spaces, or special characters are missing or entered differently in the search term (e.g., searching for "Campus IT" will find "support@campus-it.th-koeln.de").  
-*   **Automatic Suggestions:** Suitable senders or terms are suggested as you type (also fault-tolerant).  
-*   **Separate Views:** Results are clearly separated into **Inbox** and **Sent Items (SentItems)**.  
-*   **Preview:** Click an email in the list to view an HTML preview of the content directly in the GUI.  
-*   **Integration:** Open the found email with a single click directly in Outlook or jump to the corresponding folder in Windows Explorer.  
-
-## How it works
-
-The email quick search relies on a two-tier caching system consisting of two local JSON files in the `data/cache/` directory.
-
-### 1. The Main Search Index (`data/cache/email_search_cache.json`)
-
-This index stores all indexed emails as a JSON list of objects. The source data is extracted from `.msg` and `.eml` files located in the directories defined in the following configuration files:  
-*   `config/classifier_paths.yaml` (or `config/classifier_paths.yaml.example` as a fallback): Maps email classes under `class_paths` (e.g., `BachelorThesis`, `MasterThesis`, `PraxisProjekt` etc.) to their target paths.  
-*   `config/train_test_folders.yaml`: Defines the `train_path` and `test_path`.  
-
-The cache is automatically updated upon the first start or when new email files are detected in these paths. Each object in the JSON array of `email_search_cache.json` has the following precise JSON keys/attributes:
-
-*   `subject`: The subject line of the email (String).  
-*   `from`: The email address of the sender (String).  
-*   `from_name`: The display name of the sender (String).  
-*   `to`: A list of recipients. Each item in this list is either:  
-    *   A JSON object with the fields:  
-        *   `to[].name`: The display name of the recipient.  
-        *   `to[].email`: The email address of the recipient.  
-    *   Or directly a String (e.g. a plain email address).  
-*   `date`: The date of the email in ISO format (String).  
-*   `path`: The absolute file path to the original email file on disk (String).  
-*   `filename`: The filename of the email (String).  
-*   `folder`: The classification of the folder (String, either `"Inbox"` or `"SentItems"`), determined by matching the path segments.  
-
-This enables an extremely high-performance search because the file system does not have to be scanned for every single query.
-
-### Intelligent Association and SentItems Detection
-
-A particular challenge when searching for sent emails is that the sender (`From`) of these emails is always the user themselves (e.g., "Daniel Gaida"). If you search for a student's name (e.g., "Mustermann"), a search solely based on the sender would not find these emails.
-
-The quick search solves this as follows:  
-1. **Recipient Indexing:** When indexing emails, the recipients (`To`) are also captured with their name and email address and saved in the index.  
-2. **Path-Based Search:** The search query is additionally matched against the entire file path (which contains the student's folder name).  
-3. **Extended Matching:** An email is considered a match if the search term occurs in the subject, sender, recipient, filename, or the entire file path. This reliably finds sent emails to students.  
-
-### Fuzzy Search (Fault-Tolerant Search)
-
-To make searching as simple and flexible as possible, the quick search utilizes a fault-tolerant fuzzy matching logic. This is particularly useful for search terms containing hyphens, spaces, or special characters:
-
-*   **Normalization:** Both the entered search query and the indexed email fields (subject, sender name, sender email, recipient name, recipient email, filename, file path) are normalized for matching. During normalization, all spaces, hyphens, and other special characters are completely removed, and the text is converted to lowercase.  
-*   **Example:** Searching for `"Campus IT"` or `"campusit"` normalizes to `"campusit"`. This allows the search to successfully find the email address `"support@campus-it.th-koeln.de"` (which normalizes to `"supportcampusitthkoelnde"`, containing `"campusit"`).  
-*   **Suggestions:** The suggestions cache also leverages this normalization, ensuring that relevant suggestions (such as `Campus IT Support`) appear accurately in the dropdown even when the user's input is imprecise.  
-
-Determining whether an email is in the **Inbox** or **SentItems** is done based on path segments. Folders with names like `SentItems`, `Sent Items`, `Gesendete Elemente`, `Gesendete Objekte`, or `Sent` (case-insensitive) are automatically classified as **SentItems**.
-
-### 2. The Suggestions Cache (`data/cache/suggestions_cache.json`)
-
-To avoid delays when entering search terms, the GUI uses a dedicated, persisted suggestions cache (`data/cache/suggestions_cache.json`).
-
-This file contains a flat JSON array of strings (e.g. `["Albert", "albert@test.com", "Informatik", ...]`), which is built and expanded as follows:
-
-*   **Initialization:** Upon the first start, the suggestions cache is pre-populated with a list of standard university terms and is automatically extended using all names and email addresses extracted from the main index (`data/cache/email_search_cache.json`). Specifically, the following values/paths are collected:  
-    *   The values of the `from_name` key (sender display name).  
-    *   The values of the `from` key (sender email).  
-    *   The values from the `to` recipient list:  
-        *   The path/field `to[].name` (recipient name) of objects in the recipient list.  
-        *   The path/field `to[].email` (recipient email) of objects in the recipient list.  
-        *   Direct string elements in the recipient list.  
-*   **Sub-Millisecond Responses:** Autocomplete searches directly inside this optimized in-memory set, enabling a virtually lag-free display of suggestions.  
-*   **Prefix Prioritization:** Search terms that start with the input are prioritized over terms that contain the input at another position.  
-*   **Dynamic Extension:** As soon as you perform a new search using the "Search" button in the GUI, the entered search term (if it is at least 2 characters long) is automatically added to the suggestions list and saved permanently to `suggestions_cache.json`. This term will be immediately available in future searches.  
-
-## Email Search by Email Class (Email Class GUI)
-
-When you no longer remember a person's name or email address, but only know that you exchanged emails on a specific topic (e.g. Bachelor thesis, Master thesis, Practical project, etc.), the **Email Class GUI** provides a targeted search by email class.
-
-### Starting the Email Class GUI
-
-Run the following script:
+For topic-oriented search by email class with person profiles:
 
 ```bash
 python scripts/email_class_gui.py
 ```
 
-### Features of the Email Class GUI
+For the modern NiceGUI interface with class search, quick search, and appointment context:
 
-*   **Email Class Selection:** Select an email class (e.g., `BachelorThesis`, `MasterThesis`, `PraxisProjekt`, `InformatikProjekt`, `WASP`, `Other`) from a dropdown menu.  
-*   **List of Exchanged Email Addresses:** For the selected email class, a table displays all email addresses with which emails were exchanged for this class (including display name and email count).  
-*   **Profile Display & Generation:** Clicking an email address automatically displays their person profile (Steckbrief), if one already exists (`D:\Steckbriefe\<email>.md`). If no profile exists yet, a **"Generate Profile"** button appears, allowing you to generate the profile directly using `PersonProfiler` from emails and the knowledge graph.  
-*   **Separated Email Lists:** All emails for the clicked address under the selected email class are clearly separated into **Inbox** and **Sent Items (SentItems)** views.  
-*   **Preview & Integration:** Click an email in the list to preview its content directly in the HTML Email Viewer. Use the "Open in Outlook" and "Open in Explorer" buttons to open the email directly in Outlook or jump to its folder in Windows Explorer.  
+```bash
+python scripts/email_class_gui_nicegui.py
+```
+
+## Which interface should I use?
+
+| Interface | Purpose | Typical use |
+|---|---|---|
+| `email_search_gui.py` | Fast full-text and metadata search across archived emails. | Search by name, email address, subject, or filename. |
+| `email_class_gui.py` | Search within one email class. | Show all contacts and emails for `BachelorThesis`, `PAV_*`, `PraxisProjekt`, etc. |
+| `email_class_gui_nicegui.py` | Extended interface for search, classes, profiles, and weekly appointments. | Find context before meetings or when a case is hard to classify. |
+
+## Quick search features
+
+- **Fuzzy search:** Finds matches despite spelling variants, hyphens, spaces, or special characters.
+- **Autocomplete:** Suggests names, email addresses, and frequent search terms while typing.
+- **Inbox/SentItems separation:** Displays received and sent emails separately.
+- **Preview:** Opens the email content directly in the interface.
+- **Outlook and Explorer integration:** Opens the found email or its folder directly.
+- **Recipient search for SentItems:** Sent emails are found via recipients and paths, not only via sender.
+
+## Data sources
+
+The search indexes local email files from configured archive paths:
+
+- `config/classifier_paths.yaml`: main source for email classes and target folders.
+- `config/train_test_folders.yaml`: optional training and test data paths.
+
+The search does not read live data directly from Outlook. It works on exported and archived files, so new emails must first be exported or archived.
+
+## Cache files
+
+The GUI uses local cache files in `data/cache/` so searches do not have to scan the complete file system every time.
+
+### `data/cache/email_search_cache.json`
+
+Contains a list of indexed emails with metadata such as:
+
+- `subject`: subject line,
+- `from`: sender address,
+- `from_name`: sender display name,
+- `to`: recipients with name and address,
+- `date`: date in ISO format,
+- `path`: absolute path to the email file,
+- `filename`: file name,
+- `folder`: detected folder area, usually `Inbox` or `SentItems`.
+
+The cache is updated on startup when new or changed email files are detected.
+
+### `data/cache/suggestions_cache.json`
+
+Contains search suggestions as a flat list of strings. The cache is built from names, email addresses, and new search queries. This makes autocomplete very fast.
+
+## How matching works
+
+The search logic normalizes both queries and email fields:
+
+1. Text is converted to lowercase.
+2. Spaces, hyphens, and special characters are removed.
+3. The query is matched against subject, sender, recipients, filename, and path.
+
+Example: searching for `Campus IT`, `campus-it`, or `campusit` can find the same address `support@campus-it.th-koeln.de`.
+
+## SentItems detection
+
+Sent emails are special because the sender is usually the tool user. To still find emails sent to students, the search combines three signals:
+
+1. Recipients (`To`) are fully indexed.
+2. The file path is searched because it often contains the student folder.
+3. Folder names such as `SentItems`, `Sent Items`, `Gesendete Elemente`, `Gesendete Objekte`, or `Sent` are automatically recognized as sent items.
+
+## Search by email class
+
+If you do not remember the name but remember the topic, use class search. Select a class such as `BachelorThesis`, `MasterThesis`, `PraxisProjekt`, `WASP`, or a `PAV_*` class. The interface then shows:
+
+- all known email addresses for that class,
+- amount and direction of communication,
+- separate lists for Inbox and SentItems,
+- preview of the selected email,
+- existing or generatable person profiles.
+
+## NiceGUI extension
+
+The NiceGUI interface combines several views:
+
+- current email search,
+- email classes and contacts,
+- person profiles,
+- semantic email search,
+- weekly appointments with matching student or person folders.
+
+It is especially useful before a meeting when you quickly need the prior email history, the class of the case, and the person's profile.
+
+## Typical search examples
+
+| Goal | Query |
+|---|---|
+| Find a contact | `max.mustermann` |
+| Find a sent email | `Mustermann colloquium Zoom` |
+| Find a Campus IT case | `Campus IT certificate` |
+| Search a thesis case | `Expose bachelor thesis Mustermann` |
+| Find an email with attachment | `final submission pdf` |
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| New email does not appear | Check whether the file is located in a configured archive path; restart the GUI or let the cache update. |
+| Sent email is missing | Check whether the folder name is recognized as SentItems and whether recipient information exists in the `.msg`/`.eml`. |
+| Suggestions look outdated | `data/cache/suggestions_cache.json` can be deleted; it will be rebuilt. |
+| Search is slow | Check whether very large unneeded archive paths are included. |
+| Opening in Outlook fails | Check whether Outlook is installed and the file path still exists. |
+
+## Related pages
+
+- [Email Workflow](email-workflow.md)
+- [Appointment Management](appointment-management.md)
+- [Person Profiles](profiles.md)
+- [File Search](index.md#search-search)

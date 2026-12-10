@@ -25,7 +25,8 @@ def test_add_documents(tmp_path, mock_search_dependencies):
     idx.add_documents([
         {"doc_id": "test.txt", "content": "Some content", "path": "test.txt", "filename": "test.txt"}
     ])
-    assert idx.client.upsert.called
+    assert mock_qdrant.return_value.upsert.called
+    assert mock_qdrant.return_value.close.called
 
 def test_search_minimal(tmp_path, mock_search_dependencies):
     """Test function docstring."""
@@ -40,11 +41,12 @@ def test_search_minimal(tmp_path, mock_search_dependencies):
     mock_point.payload = {"doc_id": "p1", "filename": "f1", "content": "c1"}
     mock_point.score = 0.9
     
-    idx.client.query_points.return_value.points = [mock_point]
-    
+    mock_qdrant.return_value.query_points.return_value.points = [mock_point]
+
     results = idx.search("query", top_k=1)
     assert len(results) == 1
     assert results[0]['path'] == "p1"
+    assert mock_qdrant.return_value.close.called
 
 def test_delete_document(tmp_path, mock_search_dependencies):
     """Test function docstring."""
@@ -55,4 +57,5 @@ def test_delete_document(tmp_path, mock_search_dependencies):
     idx.use_qmd = False
 
     idx.delete_document("test.txt")
-    assert idx.client.delete.called
+    assert mock_qdrant.return_value.delete.called
+    assert mock_qdrant.return_value.close.called

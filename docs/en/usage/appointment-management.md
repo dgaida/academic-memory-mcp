@@ -1,77 +1,141 @@
-# Appointment Management (Appointment GUI)
+# Appointment Preparation and Management
 
-The Appointment Manager is used to prepare for appointments with students. It links the appointments from your calendar with the information available in the system about the respective student.
+Appointment management connects Outlook calendar data with the email histories, student folders, person profiles, and knowledge graph information stored in the MCP University Memory System. The goal is to quickly see who is attending, what the meeting is about, and which previous agreements are relevant.
 
-## Starting the GUI
+## What is this feature for?
 
-Run the classic Appointment GUI with:
+- Preparing meetings with students, thesis teams, or university contacts.
+- Quickly opening the matching student or person folder.
+- Displaying recent emails related to an appointment, separated into Inbox and SentItems.
+- Automatically or manually updating `.emails_summary.md`.
+- Displaying or creating person profiles.
+- Supporting appointment requests in the email workflow.
+
+## Data sources
+
+| Source | Content | Used for |
+|---|---|---|
+| `data/appointments.md` | Exported Outlook appointments. | Weekly overview and appointment selection. |
+| `data/free_slots.md` | Free time slots from Outlook. | Suggestions for appointment requests or conflicts. |
+| `config/classifier_paths.yaml` | Email classes and archive paths. | Mapping appointments to topics and folders. |
+| Student folders | Emails, attachments, summaries. | Context display and meeting preparation. |
+| `D:\Steckbriefe\` or configured profile path | Person profiles. | Salutation, interests, previous topics. |
+
+Calendar data is usually exported with the Outlook VBA macros. See [Outlook Macros](outlook-macros.md) for details.
+
+## Starting the interfaces
+
+### Classic Appointment GUI
 
 ```bash
 python scripts/appointment_gui.py
 ```
 
-Start the extended NiceGUI interface for email classes, search, and weekly appointments with:
+The classic GUI focuses on weekly overview, student context, and direct file access.
+
+### Extended NiceGUI interface
 
 ```bash
 python scripts/email_class_gui_nicegui.py
 ```
 
-The **“Weekly Appointments & Profile”** tab in the NiceGUI interface uses the same domain logic, but adds participant switching, class-folder navigation, and an enlarged summary view.
+The **“Weekly Appointments & Profile”** tab extends the classic view with participant switching, email classes, class-folder navigation, a larger summary display, and direct profile actions.
 
-## Features
+## NiceGUI workflow
 
-*   **Weekly Overview:** Displays all appointments for the current week, read from `data/appointments.md`.  
-*   **Student Context:** Selecting an appointment automatically searches for the matching student folder.  
-    *   **How does it find the folder?**  
-        The system first extracts the participant's name (or lastname) and email address from the appointment's participant information. Then, it searches for the folder based on the email class and the extracted lastname:  
-        1. **Name Extraction:** The lastname is filtered from the participant string using regular expressions and text patterns (e.g., "Mustermann" from `max.mustermann@th-koeln.de` or "Mustermann" from `Mustermann Max <... >`).  
-        2. **Class Path Mapping:** Each email class (e.g., *Bachelor Thesis*, *Project*) has a defined base path in the `classifier_paths.yaml` configuration. The system determines the class of the appointment (see below) and first checks the corresponding base path for a folder containing the student's lastname.  
-        3. **Fallback Search:** If no folder is found in the specific class path (e.g., because the class of the appointment does not match or the folder is located elsewhere), the system searches all other configured base paths for a matching folder containing that lastname.  
-    *   **How does the tool know the theme of the appointment / determine the email class?**  
-        The decision is based on the appointment subject/title and the class paths configured in `classifier_paths.yaml`.
+```mermaid
+graph TD
+    A[Select appointment] --> B[Extract participants]
+    B --> C[Determine email class]
+    C --> D[Find matching person or student folder]
+    D --> E[Load summary and recent emails]
+    E --> F[Display or update profile]
+    F --> G[Open folder, email, or class]
+```
 
-        **Previous logic:**
-        1. The system reads the configured email classes and their paths from `classifier_paths.yaml`.
-        2. It matches the appointment subject against the class names (case-insensitive). If the name of a class (for example `BachelorThesis`, `PraxisProjekt`, or `PAV_Prüfungsanmeldung`) appears in the subject, that class is assigned directly.
-        3. If no direct match is found, the GUI loads the existing `EmailClassifier` if a trained model is available and calls `predict_text()` with the appointment title. The predicted class is only used if it exists in `classifier_paths.yaml`. In the classic Appointment GUI, the predicted class folder is additionally checked for emails from the appointment participant; otherwise the system falls back to `"Other"`.
+## Mapping an appointment to an email class
 
-        **Current NiceGUI logic:**
-        1. **Direct class-name match:** As before, an explicit class name in the appointment title has priority. This is fast, deterministic, and does not require a model.
-        2. **Trained email classifier:** If there is no direct match, the locally available `EmailClassifier` is used. The predicted class must exist in `classifier_paths.yaml`. If a participant folder is found for that class, NiceGUI additionally checks whether it contains `.msg` or `.eml` files matching the participant's email address or lastname. This prevents a semantically plausible title from pointing to the wrong class folder.
-        3. **Local Ollama fallback:** If neither the direct match nor the trained classifier yields a usable class, NiceGUI asks the locally configured Ollama model. The model receives only the appointment title and the list of allowed classes from `classifier_paths.yaml`, and it must return exactly one of those class names. The answer is accepted only if it matches a configured class.
-        4. **Fallback:** If the Ollama fallback also fails to provide a valid class, `"Other"` is used.
-*   **Summaries:** Displays the AI-generated conversation summary (`.emails_summary.md`) of the found main student directory.  
-    *   **Does the GUI create the summary if it doesn't exist yet?**  
-        Yes! If no summary exists yet for the found student folder or if the existing one is outdated (i.e., if the file date of `.emails_summary.md` is older than the newest email file `.msg` / `.eml` in the folder), the GUI automatically generates or updates the summary in the background. To do this, it reads the entire email history of the student and uses the local LLM to generate an up-to-date, structured summary, which is then saved as `.emails_summary.md` in the student's folder.  
-    *   **NiceGUI extension:** In the **“Weekly Appointments & Profile”** tab, the summary box is significantly taller than before. Above the summary, the summarized folder path is shown as a link. The **“Open summarized folder”** button opens the corresponding folder directly in Windows Explorer.
-*   **Student Profiles (Steckbriefe):** Displays the student's current profile (interests, previous topics, preferred salutation, etc.).  
-    *   **Is this also created by the GUI if it doesn't exist yet?**  
-        Yes! When an appointment is selected and the participant's email address is known, the system calls the `PersonProfiler`. This checks whether a profile already exists under `D:\Steckbriefe\<email>.md` (or alternatively in the local folder `Steckbriefe/`). If no profile exists yet, the profiler searches for all emails from this person (up to 100 of the newest emails from all archive paths), incorporates information from the Knowledge Graph (e.g., roles, affiliations), determines the preferred salutation ("Du" or "Sie") through LLM analysis of recent direct emails, and automatically generates a new, detailed profile in Markdown. If a profile already exists, it is also automatically updated when new emails are found.  
-    *   **Multiple participants:** If a calendar appointment contains several invited people, NiceGUI shows a **“Participant / conversation partner”** dropdown above the profile. Changing the selection reloads the profile, matched person folder, email lists, and `.emails_summary.md` for exactly that person.
-*   **Appointment-specific email lists:** In the **“Associated student folder & emails”** area, NiceGUI no longer shows a mixed file list. Instead, it provides two switchable tables for **Inbox** and **Sent**. Each table contains the 10 newest emails for the selected conversation partner in the email class determined from the appointment, sorted descending by date. The class used here is the same class selected via direct class-name match, trained classifier, or local Ollama fallback.
-*   **Class-folder context:** NiceGUI shows the class folder from `classifier_paths.yaml` for the detected email class. The **“Open class folder”** button opens it directly in Windows Explorer. An expandable **“Show top-level folder structure of the email class”** section lists the direct child folders of the class folder. Every folder is clickable. If a summary file (`_summary.md`, `.summary.md`, `.<folder>_summary.md` in the folder or its parent) exists for a child folder, the section **“Zusammenfassung”** is displayed without the heading; if that section is missing, **“Gesamtübersicht”** is used as a fallback.
-*   **File Explorer:** Allows direct access to all files in the student's folder (e.g., exposés, drafts).  
+The NiceGUI interface uses a multi-stage logic:
 
-## Intelligent Appointment Booking & Conflict Checking
+1. **Direct class name in the appointment:** If the appointment title contains a configured class, that class is used directly.
+2. **Trained email classifier:** If there is no direct match, the local `EmailClassifier` classifies the appointment title.
+3. **Validation via participant folder:** The interface checks whether emails or folders for the participant exist in the predicted class.
+4. **Ollama fallback:** If no reliable class is found, the local Ollama model chooses from the allowed classes.
+5. **Fallback `Other`:** If no method succeeds, `Other` is used.
 
-When the system responds to an email (Action 1: "Write reply"), it automatically checks the background for meeting proposals or meeting confirmations (acceptances) from the sender.
+This order prevents a semantically similar but incorrect appointment title from pointing to the wrong class folder.
 
-### How It Works
+## Finding participants and folders
 
-1. **Detection:** The LLM analyzes the incoming email for concrete meeting proposals (e.g., "Can we meet on Tuesday at 14:00?") or confirmations (e.g., "I accept the appointment on Monday at 15:30").  
-2. **Intelligent Calendar Matching:**  
-    - The system reads existing appointments from the file `data/appointments.md`.  
-    - It intelligently checks whether an appointment or blocker already exists at the proposed or confirmed time:  
-        - **Free:** If there is no appointment or only a blocker specifically designated for this appointment/student, the system is free. The appointment is booked directly in the calendar via the `manage_calendar_appointment` tool, and the person is invited. The system responds with the signal word `APPOINTMENT_BOOKED`.  
-        - **Busy (Conflict):** If a completely different appointment or a generic blocker (e.g., another meeting, private event, etc.) is in the way, the system detects this as a conflict.  
-3. **Alternative Suggestions on Conflict:**  
-    - If a conflict is detected, the system automatically reads free appointment slots from `data/free_slots.md` (via the `get_appointment_slots` tool).  
-    - It suggests these free times as alternatives in the reply email and asks the sender to make a new selection.  
+For each invited person, name and email address are extracted from the appointment data. The lastname is handled using the same robust logic as in the email workflow:
 
-### Action Unification (Action 1 & Action 3)
+- greedy matching between display name and email local part,
+- fallback to dot-separated email components,
+- normalization of umlauts and special characters,
+- prioritization of unambiguous folders in the detected class.
 
-Since regular reply generation (Action 1: "Write reply") now performs this intelligent appointment and conflict check by default, a separate action for "Create calendar appointment and invite person" (formerly Action 3) has become redundant and has been removed from the system. Action 1 covers both cases seamlessly.
+If no matching folder exists in the detected class, the interface searches the other configured class paths.
 
-## Data Source
+## Displayed information
 
-The appointments are usually exported via the Outlook VBA macro `AppointmentExport.bas`. The system reads this exported data and enriches it with knowledge from the local knowledge base.
+After selecting an appointment, the interface typically shows:
+
+- detected email class and its class folder,
+- matching person or student folder,
+- `.emails_summary.md` for the folder,
+- recent emails in Inbox and SentItems,
+- existing or newly generated profile,
+- buttons for opening folders and emails directly.
+
+If several people are invited, a dropdown lets you switch the conversation partner. Summary, profile, and email lists are then reloaded for the selected person.
+
+## Summary updates
+
+If no `.emails_summary.md` exists or if it is older than the newest emails, the interface can update the summary. It reads the email history of the matched folder and uses the local LLM to condense it into a structured summary.
+
+This summary is useful for meeting preparation and is also used as context in the [Email Workflow](email-workflow.md).
+
+## Intelligent appointment booking in the email workflow
+
+Appointment management is also integrated into the **“Write reply”** action of the email workflow:
+
+1. The LLM detects general appointment requests, concrete meeting proposals, or confirmations.
+2. The system checks `data/appointments.md` for conflicts.
+3. If the slot is free, a calendar appointment is created via `manage_calendar_appointment`.
+4. If there is a conflict or the request is general, the system reads free slots from `data/free_slots.md`.
+5. The reply contains suitable suggestions or a confirmation.
+
+All appointments are processed in the `Europe/Berlin` timezone. The default duration is 30 minutes unless a specific workflow defines otherwise.
+
+## Typical use
+
+1. Export Outlook appointments and free slots.
+2. Start NiceGUI:
+
+```bash
+python scripts/email_class_gui_nicegui.py
+```
+
+3. Open the **“Weekly Appointments & Profile”** tab.
+4. Select an appointment.
+5. If several people are involved, select the conversation partner.
+6. Review summary, recent emails, and profile.
+7. Open the folder or email directly if needed.
+
+## Troubleshooting
+
+| Problem | Cause | Solution |
+|---|---|---|
+| No appointments visible | `data/appointments.md` is missing or outdated. | Run the Outlook export again. |
+| Wrong class detected | Appointment title is ambiguous. | Mention the class explicitly in the title or check `classifier_paths.yaml`. |
+| No student folder found | Name/email does not match the folder structure. | Check archive paths and name normalization. |
+| Summary is missing | Not generated yet or outdated. | Update the summary from the interface. |
+| Profile is missing | No profile exists for the email address yet. | Generate it from the interface or run `mcp-uni profiles update --email ...`. |
+
+## Related pages
+
+- [Email Workflow](email-workflow.md)
+- [Email Search](email-search.md)
+- [Person Profiles](profiles.md)
+- [Outlook Macros](outlook-macros.md)
+- [Configuration](../configuration.md)

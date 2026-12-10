@@ -1,83 +1,185 @@
-# Personaldatenbank & Personen-Steckbriefe
+# Wissensbasis und Personen
 
-Dieses Modul ermöglicht die Verwaltung der universitären Personaldatenbank (`th_personal.db`) sowie die automatisierte Erstellung und Aktualisierung detaillierter Personen-Steckbriefe basierend auf dem E-Mail-Verlauf und dem Wissensgraphen.
+Die Wissensbasis des MCP University Memory Systems verbindet Personen-Steckbriefe, E-Mail-Verläufe, Ordnerzusammenfassungen und einen lokalen Wissensgraphen. Dadurch kann das System nicht nur einzelne E-Mails oder Dateien finden, sondern Beziehungen zwischen Personen, Modulen, Abschlussarbeiten, Zuständigkeiten und bisherigen Absprachen berücksichtigen.
 
----
+## Bestandteile
 
-## 1. Die Personaldatenbank (`th_personal.db`)
+| Bestandteil | Zweck |
+|---|---|
+| Personen-Steckbriefe | Kompakte Profile zu Studierenden, Lehrenden und Kontakten. |
+| E-Mail-Zusammenfassungen | Überblick über bisherige Kommunikation in einem Personen- oder Studierendenordner. |
+| TH-Personaldatenbank | Lokale Datenbank mit Personen, Instituten, Fakultäten und Rollen. |
+| Wissensgraph | Beziehungen zwischen Personen, Modulen, Prüfungsordnungen und Organisationseinheiten. |
+| Ontologie und Aliase | Vereinheitlichung unterschiedlicher Schreibweisen und Begriffe. |
 
-Die Personaldatenbank bildet die Grundlage für das Verständnis der Organisationsstruktur und Zuständigkeiten der TH Köln im System. Sie enthält Informationen über Personen (Lehrende, Mitarbeiter), Module, Prüfungsordnungen (POs) und Fakultäten/Institute.
+## Personen-Steckbriefe
 
-### Skripte zur Erstellung und Aktualisierung der Datenbank
+Ein Steckbrief ist eine Markdown-Datei mit individuell relevanten Informationen über eine Person. Er dient als Kontext für E-Mail-Antworten, Terminvorbereitung und Agentenabfragen.
 
-Die Datenbank `th_personal.db` wird über zwei zentrale Skripte aus dem Package `th_personal_graph` befüllt:
+Typische Inhalte sind:
 
-1. **TH Personal Crawler (`python -m th_personal_graph.scripts.crawl_th_koeln_persons`):**  
-   Crawlt das offizielle Personenverzeichnis der TH Köln nach Namen, Kontaktdaten, Fakultäten, Instituten und akademischen Graden und speichert sie sowohl in der lokalen SQLite-Datenbank `th_personal.db` als auch als Markdown-Dateien in `data/th_koeln/`.
+- Rolle und Zugehörigkeit,
+- bevorzugte Anrede (`Du` oder `Sie`),
+- bekannte E-Mail-Adressen,
+- erste und letzte Kontakte,
+- relevante Projekte, Abschlussarbeiten oder Module,
+- offene Punkte oder wiederkehrende Themen,
+- Hinweise zum Kommunikationsstil.
 
-   *Beispiel-Aufruf:*
-   ```bash
-   python -m th_personal_graph.scripts.crawl_th_koeln_persons --faculty "Fakultät für Informatik und Ingenieurwissenschaften"
-   ```
+Die Steckbriefe werden standardmäßig im konfigurierten Profilpfad gespeichert, z. B. unter `D:\Steckbriefe\<email>.md`.
 
-2. **MOCOGI Extraktor (`python -m th_personal_graph.scripts.extract_mocogi_data`):**  
-   Ruft über die MOCOGI-API Studiengänge, Prüfungsordnungen und Modulbeschreibungen ab. Das Skript extrahiert Modulverantwortliche sowie Erst- und Zweitprüfer und verknüpft sie über ein robustes Fuzzy-Name-Matching automatisch mit den Personen-Knoten in `th_personal.db`.
+## Erstellung und Aktualisierung
 
-   *Beispiel-Aufruf:*
-   ```bash
-   python -m th_personal_graph.scripts.extract_mocogi_data
-   ```
+Steckbriefe können automatisch oder manuell erzeugt werden.
 
-### Visualisierung der Personaldatenbank
+### Automatisch
 
-Zur interaktiven Erkundung der importierten Beziehungen und Datenstrukturen dient das Visualisierungsskript:
+Das System erzeugt oder aktualisiert Steckbriefe in mehreren Workflows:
 
-*   **Wissensgraph-Visualisierung (`python -m th_personal_graph.scripts.visualize_knowledge_graph`):**  
-    Generiert eine interaktive 2D-Netzwerk-Visualisierung des Graphen als HTML-Datei (`knowledge_graph.html`). Sie können Knoten filtern oder den gesamten Graphen im Browser erforschen.
+- beim Verarbeiten einer E-Mail im [E-Mail Workflow](email-workflow.md),
+- beim Auswählen einer Person in der [Terminverwaltung](appointment-management.md),
+- in der E-Mail-Klassen-GUI, wenn ein Profil noch fehlt,
+- bei expliziter Aktualisierung über die CLI.
 
-    *Beispiel-Aufruf (gefiltert nach Name):*
-    ```bash
-    python -m th_personal_graph.scripts.visualize_knowledge_graph --filter "Informatik" "Mustermann"
-    ```
+Aus Performance- und Kontextgründen werden maximal die 100 neuesten E-Mails einer Person berücksichtigt. Bei bestehenden Steckbriefen werden bevorzugt neue E-Mails seit der letzten Aktualisierung verarbeitet.
 
-Detaillierte Beschreibungen zu diesen Prozessen finden Sie im Bereich **[TH Personal Graph (Package)](../packages/th-personal-graph/index.md)**.
+### Manuell über CLI
 
----
-
-## 2. Personen-Steckbriefe (Person Profiles)
-
-Ein Personen-Steckbrief (Profil) fasst wichtige, individuelle Informationen über eine Person zusammen. Diese Profile werden dynamisch generiert und dienen dem LLM als wertvoller Kontext beim automatisierten Verfassen von E-Mails.
-
-### Inhalt eines Steckbriefs
-Ein Steckbrief im Markdown-Format fasst zusammen:  
-- **Rolle:** Studierende, Lehrende, etc.  
-- **Bevorzugte Anrede:** (Du oder Sie)  
-- **Erster Kontakt:** Datum und Kontext  
-- **Relevante Projekte, Thesen oder Aufgaben:** Zuordnung basierend auf dem E-Mail-Verlauf und dem Graphen.  
-
-### Bestimmung der Anrede (Du/Sie)
-Die bevorzugte Anrede wird intelligent über den bisherigen E-Mail-Verlauf ermittelt:  
-- Es werden die letzten 4 direkt gesendeten E-Mails vom Nutzer an die Person und umgekehrt analysiert.  
-- "Sammelmails" (z.B. mit "Liebe Kolleg*innen" oder "Hallo zusammen") werden dabei ignoriert, um Verfälschungen zu vermeiden.  
-- Wenn keine direkten E-Mails gefunden werden, erfolgt ein Fallback auf die neuesten verfügbaren individuellen Mails.  
-
-### Erstellung und Aktualisierung
-
-*   **Automatische Erstellung:** Wenn für eine E-Mail-Adresse noch kein Steckbrief existiert, wird dieser beim Versuch, eine E-Mail zu beantworten, automatisch im Hintergrund generiert. Dabei werden alle verfügbaren E-Mails der Person (maximal die 100 neuesten für optimale Performance) analysiert.  
-*   **Dynamische Aktualisierung:** Das System trackt in `profiles_tracking.db`, welche E-Mails bereits verarbeitet wurden. Bei Eintreffen neuer E-Mails wird der Steckbrief durch das LLM aktualisiert, indem neue Details nahtlos in das bestehende Profil integriert werden.  
-
-### Manuelle Verwaltung über das CLI
-
-Sie können Steckbriefe auch manuell über das CLI verwalten:
+Alle Profile aktualisieren:
 
 ```bash
-# Alle existierenden Steckbriefe aktualisieren
 mcp-uni profiles update
+```
 
-# Einen spezifischen Steckbrief aktualisieren
+Ein bestimmtes Profil aktualisieren:
+
+```bash
 mcp-uni profiles update --email student@example.com
 ```
 
-### Dateipfade  
-- **Steckbrief-Dateien:** Gespeichert unter dem in der Konfiguration definierten Pfad (z.B. `D:\Steckbriefe\`).  
-- **Tracking-Datenbank:** `data/profiles_tracking.db`.  
+Mit Debug-Logging:
+
+```bash
+mcp-uni profiles update --email student@example.com --debug
+```
+
+## Bestimmung der Anrede
+
+Die bevorzugte Anrede wird nicht nur aus einer einzelnen E-Mail geraten. Das System analysiert gezielt individuelle Direktkommunikation:
+
+1. Die letzten vier direkt vom Nutzer an die Person gesendeten E-Mails.
+2. Die letzten vier direkt von der Person an den Nutzer gesendeten E-Mails.
+3. Sammelmails wie „Liebe Kolleg*innen“ oder „Hallo zusammen“ werden ignoriert.
+4. Wenn keine ausreichenden direkten Mails vorliegen, wird ein konservativer Fallback verwendet.
+
+Das Ergebnis wird im Steckbrief gespeichert und beim Generieren von Antworten berücksichtigt.
+
+## TH-Personaldatenbank
+
+Die lokale Personaldatenbank `th_personal.db` enthält Informationen über Personen und Organisationseinheiten der TH Köln. Sie dient als Grundlage für Zuständigkeiten, Rollen und institutionelle Zusammenhänge.
+
+### Personaldaten crawlen
+
+```bash
+python -m th_personal_graph.scripts.crawl_th_koeln_persons --faculty "Fakultät für Informatik und Ingenieurwissenschaften"
+```
+
+Nützliche Optionen:
+
+```bash
+python scripts/crawl_th_koeln_persons.py --list-faculties
+python scripts/crawl_th_koeln_persons.py --list-institutions
+python scripts/crawl_th_koeln_persons.py --crawl-all both
+```
+
+### MOCOGI-Daten extrahieren
+
+```bash
+python -m th_personal_graph.scripts.extract_mocogi_data
+```
+
+Dieser Prozess importiert Studiengänge, Prüfungsordnungen, Module, Modulverantwortliche sowie Prüfende und verknüpft sie mit Personen im Graphen.
+
+## Wissensgraph
+
+Der Wissensgraph macht Beziehungen explizit, z. B.:
+
+- Person lehrt Modul,
+- Person gehört zu Institut oder Fakultät,
+- Modul gehört zu Studiengang oder Prüfungsordnung,
+- Person ist Prüfer, Betreuer oder Ansprechpartner,
+- Alias verweist auf kanonischen Namen.
+
+Graph aufbauen:
+
+```bash
+mcp-uni graph build
+```
+
+Graph visualisieren:
+
+```bash
+mcp-uni graph visualize
+```
+
+Optional gefiltert:
+
+```bash
+mcp-uni graph visualize --filter "Informatik"
+```
+
+Weitere Details stehen im Paketbereich [TH Personal Graph](../packages/th-personal-graph/index.md).
+
+## Zusammenspiel mit E-Mail und Terminen
+
+```mermaid
+graph TD
+    A[E-Mail-Archiv] --> B[PersonProfiler]
+    C[TH-Personaldatenbank] --> B
+    D[Wissensgraph] --> B
+    B --> E[Steckbrief]
+    E --> F[E-Mail Antwort]
+    E --> G[Terminvorbereitung]
+    E --> H[MCP-Agent]
+```
+
+- Im E-Mail-Workflow liefern Steckbriefe Tonalität, Anrede und bisherige Absprachen.
+- In der Terminverwaltung helfen sie, Gesprächspartner schnell einzuordnen.
+- Der MCP-Server kann über Kontext-Tools auf gespeicherte Informationen zugreifen.
+- Die E-Mail-Suche kann Profile anzeigen oder generieren.
+
+## Tracking und Speicherorte
+
+| Datei/Ort | Bedeutung |
+|---|---|
+| `D:\Steckbriefe\<email>.md` oder konfigurierter Profilpfad | Personen-Steckbrief. |
+| `data/profiles_tracking.db` | Nachverfolgung, welche E-Mails für Profile verarbeitet wurden. |
+| `data/th_koeln/` | gecrawlte Markdown-Dateien aus TH-Personaldaten. |
+| `th_personal.db` | lokale Personaldatenbank. |
+| `ontology.yaml` | erlaubte Knotentypen, Beziehungstypen und Prioritäten. |
+
+## Qualitätshinweise
+
+- Steckbriefe sind Hilfskontext, keine amtliche Quelle.
+- Sensible Daten sollten nur lokal verarbeitet werden.
+- Bei unklarer Anrede ist eine konservative Formulierung vorzuziehen.
+- Automatisch erzeugte Profile sollten bei wichtigen Vorgängen kurz geprüft werden.
+- Alias- und Ontologie-Regeln helfen, doppelte Personen- oder Modulnamen zu vermeiden.
+
+## Fehlerbehebung
+
+| Problem | Lösung |
+|---|---|
+| Steckbrief wird nicht erzeugt | Prüfen, ob E-Mails zur Adresse in den konfigurierten Pfaden vorhanden sind. |
+| Falsche Anrede | Direkte Einzelmails prüfen; Sammelmails werden ignoriert, können aber bei wenig Daten zu Unsicherheit führen. |
+| Person doppelt im Graphen | Alias-Regeln in `ontology.yaml` bzw. Alias-Tabelle prüfen. |
+| Graph-Visualisierung leer | Erst Personaldaten crawlen oder Graph mit `mcp-uni graph build` aufbauen. |
+| Profil ist veraltet | `mcp-uni profiles update --email ...` ausführen. |
+
+## Weiterführende Seiten
+
+- [E-Mail Workflow](email-workflow.md)
+- [Terminverwaltung](appointment-management.md)
+- [E-Mail Suche](email-search.md)
+- [Ontology & Aliase](ontology-learning.md)
+- [TH Personal Graph](../packages/th-personal-graph/index.md)

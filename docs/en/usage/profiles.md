@@ -1,83 +1,185 @@
-# Personnel Database & Person Profiles
+# Knowledge Base and People
 
-This module enables the management of the university personnel database (`th_personal.db`) as well as the automated creation and updating of detailed person profiles (Steckbriefe) based on email history and the knowledge graph.
+The knowledge base of the MCP University Memory System connects person profiles, email histories, folder summaries, and a local knowledge graph. This allows the system to consider not only individual emails or files, but also relationships between people, modules, theses, responsibilities, and previous agreements.
 
----
+## Components
 
-## 1. The Personnel Database (`th_personal.db`)
+| Component | Purpose |
+|---|---|
+| Person profiles | Compact profiles for students, faculty, and contacts. |
+| Email summaries | Overview of previous communication in a person or student folder. |
+| TH personnel database | Local database with people, institutes, faculties, and roles. |
+| Knowledge graph | Relationships between people, modules, examination regulations, and organizational units. |
+| Ontology and aliases | Normalization of different spellings and terms. |
 
-The personnel database forms the basis for understanding the organizational structure and responsibilities of TH Köln within the system. It contains information about people (faculty, staff), modules, examination regulations (POs), and faculties/institutes.
+## Person profiles
 
-### Scripts for Creating and Updating the Database
+A profile is a Markdown file containing individually relevant information about a person. It provides context for email replies, appointment preparation, and agent queries.
 
-The database `th_personal.db` is populated using two central scripts from the `th_personal_graph` package:
+Typical contents include:
 
-1. **TH Personal Crawler (`python -m th_personal_graph.scripts.crawl_th_koeln_persons`):**  
-   Crawls the official TH Köln directory for names, contact information, faculties, institutes, and academic degrees. It stores them in the local SQLite database `th_personal.db` as well as Markdown files in `data/th_koeln/`.
+- role and affiliation,
+- preferred salutation (`Du` or `Sie`),
+- known email addresses,
+- first and latest contacts,
+- relevant projects, theses, or modules,
+- open points or recurring topics,
+- notes on communication style.
 
-   *Example Command:*
-   ```bash
-   python -m th_personal_graph.scripts.crawl_th_koeln_persons --faculty "Fakultät für Informatik und Ingenieurwissenschaften"
-   ```
+Profiles are stored in the configured profile path by default, for example under `D:\Steckbriefe\<email>.md`.
 
-2. **MOCOGI Extractor (`python -m th_personal_graph.scripts.extract_mocogi_data`):**  
-   Fetches study programs, exam regulations, and module descriptions via the MOCOGI API. It extracts module coordinators, first/second examiners, and links them automatically with person nodes in `th_personal.db` using robust fuzzy name matching.
+## Creation and updates
 
-   *Example Command:*
-   ```bash
-   python -m th_personal_graph.scripts.extract_mocogi_data
-   ```
+Profiles can be created automatically or manually.
 
-### Visualizing the Personnel Database
+### Automatic creation
 
-To interactively explore the imported relationships and data structures, use the visualization script:
+The system creates or updates profiles in several workflows:
 
-*   **Knowledge Graph Visualization (`python -m th_personal_graph.scripts.visualize_knowledge_graph`):**  
-    Generates an interactive 2D network visualization of the graph as an HTML file (`knowledge_graph.html`). You can filter nodes or explore the entire graph in your browser.
+- when processing an email in the [Email Workflow](email-workflow.md),
+- when selecting a person in [Appointment Management](appointment-management.md),
+- in the email class GUI when a profile is missing,
+- during explicit updates via the CLI.
 
-    *Example Command (filtered by name):*
-    ```bash
-    python -m th_personal_graph.scripts.visualize_knowledge_graph --filter "Informatik" "Mustermann"
-    ```
+For performance and context-size reasons, at most the 100 newest emails of a person are considered. For existing profiles, the system preferably processes new emails since the last update.
 
-Detailed descriptions of these processes can be found in the **[TH Personal Graph (Package)](../packages/th-personal-graph/index.md)** section.
+### Manual CLI updates
 
----
-
-## 2. Person Profiles (Steckbriefe)
-
-A person profile summarizes important, individual information about a person. These profiles are dynamically generated and serve as valuable context for the LLM when automatically drafting email replies.
-
-### Content of a Profile
-A profile in Markdown format summarizes:  
-- **Role:** Students, faculty, etc.  
-- **Preferred Salutation:** (Du or Sie)  
-- **First Contact:** Date and context.  
-- **Relevant Projects, Theses, or Tasks:** Assignment based on email history and the graph.  
-
-### Determining Salutation (Du/Sie)
-The preferred salutation is intelligently determined from the past email history:  
-- The last 4 emails sent directly from the user to the person and vice versa are analyzed.  
-- Bulk emails (e.g., beginning with "Liebe Kolleg*innen" or "Hallo zusammen") are ignored to prevent incorrect determinations.  
-- If no direct emails are found, the system falls back to the latest available individual emails.  
-
-### Creation and Update
-
-*   **Automatic Creation:** If no profile exists for an email address, it is automatically generated in the background when attempting to reply to an email. All available emails of the person (up to the 100 newest for optimal performance) are analyzed.  
-*   **Dynamic Updates:** The system tracks which emails have already been processed in `profiles_tracking.db`. When new emails arrive, the profile is updated by the LLM by seamlessly integrating the new details into the existing profile.  
-
-### Manual Management via the CLI
-
-You can also manage profiles manually via the CLI:
+Update all profiles:
 
 ```bash
-# Update all existing profiles
 mcp-uni profiles update
+```
 
-# Update a specific profile
+Update one specific profile:
+
+```bash
 mcp-uni profiles update --email student@example.com
 ```
 
-### File Paths  
-- **Profile Files:** Saved under the path defined in the configuration (e.g., `D:\Steckbriefe\`).  
-- **Tracking Database:** `data/profiles_tracking.db`.  
+With debug logging:
+
+```bash
+mcp-uni profiles update --email student@example.com --debug
+```
+
+## Determining salutation
+
+The preferred salutation is not guessed from a single email. The system analyzes targeted individual direct communication:
+
+1. The last four emails sent directly from the user to the person.
+2. The last four emails sent directly from the person to the user.
+3. Bulk emails such as “Liebe Kolleg*innen” or “Hallo zusammen” are ignored.
+4. If there are not enough direct emails, a conservative fallback is used.
+
+The result is stored in the profile and considered when generating replies.
+
+## TH personnel database
+
+The local personnel database `th_personal.db` contains information about people and organizational units at TH Köln. It provides the foundation for responsibilities, roles, and institutional context.
+
+### Crawling personnel data
+
+```bash
+python -m th_personal_graph.scripts.crawl_th_koeln_persons --faculty "Fakultät für Informatik und Ingenieurwissenschaften"
+```
+
+Useful options:
+
+```bash
+python scripts/crawl_th_koeln_persons.py --list-faculties
+python scripts/crawl_th_koeln_persons.py --list-institutions
+python scripts/crawl_th_koeln_persons.py --crawl-all both
+```
+
+### Extracting MOCOGI data
+
+```bash
+python -m th_personal_graph.scripts.extract_mocogi_data
+```
+
+This process imports study programs, examination regulations, modules, module coordinators, and examiners, and links them with people in the graph.
+
+## Knowledge graph
+
+The knowledge graph makes relationships explicit, for example:
+
+- person teaches module,
+- person belongs to institute or faculty,
+- module belongs to study program or examination regulation,
+- person is examiner, supervisor, or contact,
+- alias points to canonical name.
+
+Build the graph:
+
+```bash
+mcp-uni graph build
+```
+
+Visualize the graph:
+
+```bash
+mcp-uni graph visualize
+```
+
+Optionally filtered:
+
+```bash
+mcp-uni graph visualize --filter "Informatik"
+```
+
+More details are available in the [TH Personal Graph](../packages/th-personal-graph/index.md) package section.
+
+## Interaction with email and appointments
+
+```mermaid
+graph TD
+    A[Email archive] --> B[PersonProfiler]
+    C[TH personnel database] --> B
+    D[Knowledge graph] --> B
+    B --> E[Profile]
+    E --> F[Email reply]
+    E --> G[Appointment preparation]
+    E --> H[MCP agent]
+```
+
+- In the email workflow, profiles provide tone, salutation, and previous agreements.
+- In appointment management, they help quickly understand conversation partners.
+- The MCP server can access stored information through context tools.
+- Email search can display or generate profiles.
+
+## Tracking and storage locations
+
+| File/location | Meaning |
+|---|---|
+| `D:\Steckbriefe\<email>.md` or configured profile path | Person profile. |
+| `data/profiles_tracking.db` | Tracks which emails were processed for profiles. |
+| `data/th_koeln/` | Crawled Markdown files from TH personnel data. |
+| `th_personal.db` | Local personnel database. |
+| `ontology.yaml` | Allowed node types, relation types, and priorities. |
+
+## Quality notes
+
+- Profiles are helpful context, not an official source.
+- Sensitive data should remain local.
+- If salutation is unclear, prefer a conservative wording.
+- Automatically generated profiles should be briefly reviewed for important cases.
+- Alias and ontology rules help prevent duplicate person or module names.
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| Profile is not generated | Check whether emails for the address exist in the configured paths. |
+| Wrong salutation | Check direct individual emails; bulk emails are ignored, but little data can still cause uncertainty. |
+| Person appears twice in the graph | Check alias rules in `ontology.yaml` or the alias table. |
+| Graph visualization is empty | Crawl personnel data first or build the graph with `mcp-uni graph build`. |
+| Profile is outdated | Run `mcp-uni profiles update --email ...`. |
+
+## Related pages
+
+- [Email Workflow](email-workflow.md)
+- [Appointment Management](appointment-management.md)
+- [Email Search](email-search.md)
+- [Ontology & Aliases](ontology-learning.md)
+- [TH Personal Graph](../packages/th-personal-graph/index.md)

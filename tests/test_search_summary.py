@@ -17,7 +17,7 @@ def test_search_index_enrichment(mock_store, tmp_path):
     # Setup SearchIndex with mock store and disable qmd for this test
     with patch("mcp_university.retrieval.index.SearchIndex._check_qmd", return_value=False), \
          patch("mcp_university.retrieval.index.NATIVE_AVAILABLE", True), \
-         patch("mcp_university.retrieval.index.QdrantClient"), \
+         patch("mcp_university.retrieval.index.QdrantClient") as mock_qdrant_cls, \
          patch("mcp_university.retrieval.index.SentenceTransformer"):
 
         idx = SearchIndex(location=str(tmp_path), store=mock_store)
@@ -27,10 +27,11 @@ def test_search_index_enrichment(mock_store, tmp_path):
         mock_res.payload = {"doc_id": "/path/to/doc.pdf", "content": "Original full content"}
         mock_res.score = 0.9
 
-        idx.client.query_points.return_value.points = [mock_res]
+        mock_qdrant_cls.return_value.query_points.return_value.points = [mock_res]
         idx.bm25 = None # Disable BM25 for simplicity
 
         results = idx.search("test query")
+        assert mock_qdrant_cls.return_value.close.called
 
         assert len(results) == 1
         assert results[0]["path"] == "/path/to/doc.pdf"

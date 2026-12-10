@@ -8,6 +8,46 @@ The **MCP University Memory System** is a local, agentic knowledge and memory sy
 
 It leverages local Large Language Models (LLMs) and modern retrieval technologies to build a privacy-compliant and powerful knowledge base.
 
+<div class="grid cards" markdown>
+
+-   :material-email-fast:{ .lg .middle } __Automated Email Drafting__  
+
+    Use AI to create tailored reply drafts based on the conversation history.
+
+    [:octicons-arrow-right-24: Email Workflow](usage/email-workflow.md)
+
+-   :material-calendar-check:{ .lg .middle } __Appointment Preparation__  
+
+    Prepare efficiently for appointments by seeing all relevant information at a glance.
+
+    [:octicons-arrow-right-24: Appointment Management](usage/appointment-management.md)
+
+-   :material-magnify:{ .lg .middle } __Email Search__  
+
+    Search thousands of archived emails quickly with the dedicated search GUI.
+
+    [:octicons-arrow-right-24: Email Search](usage/email-search.md)
+
+-   :material-account-details:{ .lg .middle } __Knowledge Base & People__  
+
+    Manage person profiles and use the knowledge graph for deeper insight.
+
+    [:octicons-arrow-right-24: Person Profiles](usage/profiles.md)
+
+-   :material-file-search:{ .lg .middle } __File Search__  
+
+    Find relevant documents and local files through the indexed knowledge base.
+
+    [:octicons-arrow-right-24: File Search](usage/index.md#search-search)
+
+-   :material-server-network:{ .lg .middle } __MCP Server__  
+
+    Expose the system as a local MCP server for AI agents and compatible clients.
+
+    [:octicons-arrow-right-24: MCP Server](usage/mcp.md)
+
+</div>
+
 ## Key Features
 
 *   **Local Processing:** All data stays on your system. Uses Ollama for LLMs.  

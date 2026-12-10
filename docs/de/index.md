@@ -34,6 +34,18 @@ Es nutzt lokale Large Language Models (LLMs) und moderne Retrieval-Technologien,
 
     [:octicons-arrow-right-24: Personen-Profile](usage/profiles.md)
 
+-   :material-file-search:{ .lg .middle } __Suche von Dateien__  
+
+    Finden Sie relevante Dokumente und lokale Dateien über die indexierte Wissensbasis.
+
+    [:octicons-arrow-right-24: Dateisuche](usage/index.md#suche-search)
+
+-   :material-server-network:{ .lg .middle } __MCP-Server__  
+
+    Stellen Sie das System als lokalen MCP-Server für KI-Agenten und kompatible Clients bereit.
+
+    [:octicons-arrow-right-24: MCP-Server](usage/mcp.md)
+
 </div>
 
 ## Hauptmerkmale
