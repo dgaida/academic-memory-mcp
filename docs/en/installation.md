@@ -34,7 +34,8 @@ pip install -e .
 For testing and documentation generation:
 
 ```bash
-pip install pytest pytest-asyncio mkdocs-material mkdocs-static-i18n mkdocstrings[python] interrogate git-cliff mike
+pip install pytest pytest-asyncio
+pip install -r requirements-docs.txt
 ```
 
 
