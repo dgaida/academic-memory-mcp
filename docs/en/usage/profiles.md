@@ -18,13 +18,13 @@ A profile is a Markdown file containing individually relevant information about 
 
 Typical contents include:
 
-- role and affiliation,
-- preferred salutation (`Du` or `Sie`),
-- known email addresses,
-- first and latest contacts,
-- relevant projects, theses, or modules,
-- open points or recurring topics,
-- notes on communication style.
+- role and affiliation,  
+- preferred salutation (`Du` or `Sie`),  
+- known email addresses,  
+- first and latest contacts,  
+- relevant projects, theses, or modules,  
+- open points or recurring topics,  
+- notes on communication style.  
 
 Profiles are stored in the configured profile path by default, for example under `D:\Steckbriefe\<email>.md`.
 
@@ -36,10 +36,10 @@ Profiles can be created automatically or manually.
 
 The system creates or updates profiles in several workflows:
 
-- when processing an email in the [Email Workflow](email-workflow.md),
-- when selecting a person in [Appointment Management](appointment-management.md),
-- in the email class GUI when a profile is missing,
-- during explicit updates via the CLI.
+- when processing an email in the [Email Workflow](email-workflow.md),  
+- when selecting a person in [Appointment Management](appointment-management.md),  
+- in the email class GUI when a profile is missing,  
+- during explicit updates via the CLI.  
 
 For performance and context-size reasons, at most the 100 newest emails of a person are considered. For existing profiles, the system preferably processes new emails since the last update.
 
@@ -67,10 +67,10 @@ mcp-uni profiles update --email student@example.com --debug
 
 The preferred salutation is not guessed from a single email. The system analyzes targeted individual direct communication:
 
-1. The last four emails sent directly from the user to the person.
-2. The last four emails sent directly from the person to the user.
-3. Bulk emails such as “Liebe Kolleg*innen” or “Hallo zusammen” are ignored.
-4. If there are not enough direct emails, a conservative fallback is used.
+1. The last four emails sent directly from the user to the person.  
+2. The last four emails sent directly from the person to the user.  
+3. Bulk emails such as “Liebe Kolleg*innen” or “Hallo zusammen” are ignored.  
+4. If there are not enough direct emails, a conservative fallback is used.  
 
 The result is stored in the profile and considered when generating replies.
 
@@ -104,11 +104,11 @@ This process imports study programs, examination regulations, modules, module co
 
 The knowledge graph makes relationships explicit, for example:
 
-- person teaches module,
-- person belongs to institute or faculty,
-- module belongs to study program or examination regulation,
-- person is examiner, supervisor, or contact,
-- alias points to canonical name.
+- person teaches module,  
+- person belongs to institute or faculty,  
+- module belongs to study program or examination regulation,  
+- person is examiner, supervisor, or contact,  
+- alias points to canonical name.  
 
 Build the graph:
 
@@ -143,10 +143,10 @@ graph TD
     E --> H[MCP agent]
 ```
 
-- In the email workflow, profiles provide tone, salutation, and previous agreements.
-- In appointment management, they help quickly understand conversation partners.
-- The MCP server can access stored information through context tools.
-- Email search can display or generate profiles.
+- In the email workflow, profiles provide tone, salutation, and previous agreements.  
+- In appointment management, they help quickly understand conversation partners.  
+- The MCP server can access stored information through context tools.  
+- Email search can display or generate profiles.  
 
 ## Tracking and storage locations
 
@@ -160,11 +160,11 @@ graph TD
 
 ## Quality notes
 
-- Profiles are helpful context, not an official source.
-- Sensitive data should remain local.
-- If salutation is unclear, prefer a conservative wording.
-- Automatically generated profiles should be briefly reviewed for important cases.
-- Alias and ontology rules help prevent duplicate person or module names.
+- Profiles are helpful context, not an official source.  
+- Sensitive data should remain local.  
+- If salutation is unclear, prefer a conservative wording.  
+- Automatically generated profiles should be briefly reviewed for important cases.  
+- Alias and ontology rules help prevent duplicate person or module names.  
 
 ## Troubleshooting
 
@@ -178,8 +178,8 @@ graph TD
 
 ## Related pages
 
-- [Email Workflow](email-workflow.md)
-- [Appointment Management](appointment-management.md)
-- [Email Search](email-search.md)
-- [Ontology & Aliases](ontology-learning.md)
-- [TH Personal Graph](../packages/th-personal-graph/index.md)
+- [Email Workflow](email-workflow.md)  
+- [Appointment Management](appointment-management.md)  
+- [Email Search](email-search.md)  
+- [Ontology & Aliases](ontology-learning.md)  
+- [TH Personal Graph](../packages/th-personal-graph/index.md)  

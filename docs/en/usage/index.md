@@ -22,20 +22,20 @@ graph LR
 
 ## Requirements
 
-1. The project is installed:
+1. The project is installed:  
 
 ```bash
 pip install -e .
 ```
 
-2. The data sources are configured. Depending on the workflow, the most relevant files are:
+2. The data sources are configured. Depending on the workflow, the most relevant files are:  
 
-- `config/classifier_paths.yaml`: email archive paths per class.
-- `config/classifier_memory_paths.yaml`: domain-specific memory folders per class.
-- `config/models.yaml`: Ollama, embedding, and calendar configuration.
-- `config/user.yaml`: the user's name and email addresses.
+- `config/classifier_paths.yaml`: email archive paths per class.  
+- `config/classifier_memory_paths.yaml`: domain-specific memory folders per class.  
+- `config/models.yaml`: Ollama, embedding, and calendar configuration.  
+- `config/user.yaml`: the user's name and email addresses.  
 
-3. Ollama and the embedding models are available locally or can be downloaded on first use.
+3. Ollama and the embedding models are available locally or can be downloaded on first use.  
 
 ## Indexing (`index`)
 
@@ -82,12 +82,12 @@ mcp-uni search "TODO colloquium Mustermann"
 
 Search can return hits from different sources:
 
-- domain-specific memory documents from `classifier_memory_paths.yaml`,
-- archived emails and attachments,
-- Markdown and text notes,
-- PDFs and Office documents,
-- scripts, JSON, and HTML files,
-- automatically generated summaries.
+- domain-specific memory documents from `classifier_memory_paths.yaml`,  
+- archived emails and attachments,  
+- Markdown and text notes,  
+- PDFs and Office documents,  
+- scripts, JSON, and HTML files,  
+- automatically generated summaries.  
 
 ### Writing good search queries
 
@@ -135,21 +135,21 @@ Use the watchdog when the data set changes frequently and search should stay cur
 
 ## Typical workflow
 
-1. Put new documents or emails into the configured folders.
-2. Update the index:
+1. Put new documents or emails into the configured folders.  
+2. Update the index:  
 
 ```bash
 mcp-uni index
 mcp-uni memory update
 ```
 
-3. Run a search:
+3. Run a search:  
 
 ```bash
 mcp-uni search "information to find"
 ```
 
-4. For agent usage, start the [MCP Server](mcp.md):
+4. For agent usage, start the [MCP Server](mcp.md):  
 
 ```bash
 mcp-uni serve-mcp
@@ -176,9 +176,9 @@ mcp-uni serve-mcp
 
 ## Related workflows
 
-- [Email Workflow](email-workflow.md)
-- [Appointment Management](appointment-management.md)
-- [Email Search](email-search.md)
-- [Person Profiles](profiles.md)
-- [MCP Server](mcp.md)
-- [Indexing in Detail](indexing-details.md)
+- [Email Workflow](email-workflow.md)  
+- [Appointment Management](appointment-management.md)  
+- [Email Search](email-search.md)  
+- [Person Profiles](profiles.md)  
+- [MCP Server](mcp.md)  
+- [Indexing in Detail](indexing-details.md)  

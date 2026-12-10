@@ -25,10 +25,10 @@ The system works locally on exported files. Emails are saved as `.msg`; calendar
 
 Typical sources:
 
-- emails from Outlook, usually in an inbox or export folder,
-- `data/appointments.md` for existing appointments,
-- `data/free_slots.md` for free time slots,
-- attachments such as theses, exposés, or forms.
+- emails from Outlook, usually in an inbox or export folder,  
+- `data/appointments.md` for existing appointments,  
+- `data/free_slots.md` for free time slots,  
+- attachments such as theses, exposés, or forms.  
 
 The Outlook macros are described under [Outlook Macros](outlook-macros.md).
 
@@ -48,10 +48,10 @@ During scanning, the system analyzes the email and assigns it to an email class.
 
 Examples of classes:
 
-- `BachelorThesis`, `MasterThesis`, `PraxisProjekt`, `InformatikProjekt`,
-- `PAV_Prüfungsanmeldung`, `PAV_Nachteilsausgleich`, `PAV_PO-Wechsel`,
-- module-related classes such as `BA_DL_ML_KI`,
-- organizational classes such as `Campus-IT`, `Institutssitzung`, or `TH_Dekanat`.
+- `BachelorThesis`, `MasterThesis`, `PraxisProjekt`, `InformatikProjekt`,  
+- `PAV_Prüfungsanmeldung`, `PAV_Nachteilsausgleich`, `PAV_PO-Wechsel`,  
+- module-related classes such as `BA_DL_ML_KI`,  
+- organizational classes such as `Campus-IT`, `Institutssitzung`, or `TH_Dekanat`.  
 
 Target paths are defined in `config/classifier_paths.yaml`.
 
@@ -59,11 +59,11 @@ Target paths are defined in `config/classifier_paths.yaml`.
 
 After classification, the matching person or student folder is determined. The system uses robust name extraction:
 
-1. “On behalf of” headers are handled first.
-2. Display name and email local part are matched greedily.
-3. If needed, dot-separated email components are used.
-4. Names are normalized and returned in title case.
-5. SentItems are always archived and do not require a reply action.
+1. “On behalf of” headers are handled first.  
+2. Display name and email local part are matched greedily.  
+3. If needed, dot-separated email components are used.  
+4. Names are normalized and returned in title case.  
+5. SentItems are always archived and do not require a reply action.  
 
 Archive structure:
 
@@ -80,13 +80,13 @@ Tab 1 is intended for many emails where automatic classification is plausible.
 
 Features:
 
-- scan and classify without immediately moving files,
-- separate lists for Inbox and SentItems,
-- display all sorted emails so none are hidden,
-- open the email or folder directly from the GUI,
-- choose whether attachments should be saved,
-- bulk archive confirmed emails,
-- move individual emails to Tab 2 for detailed review.
+- scan and classify without immediately moving files,  
+- separate lists for Inbox and SentItems,  
+- display all sorted emails so none are hidden,  
+- open the email or folder directly from the GUI,  
+- choose whether attachments should be saved,  
+- bulk archive confirmed emails,  
+- move individual emails to Tab 2 for detailed review.  
 
 If “Save attachment” is enabled, attachments are stored in the student's main folder, one level above `Inbox` or `SentItems`.
 
@@ -96,12 +96,12 @@ Tab 2 is intended for emails that require a reply, appointment logic, or closer 
 
 It displays:
 
-- AI short summary of the current email,
-- similar previous emails from the archive,
-- target class and target folder,
-- possible actions,
-- instructions for the LLM,
-- option to save attachments.
+- AI short summary of the current email,  
+- similar previous emails from the archive,  
+- target class and target folder,  
+- possible actions,  
+- instructions for the LLM,  
+- option to save attachments.  
 
 Instructions are useful when the reply should have a specific tone or content, for example “short and friendly”, “suggest Zoom appointments”, or “refer to the examination regulations”.
 
@@ -138,10 +138,10 @@ Automatic archiving is suggested when an email is old, already answered, or loca
 
 When “Write reply” is selected, the system detects appointment requests and confirmations:
 
-1. General request: suggest free slots from `data/free_slots.md`.
-2. Concrete proposal: check against `data/appointments.md`.
-3. Confirmation: book the appointment if the slot is free.
-4. Conflict: suggest alternatives.
+1. General request: suggest free slots from `data/free_slots.md`.  
+2. Concrete proposal: check against `data/appointments.md`.  
+3. Confirmation: book the appointment if the slot is free.  
+4. Conflict: suggest alternatives.  
 
 Calendar bookings are performed via `manage_calendar_appointment` in the `Europe/Berlin` timezone.
 
@@ -158,18 +158,18 @@ Calendar bookings are performed via `manage_calendar_appointment` in the `Europe
 
 ## Typical workflow
 
-1. Export Outlook emails.
-2. Start the GUI:
+1. Export Outlook emails.  
+2. Start the GUI:  
 
 ```bash
 python scripts/process_sorted_emails.py
 ```
 
-3. Scan in Tab 1 and archive plausible emails.
-4. Move unclear or reply-relevant emails to Tab 2.
-5. Review context, choose action, and optionally add instructions.
-6. Select “Save & Execute”.
-7. Check Outlook draft, calendar appointment, saved attachments, and reports.
+3. Scan in Tab 1 and archive plausible emails.  
+4. Move unclear or reply-relevant emails to Tab 2.  
+5. Review context, choose action, and optionally add instructions.  
+6. Select “Save & Execute”.  
+7. Check Outlook draft, calendar appointment, saved attachments, and reports.  
 
 ## Troubleshooting
 
@@ -184,9 +184,9 @@ python scripts/process_sorted_emails.py
 
 ## Related pages
 
-- [Email Search](email-search.md)
-- [Appointment Management](appointment-management.md)
-- [Person Profiles](profiles.md)
-- [RAG Process](rag-process.md)
-- [Email Classification](../packages/email-classifier/index.md)
-- [Configuration](../configuration.md)
+- [Email Search](email-search.md)  
+- [Appointment Management](appointment-management.md)  
+- [Person Profiles](profiles.md)  
+- [RAG Process](rag-process.md)  
+- [Email Classification](../packages/email-classifier/index.md)  
+- [Configuration](../configuration.md)  

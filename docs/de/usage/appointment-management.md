@@ -4,12 +4,12 @@ Die Terminverwaltung verbindet Outlook-Kalenderdaten mit den im MCP University M
 
 ## Wofür ist diese Funktion gedacht?
 
-- Vorbereitung auf Besprechungen mit Studierenden, Abschlussarbeitsteams oder Hochschulkontakten.
-- Schneller Zugriff auf den passenden Studierenden- oder Personenordner.
-- Anzeige der letzten E-Mails zu einem Termin, getrennt nach Inbox und SentItems.
-- Automatische oder manuelle Aktualisierung von `.emails_summary.md`.
-- Anzeige oder Erstellung von Personen-Steckbriefen.
-- Unterstützung bei Terminanfragen im E-Mail-Workflow.
+- Vorbereitung auf Besprechungen mit Studierenden, Abschlussarbeitsteams oder Hochschulkontakten.  
+- Schneller Zugriff auf den passenden Studierenden- oder Personenordner.  
+- Anzeige der letzten E-Mails zu einem Termin, getrennt nach Inbox und SentItems.  
+- Automatische oder manuelle Aktualisierung von `.emails_summary.md`.  
+- Anzeige oder Erstellung von Personen-Steckbriefen.  
+- Unterstützung bei Terminanfragen im E-Mail-Workflow.  
 
 ## Datenquellen
 
@@ -57,11 +57,11 @@ graph TD
 
 Die NiceGUI-Oberfläche nutzt eine mehrstufige Logik:
 
-1. **Direkter Klassenname im Termin:** Wenn der Termintitel eine konfigurierte Klasse enthält, wird diese Klasse direkt verwendet.
-2. **Trainierter E-Mail-Klassifikator:** Falls kein direkter Treffer existiert, klassifiziert der lokale `EmailClassifier` den Termintitel.
-3. **Validierung über Teilnehmerordner:** Die Oberfläche prüft, ob in der vorhergesagten Klasse E-Mails oder Ordner zum Teilnehmer existieren.
-4. **Ollama-Fallback:** Wenn keine belastbare Klasse gefunden wird, wählt das lokale Ollama-Modell aus den erlaubten Klassen.
-5. **Fallback `Other`:** Wenn keine Methode erfolgreich ist, wird `Other` verwendet.
+1. **Direkter Klassenname im Termin:** Wenn der Termintitel eine konfigurierte Klasse enthält, wird diese Klasse direkt verwendet.  
+2. **Trainierter E-Mail-Klassifikator:** Falls kein direkter Treffer existiert, klassifiziert der lokale `EmailClassifier` den Termintitel.  
+3. **Validierung über Teilnehmerordner:** Die Oberfläche prüft, ob in der vorhergesagten Klasse E-Mails oder Ordner zum Teilnehmer existieren.  
+4. **Ollama-Fallback:** Wenn keine belastbare Klasse gefunden wird, wählt das lokale Ollama-Modell aus den erlaubten Klassen.  
+5. **Fallback `Other`:** Wenn keine Methode erfolgreich ist, wird `Other` verwendet.  
 
 Diese Reihenfolge verhindert, dass ein semantisch ähnlicher, aber falscher Termintitel auf den falschen Klassenordner zeigt.
 
@@ -69,10 +69,10 @@ Diese Reihenfolge verhindert, dass ein semantisch ähnlicher, aber falscher Term
 
 Für jede eingeladene Person werden Name und E-Mail-Adresse aus den Termindaten extrahiert. Der Nachname wird über dieselbe robuste Logik behandelt, die auch im E-Mail-Workflow verwendet wird:
 
-- Greedy Matching zwischen Anzeigename und E-Mail-Lokalteil,
-- Fallback auf punktgetrennte E-Mail-Bestandteile,
-- Normalisierung von Umlauten und Sonderzeichen,
-- Priorisierung eindeutiger Ordner in der erkannten Klasse.
+- Greedy Matching zwischen Anzeigename und E-Mail-Lokalteil,  
+- Fallback auf punktgetrennte E-Mail-Bestandteile,  
+- Normalisierung von Umlauten und Sonderzeichen,  
+- Priorisierung eindeutiger Ordner in der erkannten Klasse.  
 
 Wenn in der erkannten Klasse kein passender Ordner existiert, durchsucht die Oberfläche die anderen konfigurierten Klassenpfade.
 
@@ -80,12 +80,12 @@ Wenn in der erkannten Klasse kein passender Ordner existiert, durchsucht die Obe
 
 Nach Auswahl eines Termins zeigt die Oberfläche typischerweise:
 
-- erkannte E-Mail-Klasse und den zugehörigen Klassenordner,
-- passenden Personen- oder Studierendenordner,
-- `.emails_summary.md` des Ordners,
-- letzte E-Mails in Inbox und SentItems,
-- vorhandenen oder neu generierten Steckbrief,
-- direkte Buttons zum Öffnen von Ordnern und E-Mails.
+- erkannte E-Mail-Klasse und den zugehörigen Klassenordner,  
+- passenden Personen- oder Studierendenordner,  
+- `.emails_summary.md` des Ordners,  
+- letzte E-Mails in Inbox und SentItems,  
+- vorhandenen oder neu generierten Steckbrief,  
+- direkte Buttons zum Öffnen von Ordnern und E-Mails.  
 
 Bei mehreren eingeladenen Personen kann über ein Dropdown zwischen den Gesprächspartnern gewechselt werden. Summary, Steckbrief und E-Mail-Listen werden dann für die ausgewählte Person neu geladen.
 
@@ -99,28 +99,28 @@ Diese Summary dient als schnelle Gesprächsvorbereitung und wird auch im [E-Mail
 
 Die Terminverwaltung ist auch in Aktion **„Antwort schreiben“** des E-Mail-Workflows integriert:
 
-1. Das LLM erkennt allgemeine Terminanfragen, konkrete Terminvorschläge oder Zusagen.
-2. Das System prüft `data/appointments.md` auf Konflikte.
-3. Wenn der Termin frei ist, wird über `manage_calendar_appointment` ein Kalendertermin erzeugt.
-4. Wenn ein Konflikt besteht oder nur allgemein nach Terminen gefragt wird, liest das System freie Slots aus `data/free_slots.md`.
-5. Die Antwort enthält passende Terminvorschläge oder eine Bestätigung.
+1. Das LLM erkennt allgemeine Terminanfragen, konkrete Terminvorschläge oder Zusagen.  
+2. Das System prüft `data/appointments.md` auf Konflikte.  
+3. Wenn der Termin frei ist, wird über `manage_calendar_appointment` ein Kalendertermin erzeugt.  
+4. Wenn ein Konflikt besteht oder nur allgemein nach Terminen gefragt wird, liest das System freie Slots aus `data/free_slots.md`.  
+5. Die Antwort enthält passende Terminvorschläge oder eine Bestätigung.  
 
 Alle Termine werden in der Zeitzone `Europe/Berlin` verarbeitet. Die Standarddauer beträgt 30 Minuten, sofern der konkrete Workflow nichts anderes vorgibt.
 
 ## Typische Anwendung
 
-1. Outlook-Termine und freie Slots exportieren.
-2. NiceGUI starten:
+1. Outlook-Termine und freie Slots exportieren.  
+2. NiceGUI starten:  
 
 ```bash
 python scripts/email_class_gui_nicegui.py
 ```
 
-3. Den Tab **„Wochen-Termine & Steckbrief“** öffnen.
-4. Termin auswählen.
-5. Falls mehrere Personen beteiligt sind, Gesprächspartner auswählen.
-6. Summary, letzte E-Mails und Steckbrief prüfen.
-7. Bei Bedarf Ordner oder E-Mail direkt öffnen.
+3. Den Tab **„Wochen-Termine & Steckbrief“** öffnen.  
+4. Termin auswählen.  
+5. Falls mehrere Personen beteiligt sind, Gesprächspartner auswählen.  
+6. Summary, letzte E-Mails und Steckbrief prüfen.  
+7. Bei Bedarf Ordner oder E-Mail direkt öffnen.  
 
 ## Fehlerbehebung
 
@@ -134,8 +134,8 @@ python scripts/email_class_gui_nicegui.py
 
 ## Weiterführende Seiten
 
-- [E-Mail Workflow](email-workflow.md)
-- [E-Mail Suche](email-search.md)
-- [Personen-Steckbriefe](profiles.md)
-- [Outlook Makros](outlook-macros.md)
-- [Konfiguration](../configuration.md)
+- [E-Mail Workflow](email-workflow.md)  
+- [E-Mail Suche](email-search.md)  
+- [Personen-Steckbriefe](profiles.md)  
+- [Outlook Makros](outlook-macros.md)  
+- [Konfiguration](../configuration.md)  

@@ -9,12 +9,12 @@ Der MCP-Server macht das MCP University Memory System für KI-Agenten nutzbar. E
 
 Der Server eignet sich besonders für Aufgaben, bei denen ein KI-Agent nicht nur frei formulieren, sondern gezielt auf lokale Hochschuldaten zugreifen soll:
 
-- Fragen zu indexierten Dokumenten, Prüfungsordnungen, Modulen, Skripten oder E-Mail-Archiven beantworten.
-- Zusammenfassungen ganzer Projekt-, Modul- oder Studierendenordner abrufen.
-- Den Kontext zu einer Person oder einer Abschlussarbeit ermitteln.
-- Antwortentwürfe auf Basis des lokalen Kontextes vorbereiten.
-- Offene Aufgaben und TODOs aus Dokumenten und E-Mails finden.
-- Zwei Dokumentversionen vergleichen.
+- Fragen zu indexierten Dokumenten, Prüfungsordnungen, Modulen, Skripten oder E-Mail-Archiven beantworten.  
+- Zusammenfassungen ganzer Projekt-, Modul- oder Studierendenordner abrufen.  
+- Den Kontext zu einer Person oder einer Abschlussarbeit ermitteln.  
+- Antwortentwürfe auf Basis des lokalen Kontextes vorbereiten.  
+- Offene Aufgaben und TODOs aus Dokumenten und E-Mails finden.  
+- Zwei Dokumentversionen vergleichen.  
 
 Der MCP-Server ersetzt nicht die grafischen Oberflächen. Er ist vielmehr die Agenten-Schnittstelle für dieselben lokalen Datenbestände.
 
@@ -22,20 +22,20 @@ Der MCP-Server ersetzt nicht die grafischen Oberflächen. Er ist vielmehr die Ag
 
 Vor dem Start sollten folgende Punkte erfüllt sein:
 
-1. Das Projekt ist installiert, z. B. mit `pip install -e .`.
-2. Die Konfiguration unter `config/` ist gepflegt:
-   - `models.yaml` für Ollama, Embeddings und Kalenderoptionen.
-   - `classifier_paths.yaml` für E-Mail-Klassen und Archivpfade.
-   - `classifier_memory_paths.yaml` für fachliche Memory-Ordner.
-   - `user.yaml` für Name und E-Mail-Adressen des Nutzers.
-3. Die relevanten Daten wurden indexiert:
+1. Das Projekt ist installiert, z. B. mit `pip install -e .`.  
+2. Die Konfiguration unter `config/` ist gepflegt:  
+   - `models.yaml` für Ollama, Embeddings und Kalenderoptionen.  
+   - `classifier_paths.yaml` für E-Mail-Klassen und Archivpfade.  
+   - `classifier_memory_paths.yaml` für fachliche Memory-Ordner.  
+   - `user.yaml` für Name und E-Mail-Adressen des Nutzers.  
+3. Die relevanten Daten wurden indexiert:  
 
 ```bash
 mcp-uni index
 mcp-uni memory update
 ```
 
-4. Ollama ist erreichbar. Wenn der primäre Server aus `models.yaml` nicht antwortet, nutzt das System den konfigurierten Fallback.
+4. Ollama ist erreichbar. Wenn der primäre Server aus `models.yaml` nicht antwortet, nutzt das System den konfigurierten Fallback.  
 
 ## Server starten
 
@@ -145,11 +145,11 @@ graph TD
 
 ## Datenschutz und Grenzen
 
-- Der Server arbeitet lokal und greift auf lokale Konfiguration, lokale Datenbanken und lokale Dateien zu.
-- LLM-Ausgaben werden über das konfigurierte Ollama-Modell erzeugt.
-- Der Agent sieht nur die Daten, die über die angebotenen Tools zurückgegeben werden.
-- Der Server führt keine automatische Freigabe von E-Mails aus. Kritische Aktionen wie Archivierung, Anhänge speichern oder Kalenderbuchungen gehören in den GUI-Workflow.
-- Pfade, die an Tools übergeben werden, sollten aus vertrauenswürdigen Quellen stammen, da der Server lokale Dateien lesen kann.
+- Der Server arbeitet lokal und greift auf lokale Konfiguration, lokale Datenbanken und lokale Dateien zu.  
+- LLM-Ausgaben werden über das konfigurierte Ollama-Modell erzeugt.  
+- Der Agent sieht nur die Daten, die über die angebotenen Tools zurückgegeben werden.  
+- Der Server führt keine automatische Freigabe von E-Mails aus. Kritische Aktionen wie Archivierung, Anhänge speichern oder Kalenderbuchungen gehören in den GUI-Workflow.  
+- Pfade, die an Tools übergeben werden, sollten aus vertrauenswürdigen Quellen stammen, da der Server lokale Dateien lesen kann.  
 
 ## Fehlerbehebung
 
@@ -163,8 +163,8 @@ graph TD
 
 ## Weiterführende Seiten
 
-- [Dateisuche und CLI-Nutzung](index.md#suche-search)
-- [E-Mail Workflow](email-workflow.md)
-- [Datenbank-Prozesse](database-processes.md)
-- [RAG-Prozess](rag-process.md)
-- [Konfiguration](../configuration.md)
+- [Dateisuche und CLI-Nutzung](index.md#suche-search)  
+- [E-Mail Workflow](email-workflow.md)  
+- [Datenbank-Prozesse](database-processes.md)  
+- [RAG-Prozess](rag-process.md)  
+- [Konfiguration](../configuration.md)  

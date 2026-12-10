@@ -35,19 +35,19 @@ python scripts/email_class_gui_nicegui.py
 
 ## Quick search features
 
-- **Fuzzy search:** Finds matches despite spelling variants, hyphens, spaces, or special characters.
-- **Autocomplete:** Suggests names, email addresses, and frequent search terms while typing.
-- **Inbox/SentItems separation:** Displays received and sent emails separately.
-- **Preview:** Opens the email content directly in the interface.
-- **Outlook and Explorer integration:** Opens the found email or its folder directly.
-- **Recipient search for SentItems:** Sent emails are found via recipients and paths, not only via sender.
+- **Fuzzy search:** Finds matches despite spelling variants, hyphens, spaces, or special characters.  
+- **Autocomplete:** Suggests names, email addresses, and frequent search terms while typing.  
+- **Inbox/SentItems separation:** Displays received and sent emails separately.  
+- **Preview:** Opens the email content directly in the interface.  
+- **Outlook and Explorer integration:** Opens the found email or its folder directly.  
+- **Recipient search for SentItems:** Sent emails are found via recipients and paths, not only via sender.  
 
 ## Data sources
 
 The search indexes local email files from configured archive paths:
 
-- `config/classifier_paths.yaml`: main source for email classes and target folders.
-- `config/train_test_folders.yaml`: optional training and test data paths.
+- `config/classifier_paths.yaml`: main source for email classes and target folders.  
+- `config/train_test_folders.yaml`: optional training and test data paths.  
 
 The search does not read live data directly from Outlook. It works on exported and archived files, so new emails must first be exported or archived.
 
@@ -59,14 +59,14 @@ The GUI uses local cache files in `data/cache/` so searches do not have to scan 
 
 Contains a list of indexed emails with metadata such as:
 
-- `subject`: subject line,
-- `from`: sender address,
-- `from_name`: sender display name,
-- `to`: recipients with name and address,
-- `date`: date in ISO format,
-- `path`: absolute path to the email file,
-- `filename`: file name,
-- `folder`: detected folder area, usually `Inbox` or `SentItems`.
+- `subject`: subject line,  
+- `from`: sender address,  
+- `from_name`: sender display name,  
+- `to`: recipients with name and address,  
+- `date`: date in ISO format,  
+- `path`: absolute path to the email file,  
+- `filename`: file name,  
+- `folder`: detected folder area, usually `Inbox` or `SentItems`.  
 
 The cache is updated on startup when new or changed email files are detected.
 
@@ -78,9 +78,9 @@ Contains search suggestions as a flat list of strings. The cache is built from n
 
 The search logic normalizes both queries and email fields:
 
-1. Text is converted to lowercase.
-2. Spaces, hyphens, and special characters are removed.
-3. The query is matched against subject, sender, recipients, filename, and path.
+1. Text is converted to lowercase.  
+2. Spaces, hyphens, and special characters are removed.  
+3. The query is matched against subject, sender, recipients, filename, and path.  
 
 Example: searching for `Campus IT`, `campus-it`, or `campusit` can find the same address `support@campus-it.th-koeln.de`.
 
@@ -88,29 +88,29 @@ Example: searching for `Campus IT`, `campus-it`, or `campusit` can find the same
 
 Sent emails are special because the sender is usually the tool user. To still find emails sent to students, the search combines three signals:
 
-1. Recipients (`To`) are fully indexed.
-2. The file path is searched because it often contains the student folder.
-3. Folder names such as `SentItems`, `Sent Items`, `Gesendete Elemente`, `Gesendete Objekte`, or `Sent` are automatically recognized as sent items.
+1. Recipients (`To`) are fully indexed.  
+2. The file path is searched because it often contains the student folder.  
+3. Folder names such as `SentItems`, `Sent Items`, `Gesendete Elemente`, `Gesendete Objekte`, or `Sent` are automatically recognized as sent items.  
 
 ## Search by email class
 
 If you do not remember the name but remember the topic, use class search. Select a class such as `BachelorThesis`, `MasterThesis`, `PraxisProjekt`, `WASP`, or a `PAV_*` class. The interface then shows:
 
-- all known email addresses for that class,
-- amount and direction of communication,
-- separate lists for Inbox and SentItems,
-- preview of the selected email,
-- existing or generatable person profiles.
+- all known email addresses for that class,  
+- amount and direction of communication,  
+- separate lists for Inbox and SentItems,  
+- preview of the selected email,  
+- existing or generatable person profiles.  
 
 ## NiceGUI extension
 
 The NiceGUI interface combines several views:
 
-- current email search,
-- email classes and contacts,
-- person profiles,
-- semantic email search,
-- weekly appointments with matching student or person folders.
+- current email search,  
+- email classes and contacts,  
+- person profiles,  
+- semantic email search,  
+- weekly appointments with matching student or person folders.  
 
 It is especially useful before a meeting when you quickly need the prior email history, the class of the case, and the person's profile.
 
@@ -136,7 +136,7 @@ It is especially useful before a meeting when you quickly need the prior email h
 
 ## Related pages
 
-- [Email Workflow](email-workflow.md)
-- [Appointment Management](appointment-management.md)
-- [Person Profiles](profiles.md)
-- [File Search](index.md#search-search)
+- [Email Workflow](email-workflow.md)  
+- [Appointment Management](appointment-management.md)  
+- [Person Profiles](profiles.md)  
+- [File Search](index.md#search-search)  

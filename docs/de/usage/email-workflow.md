@@ -25,10 +25,10 @@ Das System arbeitet lokal auf exportierten Dateien. E-Mails werden als `.msg` ge
 
 Typische Quellen:
 
-- E-Mails aus Outlook, meist im Eingangsordner oder in einem Exportordner.
-- `data/appointments.md` für bestehende Termine.
-- `data/free_slots.md` für freie Zeitfenster.
-- Anhänge wie Abschlussarbeiten, Exposés oder Formulare.
+- E-Mails aus Outlook, meist im Eingangsordner oder in einem Exportordner.  
+- `data/appointments.md` für bestehende Termine.  
+- `data/free_slots.md` für freie Zeitfenster.  
+- Anhänge wie Abschlussarbeiten, Exposés oder Formulare.  
 
 Die Outlook-Makros sind unter [Outlook Makros](outlook-macros.md) beschrieben.
 
@@ -48,10 +48,10 @@ Beim Scan analysiert das System die E-Mail und ordnet sie einer E-Mail-Klasse zu
 
 Beispiele für Klassen:
 
-- `BachelorThesis`, `MasterThesis`, `PraxisProjekt`, `InformatikProjekt`,
-- `PAV_Prüfungsanmeldung`, `PAV_Nachteilsausgleich`, `PAV_PO-Wechsel`,
-- modulbezogene Klassen wie `BA_DL_ML_KI`,
-- organisatorische Klassen wie `Campus-IT`, `Institutssitzung` oder `TH_Dekanat`.
+- `BachelorThesis`, `MasterThesis`, `PraxisProjekt`, `InformatikProjekt`,  
+- `PAV_Prüfungsanmeldung`, `PAV_Nachteilsausgleich`, `PAV_PO-Wechsel`,  
+- modulbezogene Klassen wie `BA_DL_ML_KI`,  
+- organisatorische Klassen wie `Campus-IT`, `Institutssitzung` oder `TH_Dekanat`.  
 
 Die Zielpfade stehen in `config/classifier_paths.yaml`.
 
@@ -59,11 +59,11 @@ Die Zielpfade stehen in `config/classifier_paths.yaml`.
 
 Nach der Klassifikation wird der passende Personen- oder Studierendenordner bestimmt. Das System nutzt eine robuste Namensextraktion:
 
-1. „Im Auftrag von“-Header werden zuerst berücksichtigt.
-2. Anzeigename und E-Mail-Lokalteil werden per Greedy Matching abgeglichen.
-3. Wenn nötig, werden punktgetrennte E-Mail-Bestandteile verwendet.
-4. Namen werden normalisiert und in Title Case gebracht.
-5. SentItems werden grundsätzlich archiviert und benötigen keine Antwortaktion.
+1. „Im Auftrag von“-Header werden zuerst berücksichtigt.  
+2. Anzeigename und E-Mail-Lokalteil werden per Greedy Matching abgeglichen.  
+3. Wenn nötig, werden punktgetrennte E-Mail-Bestandteile verwendet.  
+4. Namen werden normalisiert und in Title Case gebracht.  
+5. SentItems werden grundsätzlich archiviert und benötigen keine Antwortaktion.  
 
 Archivstruktur:
 
@@ -80,13 +80,13 @@ Tab 1 ist für viele E-Mails gedacht, bei denen die automatische Klassifikation 
 
 Funktionen:
 
-- Scan und Klassifikation ohne sofortiges Verschieben.
-- Getrennte Listen für Inbox und SentItems.
-- Anzeige aller sortierten E-Mails, damit nichts verdeckt wird.
-- Öffnen der E-Mail oder des Ordners direkt aus der GUI.
-- Auswahl, ob Anhänge gespeichert werden sollen.
-- Massenarchivierung der bestätigten E-Mails.
-- Verschieben einzelner E-Mails nach Tab 2 für Detailprüfung.
+- Scan und Klassifikation ohne sofortiges Verschieben.  
+- Getrennte Listen für Inbox und SentItems.  
+- Anzeige aller sortierten E-Mails, damit nichts verdeckt wird.  
+- Öffnen der E-Mail oder des Ordners direkt aus der GUI.  
+- Auswahl, ob Anhänge gespeichert werden sollen.  
+- Massenarchivierung der bestätigten E-Mails.  
+- Verschieben einzelner E-Mails nach Tab 2 für Detailprüfung.  
 
 Wenn „Anhang speichern“ aktiviert ist, werden Anhänge im studentischen Hauptordner gespeichert, also eine Ebene oberhalb von `Inbox` oder `SentItems`.
 
@@ -96,12 +96,12 @@ Tab 2 ist für E-Mails gedacht, die eine Antwort, Terminlogik oder genauere Prü
 
 Angezeigt werden:
 
-- KI-Kurzzusammenfassung der aktuellen E-Mail,
-- ähnliche frühere E-Mails aus dem Archiv,
-- Zielklasse und Zielordner,
-- mögliche Aktionen,
-- Regieanweisungen für das LLM,
-- Option zum Speichern von Anhängen.
+- KI-Kurzzusammenfassung der aktuellen E-Mail,  
+- ähnliche frühere E-Mails aus dem Archiv,  
+- Zielklasse und Zielordner,  
+- mögliche Aktionen,  
+- Regieanweisungen für das LLM,  
+- Option zum Speichern von Anhängen.  
 
 Regieanweisungen sind sinnvoll, wenn die Antwort einen bestimmten Ton oder Inhalt haben soll, z. B. „kurz und freundlich“, „Termine per Zoom vorschlagen“ oder „auf Prüfungsordnung verweisen“.
 
@@ -138,10 +138,10 @@ Automatische Archivierung wird vorgeschlagen, wenn eine E-Mail alt ist, bereits 
 
 Bei „Antwort schreiben“ erkennt das System Terminanfragen und Zusagen:
 
-1. Allgemeine Anfrage: freie Slots aus `data/free_slots.md` vorschlagen.
-2. Konkreter Vorschlag: gegen `data/appointments.md` prüfen.
-3. Zusage: Termin buchen, wenn frei.
-4. Konflikt: Alternativen vorschlagen.
+1. Allgemeine Anfrage: freie Slots aus `data/free_slots.md` vorschlagen.  
+2. Konkreter Vorschlag: gegen `data/appointments.md` prüfen.  
+3. Zusage: Termin buchen, wenn frei.  
+4. Konflikt: Alternativen vorschlagen.  
 
 Kalenderbuchungen erfolgen über `manage_calendar_appointment` in der Zeitzone `Europe/Berlin`.
 
@@ -158,18 +158,18 @@ Kalenderbuchungen erfolgen über `manage_calendar_appointment` in der Zeitzone `
 
 ## Typischer Arbeitsablauf
 
-1. Outlook-E-Mails exportieren.
-2. GUI starten:
+1. Outlook-E-Mails exportieren.  
+2. GUI starten:  
 
 ```bash
 python scripts/process_sorted_emails.py
 ```
 
-3. In Tab 1 scannen und plausible E-Mails archivieren.
-4. Unklare oder zu beantwortende E-Mails nach Tab 2 verschieben.
-5. Kontext prüfen, Aktion wählen und ggf. Regieanweisung ergänzen.
-6. „Speichern & Ausführen“ wählen.
-7. Outlook-Entwurf, Kalendertermin, gespeicherte Anhänge und Berichte prüfen.
+3. In Tab 1 scannen und plausible E-Mails archivieren.  
+4. Unklare oder zu beantwortende E-Mails nach Tab 2 verschieben.  
+5. Kontext prüfen, Aktion wählen und ggf. Regieanweisung ergänzen.  
+6. „Speichern & Ausführen“ wählen.  
+7. Outlook-Entwurf, Kalendertermin, gespeicherte Anhänge und Berichte prüfen.  
 
 ## Fehlerbehebung
 
@@ -184,9 +184,9 @@ python scripts/process_sorted_emails.py
 
 ## Weiterführende Seiten
 
-- [E-Mail Suche](email-search.md)
-- [Terminverwaltung](appointment-management.md)
-- [Personen-Steckbriefe](profiles.md)
-- [RAG-Prozess](rag-process.md)
-- [E-Mail Klassifizierung](../packages/email-classifier/index.md)
-- [Konfiguration](../configuration.md)
+- [E-Mail Suche](email-search.md)  
+- [Terminverwaltung](appointment-management.md)  
+- [Personen-Steckbriefe](profiles.md)  
+- [RAG-Prozess](rag-process.md)  
+- [E-Mail Klassifizierung](../packages/email-classifier/index.md)  
+- [Konfiguration](../configuration.md)  

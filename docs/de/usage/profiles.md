@@ -18,13 +18,13 @@ Ein Steckbrief ist eine Markdown-Datei mit individuell relevanten Informationen 
 
 Typische Inhalte sind:
 
-- Rolle und Zugehörigkeit,
-- bevorzugte Anrede (`Du` oder `Sie`),
-- bekannte E-Mail-Adressen,
-- erste und letzte Kontakte,
-- relevante Projekte, Abschlussarbeiten oder Module,
-- offene Punkte oder wiederkehrende Themen,
-- Hinweise zum Kommunikationsstil.
+- Rolle und Zugehörigkeit,  
+- bevorzugte Anrede (`Du` oder `Sie`),  
+- bekannte E-Mail-Adressen,  
+- erste und letzte Kontakte,  
+- relevante Projekte, Abschlussarbeiten oder Module,  
+- offene Punkte oder wiederkehrende Themen,  
+- Hinweise zum Kommunikationsstil.  
 
 Die Steckbriefe werden standardmäßig im konfigurierten Profilpfad gespeichert, z. B. unter `D:\Steckbriefe\<email>.md`.
 
@@ -36,10 +36,10 @@ Steckbriefe können automatisch oder manuell erzeugt werden.
 
 Das System erzeugt oder aktualisiert Steckbriefe in mehreren Workflows:
 
-- beim Verarbeiten einer E-Mail im [E-Mail Workflow](email-workflow.md),
-- beim Auswählen einer Person in der [Terminverwaltung](appointment-management.md),
-- in der E-Mail-Klassen-GUI, wenn ein Profil noch fehlt,
-- bei expliziter Aktualisierung über die CLI.
+- beim Verarbeiten einer E-Mail im [E-Mail Workflow](email-workflow.md),  
+- beim Auswählen einer Person in der [Terminverwaltung](appointment-management.md),  
+- in der E-Mail-Klassen-GUI, wenn ein Profil noch fehlt,  
+- bei expliziter Aktualisierung über die CLI.  
 
 Aus Performance- und Kontextgründen werden maximal die 100 neuesten E-Mails einer Person berücksichtigt. Bei bestehenden Steckbriefen werden bevorzugt neue E-Mails seit der letzten Aktualisierung verarbeitet.
 
@@ -67,10 +67,10 @@ mcp-uni profiles update --email student@example.com --debug
 
 Die bevorzugte Anrede wird nicht nur aus einer einzelnen E-Mail geraten. Das System analysiert gezielt individuelle Direktkommunikation:
 
-1. Die letzten vier direkt vom Nutzer an die Person gesendeten E-Mails.
-2. Die letzten vier direkt von der Person an den Nutzer gesendeten E-Mails.
-3. Sammelmails wie „Liebe Kolleg*innen“ oder „Hallo zusammen“ werden ignoriert.
-4. Wenn keine ausreichenden direkten Mails vorliegen, wird ein konservativer Fallback verwendet.
+1. Die letzten vier direkt vom Nutzer an die Person gesendeten E-Mails.  
+2. Die letzten vier direkt von der Person an den Nutzer gesendeten E-Mails.  
+3. Sammelmails wie „Liebe Kolleg*innen“ oder „Hallo zusammen“ werden ignoriert.  
+4. Wenn keine ausreichenden direkten Mails vorliegen, wird ein konservativer Fallback verwendet.  
 
 Das Ergebnis wird im Steckbrief gespeichert und beim Generieren von Antworten berücksichtigt.
 
@@ -104,11 +104,11 @@ Dieser Prozess importiert Studiengänge, Prüfungsordnungen, Module, Modulverant
 
 Der Wissensgraph macht Beziehungen explizit, z. B.:
 
-- Person lehrt Modul,
-- Person gehört zu Institut oder Fakultät,
-- Modul gehört zu Studiengang oder Prüfungsordnung,
-- Person ist Prüfer, Betreuer oder Ansprechpartner,
-- Alias verweist auf kanonischen Namen.
+- Person lehrt Modul,  
+- Person gehört zu Institut oder Fakultät,  
+- Modul gehört zu Studiengang oder Prüfungsordnung,  
+- Person ist Prüfer, Betreuer oder Ansprechpartner,  
+- Alias verweist auf kanonischen Namen.  
 
 Graph aufbauen:
 
@@ -143,10 +143,10 @@ graph TD
     E --> H[MCP-Agent]
 ```
 
-- Im E-Mail-Workflow liefern Steckbriefe Tonalität, Anrede und bisherige Absprachen.
-- In der Terminverwaltung helfen sie, Gesprächspartner schnell einzuordnen.
-- Der MCP-Server kann über Kontext-Tools auf gespeicherte Informationen zugreifen.
-- Die E-Mail-Suche kann Profile anzeigen oder generieren.
+- Im E-Mail-Workflow liefern Steckbriefe Tonalität, Anrede und bisherige Absprachen.  
+- In der Terminverwaltung helfen sie, Gesprächspartner schnell einzuordnen.  
+- Der MCP-Server kann über Kontext-Tools auf gespeicherte Informationen zugreifen.  
+- Die E-Mail-Suche kann Profile anzeigen oder generieren.  
 
 ## Tracking und Speicherorte
 
@@ -160,11 +160,11 @@ graph TD
 
 ## Qualitätshinweise
 
-- Steckbriefe sind Hilfskontext, keine amtliche Quelle.
-- Sensible Daten sollten nur lokal verarbeitet werden.
-- Bei unklarer Anrede ist eine konservative Formulierung vorzuziehen.
-- Automatisch erzeugte Profile sollten bei wichtigen Vorgängen kurz geprüft werden.
-- Alias- und Ontologie-Regeln helfen, doppelte Personen- oder Modulnamen zu vermeiden.
+- Steckbriefe sind Hilfskontext, keine amtliche Quelle.  
+- Sensible Daten sollten nur lokal verarbeitet werden.  
+- Bei unklarer Anrede ist eine konservative Formulierung vorzuziehen.  
+- Automatisch erzeugte Profile sollten bei wichtigen Vorgängen kurz geprüft werden.  
+- Alias- und Ontologie-Regeln helfen, doppelte Personen- oder Modulnamen zu vermeiden.  
 
 ## Fehlerbehebung
 
@@ -178,8 +178,8 @@ graph TD
 
 ## Weiterführende Seiten
 
-- [E-Mail Workflow](email-workflow.md)
-- [Terminverwaltung](appointment-management.md)
-- [E-Mail Suche](email-search.md)
-- [Ontology & Aliase](ontology-learning.md)
-- [TH Personal Graph](../packages/th-personal-graph/index.md)
+- [E-Mail Workflow](email-workflow.md)  
+- [Terminverwaltung](appointment-management.md)  
+- [E-Mail Suche](email-search.md)  
+- [Ontology & Aliase](ontology-learning.md)  
+- [TH Personal Graph](../packages/th-personal-graph/index.md)  

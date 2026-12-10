@@ -35,19 +35,19 @@ python scripts/email_class_gui_nicegui.py
 
 ## Funktionen der Schnellsuche
 
-- **Fuzzy-Suche:** Findet Treffer trotz abweichender Schreibweise, Bindestrichen, Leerzeichen oder Sonderzeichen.
-- **Autovervollständigung:** Schlägt Namen, E-Mail-Adressen und häufige Suchbegriffe während der Eingabe vor.
-- **Inbox/SentItems-Trennung:** Zeigt empfangene und gesendete E-Mails getrennt an.
-- **Vorschau:** Öffnet den Inhalt einer E-Mail direkt in der Oberfläche.
-- **Outlook- und Explorer-Integration:** Öffnet die gefundene Mail oder ihren Ordner direkt.
-- **Empfänger-Suche für SentItems:** Gesendete E-Mails werden auch über Empfänger und Pfad gefunden, nicht nur über den Absender.
+- **Fuzzy-Suche:** Findet Treffer trotz abweichender Schreibweise, Bindestrichen, Leerzeichen oder Sonderzeichen.  
+- **Autovervollständigung:** Schlägt Namen, E-Mail-Adressen und häufige Suchbegriffe während der Eingabe vor.  
+- **Inbox/SentItems-Trennung:** Zeigt empfangene und gesendete E-Mails getrennt an.  
+- **Vorschau:** Öffnet den Inhalt einer E-Mail direkt in der Oberfläche.  
+- **Outlook- und Explorer-Integration:** Öffnet die gefundene Mail oder ihren Ordner direkt.  
+- **Empfänger-Suche für SentItems:** Gesendete E-Mails werden auch über Empfänger und Pfad gefunden, nicht nur über den Absender.  
 
 ## Datenquellen
 
 Die Suche indiziert lokale E-Mail-Dateien aus den konfigurierten Archivpfaden:
 
-- `config/classifier_paths.yaml`: Hauptquelle für E-Mail-Klassen und Zielordner.
-- `config/train_test_folders.yaml`: optionale Trainings- und Testdatenpfade.
+- `config/classifier_paths.yaml`: Hauptquelle für E-Mail-Klassen und Zielordner.  
+- `config/train_test_folders.yaml`: optionale Trainings- und Testdatenpfade.  
 
 Die Suche liest keine Live-Daten direkt aus Outlook, sondern arbeitet auf den exportierten und archivierten Dateien. Neue E-Mails müssen daher zunächst exportiert bzw. archiviert werden.
 
@@ -59,14 +59,14 @@ Die GUI nutzt lokale Cache-Dateien in `data/cache/`, damit Suchanfragen nicht je
 
 Enthält eine Liste indizierter E-Mails mit Metadaten wie:
 
-- `subject`: Betreff,
-- `from`: Absenderadresse,
-- `from_name`: Anzeigename des Absenders,
-- `to`: Empfänger mit Name und Adresse,
-- `date`: Datum im ISO-Format,
-- `path`: absoluter Pfad zur E-Mail-Datei,
-- `filename`: Dateiname,
-- `folder`: erkannter Ordnerbereich, meist `Inbox` oder `SentItems`.
+- `subject`: Betreff,  
+- `from`: Absenderadresse,  
+- `from_name`: Anzeigename des Absenders,  
+- `to`: Empfänger mit Name und Adresse,  
+- `date`: Datum im ISO-Format,  
+- `path`: absoluter Pfad zur E-Mail-Datei,  
+- `filename`: Dateiname,  
+- `folder`: erkannter Ordnerbereich, meist `Inbox` oder `SentItems`.  
 
 Der Cache wird beim Start aktualisiert, wenn neue oder geänderte E-Mail-Dateien erkannt werden.
 
@@ -78,9 +78,9 @@ Enthält Suchvorschläge als flache Liste von Strings. Der Cache wird aus Namen,
 
 Die Suchlogik normalisiert Suchanfragen und E-Mail-Felder:
 
-1. Text wird in Kleinbuchstaben umgewandelt.
-2. Leerzeichen, Bindestriche und Sonderzeichen werden entfernt.
-3. Der Suchbegriff wird mit Betreff, Absender, Empfängern, Dateiname und Pfad verglichen.
+1. Text wird in Kleinbuchstaben umgewandelt.  
+2. Leerzeichen, Bindestriche und Sonderzeichen werden entfernt.  
+3. Der Suchbegriff wird mit Betreff, Absender, Empfängern, Dateiname und Pfad verglichen.  
 
 Beispiel: Eine Suche nach `Campus IT`, `campus-it` oder `campusit` kann dieselbe E-Mail-Adresse `support@campus-it.th-koeln.de` finden.
 
@@ -88,29 +88,29 @@ Beispiel: Eine Suche nach `Campus IT`, `campus-it` oder `campusit` kann dieselbe
 
 Gesendete E-Mails sind besonders, weil der Absender meist der Tool-Nutzer selbst ist. Damit die Suche trotzdem E-Mails an Studierende findet, werden drei Signale kombiniert:
 
-1. Empfänger (`To`) werden vollständig indiziert.
-2. Der Dateipfad wird durchsucht, weil er oft den Studierendenordner enthält.
-3. Ordnernamen wie `SentItems`, `Sent Items`, `Gesendete Elemente`, `Gesendete Objekte` oder `Sent` werden automatisch als gesendete Elemente erkannt.
+1. Empfänger (`To`) werden vollständig indiziert.  
+2. Der Dateipfad wird durchsucht, weil er oft den Studierendenordner enthält.  
+3. Ordnernamen wie `SentItems`, `Sent Items`, `Gesendete Elemente`, `Gesendete Objekte` oder `Sent` werden automatisch als gesendete Elemente erkannt.  
 
 ## Suche nach E-Mail-Klassen
 
 Wenn Sie sich nicht an den Namen erinnern, aber an das Thema, nutzen Sie die Klassensuche. Wählen Sie z. B. `BachelorThesis`, `MasterThesis`, `PraxisProjekt`, `WASP` oder eine `PAV_*`-Klasse. Die Oberfläche zeigt anschließend:
 
-- alle bekannten E-Mail-Adressen dieser Klasse,
-- Anzahl und Richtung der Kommunikation,
-- getrennte Listen für Inbox und SentItems,
-- Vorschau der ausgewählten E-Mail,
-- optional vorhandene oder generierbare Personen-Steckbriefe.
+- alle bekannten E-Mail-Adressen dieser Klasse,  
+- Anzahl und Richtung der Kommunikation,  
+- getrennte Listen für Inbox und SentItems,  
+- Vorschau der ausgewählten E-Mail,  
+- optional vorhandene oder generierbare Personen-Steckbriefe.  
 
 ## NiceGUI-Erweiterung
 
 Die NiceGUI-Oberfläche bündelt mehrere Sichten:
 
-- aktuelle E-Mail-Suche,
-- E-Mail-Klassen und Kontakte,
-- Personen-Steckbriefe,
-- semantische E-Mail-Suche,
-- Wochen-Termine mit passendem Studierenden- oder Personenordner.
+- aktuelle E-Mail-Suche,  
+- E-Mail-Klassen und Kontakte,  
+- Personen-Steckbriefe,  
+- semantische E-Mail-Suche,  
+- Wochen-Termine mit passendem Studierenden- oder Personenordner.  
 
 Sie ist besonders nützlich, wenn Sie vor einem Termin schnell den bisherigen E-Mail-Verlauf, die Klasse des Vorgangs und den Steckbrief einer Person sehen möchten.
 
@@ -136,7 +136,7 @@ Sie ist besonders nützlich, wenn Sie vor einem Termin schnell den bisherigen E-
 
 ## Weiterführende Seiten
 
-- [E-Mail Workflow](email-workflow.md)
-- [Terminverwaltung](appointment-management.md)
-- [Personen-Steckbriefe](profiles.md)
-- [Dateisuche](index.md#suche-search)
+- [E-Mail Workflow](email-workflow.md)  
+- [Terminverwaltung](appointment-management.md)  
+- [Personen-Steckbriefe](profiles.md)  
+- [Dateisuche](index.md#suche-search)  

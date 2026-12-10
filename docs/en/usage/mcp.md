@@ -9,12 +9,12 @@ The MCP server makes the MCP University Memory System available to AI agents. A 
 
 The server is useful whenever an AI agent should not only write text, but deliberately retrieve local university knowledge:
 
-- Answer questions about indexed documents, examination regulations, modules, lecture material, or email archives.
-- Retrieve summaries of complete project, module, or student folders.
-- Determine the context of a person or thesis.
-- Prepare reply drafts based on local context.
-- Find open tasks and TODOs in documents and emails.
-- Compare two versions of a document.
+- Answer questions about indexed documents, examination regulations, modules, lecture material, or email archives.  
+- Retrieve summaries of complete project, module, or student folders.  
+- Determine the context of a person or thesis.  
+- Prepare reply drafts based on local context.  
+- Find open tasks and TODOs in documents and emails.  
+- Compare two versions of a document.  
 
 The MCP server does not replace the graphical interfaces. It is the agent-facing interface to the same local data sources.
 
@@ -22,20 +22,20 @@ The MCP server does not replace the graphical interfaces. It is the agent-facing
 
 Before starting the server, make sure that:
 
-1. The project is installed, for example with `pip install -e .`.
-2. The configuration in `config/` is maintained:
-   - `models.yaml` for Ollama, embeddings, and calendar options.
-   - `classifier_paths.yaml` for email classes and archive paths.
-   - `classifier_memory_paths.yaml` for domain-specific memory folders.
-   - `user.yaml` for the user's name and email addresses.
-3. The relevant data has been indexed:
+1. The project is installed, for example with `pip install -e .`.  
+2. The configuration in `config/` is maintained:  
+   - `models.yaml` for Ollama, embeddings, and calendar options.  
+   - `classifier_paths.yaml` for email classes and archive paths.  
+   - `classifier_memory_paths.yaml` for domain-specific memory folders.  
+   - `user.yaml` for the user's name and email addresses.  
+3. The relevant data has been indexed:  
 
 ```bash
 mcp-uni index
 mcp-uni memory update
 ```
 
-4. Ollama is reachable. If the primary server from `models.yaml` does not respond, the system uses the configured fallback.
+4. Ollama is reachable. If the primary server from `models.yaml` does not respond, the system uses the configured fallback.  
 
 ## Starting the server
 
@@ -145,11 +145,11 @@ graph TD
 
 ## Privacy and limitations
 
-- The server runs locally and accesses local configuration, local databases, and local files.
-- LLM output is generated through the configured Ollama model.
-- The agent only sees data returned by the exposed tools.
-- The server does not automatically approve email actions. Critical actions such as archiving, saving attachments, or calendar booking belong in the GUI workflow.
-- Paths passed to tools should come from trusted sources because the server can read local files.
+- The server runs locally and accesses local configuration, local databases, and local files.  
+- LLM output is generated through the configured Ollama model.  
+- The agent only sees data returned by the exposed tools.  
+- The server does not automatically approve email actions. Critical actions such as archiving, saving attachments, or calendar booking belong in the GUI workflow.  
+- Paths passed to tools should come from trusted sources because the server can read local files.  
 
 ## Troubleshooting
 
@@ -163,8 +163,8 @@ graph TD
 
 ## Related pages
 
-- [File search and CLI usage](index.md#search-search)
-- [Email Workflow](email-workflow.md)
-- [Database Processes](database-processes.md)
-- [RAG Process](rag-process.md)
-- [Configuration](../configuration.md)
+- [File search and CLI usage](index.md#search-search)  
+- [Email Workflow](email-workflow.md)  
+- [Database Processes](database-processes.md)  
+- [RAG Process](rag-process.md)  
+- [Configuration](../configuration.md)  
