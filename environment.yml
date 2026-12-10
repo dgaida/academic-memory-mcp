@@ -46,4 +46,5 @@ dependencies:
     - mkdocs-static-i18n
     - "mkdocstrings[python]"
     - mkdocs-mermaid2-plugin
+    - "pymdown-extensions>=10.2,<12.0"
     - mike

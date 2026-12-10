@@ -1,0 +1,10 @@
+# Documentation build dependencies.
+# Keep pymdown-extensions below 12 until mkdocstrings supports the newer Highlight(md, ...) API.
+mkdocs-material
+mkdocs-static-i18n
+mkdocstrings[python]
+mkdocs-mermaid2-plugin
+pymdown-extensions>=10.2,<12.0
+interrogate
+git-cliff
+mike
