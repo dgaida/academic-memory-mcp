@@ -121,10 +121,10 @@ In `scripts/process_sorted_emails.py` muss bei der Verarbeitung des `APPOINTMENT
 ### 3. F-Strings
 Achte auf f-string Kompatibilität mit Python 3.10 (vermeide verschachtelte Anführungszeichen gleichen Typs).
 
-### 4. Konfigurierbare Pfade & pre-commit
-- Pfade (Steckbriefe, Trainingsdaten, manuelle Antwortordner, PO-Wechsel-PDF, OKF-Bundle) NICHT hartcodieren, sondern über `get_config()` (`profiles_dir`, `training_data_dir`, ...) beziehen; Quelle: `config/user.yaml`, Override per `MCP_UNIVERSITY_<NAME>`.
-- Kein stilles `except Exception: pass`: mindestens `logger.debug/warning(..., exc_info=True)` oder engeren Exception-Typ verwenden.
-- `pre-commit install` aktiviert ruff und interrogate (`.pre-commit-config.yaml`).
+### 4. Konfigurierbare Pfade & pre-commit  
+- Pfade (Steckbriefe, Trainingsdaten, manuelle Antwortordner, PO-Wechsel-PDF, OKF-Bundle) NICHT hartcodieren, sondern über `get_config()` (`profiles_dir`, `training_data_dir`, ...) beziehen; Quelle: `config/user.yaml`, Override per `MCP_UNIVERSITY_<NAME>`.  
+- Kein stilles `except Exception: pass`: mindestens `logger.debug/warning(..., exc_info=True)` oder engeren Exception-Typ verwenden.  
+- `pre-commit install` aktiviert ruff und interrogate (`.pre-commit-config.yaml`).  
 
 ## Personnel Crawling (TH Köln)
 The script `scripts/crawl_th_koeln_persons.py` is used to fetch personnel data.  
