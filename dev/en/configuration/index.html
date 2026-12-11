@@ -727,6 +727,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="1. user.yaml">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#configurable-paths-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configurable paths (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3062,6 +3079,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="1. user.yaml">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#configurable-paths-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configurable paths (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3244,6 +3278,54 @@
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">emails</span><span class="p">:</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"daniel.gaida@th-koeln.de"</span>
 </code></pre></div></p>
+<h3 id="configurable-paths-optional">Configurable paths (optional)<a class="headerlink" href="#configurable-paths-optional" title="Permanent link">&para;</a></h3>
+<p><code>user.yaml</code> can also override file-system paths that were previously hard-coded. Defaults are unchanged. Each value can additionally be overridden by an environment variable <code>MCP_UNIVERSITY_&lt;NAME&gt;</code> (e.g. <code>MCP_UNIVERSITY_PROFILES_DIR</code>), which takes precedence over <code>user.yaml</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>profiles_dir</code></td>
+<td>Storage location of person profiles (Steckbriefe)</td>
+<td><code>D:\Steckbriefe</code></td>
+</tr>
+<tr>
+<td><code>training_data_dir</code></td>
+<td>Mail training data</td>
+<td><code>D:\TH_Koeln\MailTrainingData</code></td>
+</tr>
+<tr>
+<td><code>manual_reply_inbox_dir</code></td>
+<td>Target folder for mails to be answered manually</td>
+<td><code>D:\TH_Koeln\StudentMails2\manuell beantworten</code></td>
+</tr>
+<tr>
+<td><code>manual_reply_sent_dir</code></td>
+<td>Target folder for manually answered mails</td>
+<td><code>D:\TH_Koeln\StudentMails2\manuell beantwortet</code></td>
+</tr>
+<tr>
+<td><code>future_others_dir</code></td>
+<td>Future training data of class <code>Others</code></td>
+<td><code>D:\TH_Koeln\MailTrainingDataFuture\Others</code></td>
+</tr>
+<tr>
+<td><code>po_wechsel_pdf</code></td>
+<td>PDF attached to <code>PO-Wechsel</code> replies</td>
+<td><code>D:\TH_Koeln\PAV\Studierende\PO-Wechsel\InfosPOWechselHärtefall.pdf</code></td>
+</tr>
+<tr>
+<td><code>okf_bundle_dir</code></td>
+<td>Fallback OKF bundle for <code>PAV_PO-Wechsel</code></td>
+<td><code>D:/PAV/okf</code></td>
+</tr>
+</tbody>
+</table>
 <hr />
 <h2 id="2-foldersyaml">2. folders.yaml<a class="headerlink" href="#2-foldersyaml" title="Permanent link">&para;</a></h2>
 <p>Defines which local directories are monitored and indexed by the crawler (<code>mcp-uni index</code> / <code>mcp-uni memory update</code>).</p>

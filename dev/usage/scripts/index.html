@@ -3472,21 +3472,21 @@
 </code></pre></div>
 <p><strong>Was passiert genau?</strong></p>
 <ul>
-<li>Das Skript liest die Klassen-Quellordner aus <code>config/classifier_paths.yaml</code> (<code>class_paths</code>).</li>
-<li>Die Zielordner für Training und Test kommen aus <code>config/train_test_folders.yaml</code> (<code>train_path</code>, <code>test_path</code>).</li>
-<li>Für jede Klasse werden die Unterordner <code>Inbox</code> und <code>SentItems</code> im Trainings- und Testdatensatz geprüft.</li>
-<li>Enthält ein Zielordner weniger als <code>-n</code> E-Mails, sucht das Skript rekursiv in den passenden Quellordnern nach gleichnamigen <code>Inbox</code>- bzw. <code>SentItems</code>-Ordnern.</li>
-<li>Verschoben werden nur <code>.msg</code>- und <code>.eml</code>-Dateien, deren E-Mail-Datum erfolgreich gelesen werden kann und älter als die mit <code>--min-age-days</code> konfigurierte Mindestanzahl an Tagen ist.</li>
-<li>Nach dem Verschieben bereinigt das Skript leere Quellordner, sofern darin nur noch Summary-Dateien wie <code>.emails_summary.md</code>, <code>.Inbox_summary.md</code> oder <code>.SentItems_summary.md</code> liegen.</li>
+<li>Das Skript liest die Klassen-Quellordner aus <code>config/classifier_paths.yaml</code> (<code>class_paths</code>).  </li>
+<li>Die Zielordner für Training und Test kommen aus <code>config/train_test_folders.yaml</code> (<code>train_path</code>, <code>test_path</code>).  </li>
+<li>Für jede Klasse werden die Unterordner <code>Inbox</code> und <code>SentItems</code> im Trainings- und Testdatensatz geprüft.  </li>
+<li>Enthält ein Zielordner weniger als <code>-n</code> E-Mails, sucht das Skript rekursiv in den passenden Quellordnern nach gleichnamigen <code>Inbox</code>- bzw. <code>SentItems</code>-Ordnern.  </li>
+<li>Verschoben werden nur <code>.msg</code>- und <code>.eml</code>-Dateien, deren E-Mail-Datum erfolgreich gelesen werden kann und älter als die mit <code>--min-age-days</code> konfigurierte Mindestanzahl an Tagen ist.  </li>
+<li>Nach dem Verschieben bereinigt das Skript leere Quellordner, sofern darin nur noch Summary-Dateien wie <code>.emails_summary.md</code>, <code>.Inbox_summary.md</code> oder <code>.SentItems_summary.md</code> liegen.  </li>
 </ul>
 <p><strong>Alter der E-Mails:</strong></p>
 <p>Eine E-Mail gilt als alt genug, wenn ihr extrahiertes E-Mail-Datum mehr als die mit <code>--min-age-days</code> gesetzte Anzahl an Tagen zurückliegt. Standardmäßig verwendet das Skript <strong>180 Tage</strong>. Das Argument <code>-n</code> steuert weiterhin ausschließlich die gewünschte Mindestanzahl an E-Mails pro Zielordner.</p>
 <p><strong>Optionen:</strong></p>
 <ul>
-<li><code>-n</code>: Mindestanzahl an E-Mails pro <code>Inbox</code>- bzw. <code>SentItems</code>-Ordner. Standard: <code>100</code>.</li>
-<li><code>--min-age-days</code>: Mindestalter der zu verschiebenden E-Mails in Tagen. Standard: <code>180</code>.</li>
-<li><code>--config-paths</code>: Pfad zu <code>classifier_paths.yaml</code>. Standard: <code>config/classifier_paths.yaml</code>.</li>
-<li><code>--config-folders</code>: Pfad zu <code>train_test_folders.yaml</code>. Standard: <code>config/train_test_folders.yaml</code>.</li>
+<li><code>-n</code>: Mindestanzahl an E-Mails pro <code>Inbox</code>- bzw. <code>SentItems</code>-Ordner. Standard: <code>100</code>.  </li>
+<li><code>--min-age-days</code>: Mindestalter der zu verschiebenden E-Mails in Tagen. Standard: <code>180</code>.  </li>
+<li><code>--config-paths</code>: Pfad zu <code>classifier_paths.yaml</code>. Standard: <code>config/classifier_paths.yaml</code>.  </li>
+<li><code>--config-folders</code>: Pfad zu <code>train_test_folders.yaml</code>. Standard: <code>config/train_test_folders.yaml</code>.  </li>
 </ul>
 <p><strong>Hinweis:</strong> Das Skript verschiebt Dateien aus den Quellordnern in die Trainings- und Testordner; es kopiert sie nicht.</p>
 <h3 id="klassen-zusammenfassen-data-augmentation">Klassen zusammenfassen (Data Augmentation)<a class="headerlink" href="#klassen-zusammenfassen-data-augmentation" title="Permanent link">&para;</a></h3>

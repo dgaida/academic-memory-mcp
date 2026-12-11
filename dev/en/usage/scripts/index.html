@@ -3474,21 +3474,21 @@
 </code></pre></div>
 <p><strong>What exactly happens?</strong></p>
 <ul>
-<li>The script reads the class source folders from <code>config/classifier_paths.yaml</code> (<code>class_paths</code>).</li>
-<li>The training and test target folders come from <code>config/train_test_folders.yaml</code> (<code>train_path</code>, <code>test_path</code>).</li>
-<li>For each class, the <code>Inbox</code> and <code>SentItems</code> subfolders in the training and test datasets are checked.</li>
-<li>If a target folder contains fewer than <code>-n</code> emails, the script recursively searches the matching source directories for same-named <code>Inbox</code> or <code>SentItems</code> folders.</li>
-<li>Only <code>.msg</code> and <code>.eml</code> files are moved, and only if their email date can be read successfully and is older than the minimum number of days configured with <code>--min-age-days</code>.</li>
-<li>After moving files, the script cleans up empty source folders if they only contain summary files such as <code>.emails_summary.md</code>, <code>.Inbox_summary.md</code>, or <code>.SentItems_summary.md</code>.</li>
+<li>The script reads the class source folders from <code>config/classifier_paths.yaml</code> (<code>class_paths</code>).  </li>
+<li>The training and test target folders come from <code>config/train_test_folders.yaml</code> (<code>train_path</code>, <code>test_path</code>).  </li>
+<li>For each class, the <code>Inbox</code> and <code>SentItems</code> subfolders in the training and test datasets are checked.  </li>
+<li>If a target folder contains fewer than <code>-n</code> emails, the script recursively searches the matching source directories for same-named <code>Inbox</code> or <code>SentItems</code> folders.  </li>
+<li>Only <code>.msg</code> and <code>.eml</code> files are moved, and only if their email date can be read successfully and is older than the minimum number of days configured with <code>--min-age-days</code>.  </li>
+<li>After moving files, the script cleans up empty source folders if they only contain summary files such as <code>.emails_summary.md</code>, <code>.Inbox_summary.md</code>, or <code>.SentItems_summary.md</code>.  </li>
 </ul>
 <p><strong>Email age:</strong></p>
 <p>An email is considered old enough if its extracted email date is more than the number of days configured with <code>--min-age-days</code> in the past. By default, the script uses <strong>180 days</strong>. The <code>-n</code> argument still only controls the desired minimum number of emails per target folder.</p>
 <p><strong>Options:</strong></p>
 <ul>
-<li><code>-n</code>: Minimum number of emails per <code>Inbox</code> or <code>SentItems</code> folder. Default: <code>100</code>.</li>
-<li><code>--min-age-days</code>: Minimum age of emails to move, in days. Default: <code>180</code>.</li>
-<li><code>--config-paths</code>: Path to <code>classifier_paths.yaml</code>. Default: <code>config/classifier_paths.yaml</code>.</li>
-<li><code>--config-folders</code>: Path to <code>train_test_folders.yaml</code>. Default: <code>config/train_test_folders.yaml</code>.</li>
+<li><code>-n</code>: Minimum number of emails per <code>Inbox</code> or <code>SentItems</code> folder. Default: <code>100</code>.  </li>
+<li><code>--min-age-days</code>: Minimum age of emails to move, in days. Default: <code>180</code>.  </li>
+<li><code>--config-paths</code>: Path to <code>classifier_paths.yaml</code>. Default: <code>config/classifier_paths.yaml</code>.  </li>
+<li><code>--config-folders</code>: Path to <code>train_test_folders.yaml</code>. Default: <code>config/train_test_folders.yaml</code>.  </li>
 </ul>
 <p><strong>Note:</strong> The script moves files from the source folders into the training and test folders; it does not copy them.</p>
 <h3 id="summarize-classes-data-augmentation">Summarize Classes (Data Augmentation)<a class="headerlink" href="#summarize-classes-data-augmentation" title="Permanent link">&para;</a></h3>
