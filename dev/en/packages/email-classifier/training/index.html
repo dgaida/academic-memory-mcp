@@ -3121,6 +3121,7 @@
 <p>This section describes how models are trained, validated, and tested.</p>
 <h2 id="train-model-trainpy">Train Model (<code>train.py</code>)<a class="headerlink" href="#train-model-trainpy" title="Permanent link">&para;</a></h2>
 <p>Training expects a folder structure where subfolders represent classes. Within these class folders, there should be <code>Inbox</code> and <code>SentItems</code>.</p>
+<p>If class folders contain too few examples before training, <code>scripts/replenish_datasets.py</code> can top up the training and test folders from the configured original email folders. The script only moves emails whose extracted email date is older than the minimum number of days configured with <code>--min-age-days</code>; by default this is 180 days. Details are available in the <a href="../../../reference/scripts/#replenish-datasets-script">script reference</a>.</p>
 <p><strong>Command:</strong>
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.train<span class="w"> </span>/path/to/train_data<span class="w"> </span>--mode<span class="w"> </span>combined<span class="w"> </span>--method<span class="w"> </span>xgboost
 </code></pre></div></p>

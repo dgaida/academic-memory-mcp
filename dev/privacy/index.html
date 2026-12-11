@@ -3146,12 +3146,12 @@
 <h2 id="welche-daten-werden-verarbeitet">Welche Daten werden verarbeitet?<a class="headerlink" href="#welche-daten-werden-verarbeitet" title="Permanent link">&para;</a></h2>
 <p>Typische Datenquellen sind:</p>
 <ul>
-<li>lokale Dokumente wie PDF, DOCX, Markdown und Textdateien.</li>
-<li>Outlook-E-Mails als MSG- oder EML-Dateien.</li>
-<li>Anhänge aus studentischer Korrespondenz.</li>
-<li>Metadaten zu Studierenden, Modulen, Abschlussarbeiten und Terminen.</li>
-<li>lokale Kalender- und Terminverwaltungsdaten, sofern Outlook-Workflows genutzt werden.</li>
-<li>abgeleitete Informationen wie Zusammenfassungen, Klassifikationen, Aliase und Personenprofile.</li>
+<li>lokale Dokumente wie PDF, DOCX, Markdown und Textdateien.  </li>
+<li>Outlook-E-Mails als MSG- oder EML-Dateien.  </li>
+<li>Anhänge aus studentischer Korrespondenz.  </li>
+<li>Metadaten zu Studierenden, Modulen, Abschlussarbeiten und Terminen.  </li>
+<li>lokale Kalender- und Terminverwaltungsdaten, sofern Outlook-Workflows genutzt werden.  </li>
+<li>abgeleitete Informationen wie Zusammenfassungen, Klassifikationen, Aliase und Personenprofile.  </li>
 </ul>
 <h2 id="wo-werden-daten-gespeichert">Wo werden Daten gespeichert?<a class="headerlink" href="#wo-werden-daten-gespeichert" title="Permanent link">&para;</a></h2>
 <p>Je nach Konfiguration werden Daten an folgenden Orten gespeichert:</p>
@@ -3193,14 +3193,14 @@
 </table>
 <h2 id="welche-komponenten-laufen-lokal">Welche Komponenten laufen lokal?<a class="headerlink" href="#welche-komponenten-laufen-lokal" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Parser für Dokumente und E-Mails.</li>
-<li>Crawler und Dateiüberwachung.</li>
-<li>E-Mail-Klassifikation.</li>
-<li>SQLite Metadata Store.</li>
-<li>Qdrant/BM25-basierte Suche.</li>
-<li>Lokale LLM-Aufrufe über Ollama.</li>
-<li>Gradio-Oberflächen für Review und Suche.</li>
-<li>MCP-Server für lokale Agenten-Integration.</li>
+<li>Parser für Dokumente und E-Mails.  </li>
+<li>Crawler und Dateiüberwachung.  </li>
+<li>E-Mail-Klassifikation.  </li>
+<li>SQLite Metadata Store.  </li>
+<li>Qdrant/BM25-basierte Suche.  </li>
+<li>Lokale LLM-Aufrufe über Ollama.  </li>
+<li>Gradio-Oberflächen für Review und Suche.  </li>
+<li>MCP-Server für lokale Agenten-Integration.  </li>
 </ul>
 <h2 id="cloud-llms-und-anonymisierung">Cloud-LLMs und Anonymisierung<a class="headerlink" href="#cloud-llms-und-anonymisierung" title="Permanent link">&para;</a></h2>
 <p>Die Standardnutzung ist offline-first. Wenn bewusst ein cloudbasiertes LLM oder ein <code>--use-cloud</code>-Modus verwendet wird, müssen personenbezogene Daten vor der Übergabe anonymisiert werden. Die Projektregeln sehen dafür eine lokale Anonymisierung vor, bevor Inhalte an externe Modelle gehen, und eine lokale De-Anonymisierung vor der Ausführung lokaler Werkzeuge.</p>
@@ -3211,30 +3211,30 @@
 <h2 id="umgang-mit-studierendendaten">Umgang mit Studierendendaten<a class="headerlink" href="#umgang-mit-studierendendaten" title="Permanent link">&para;</a></h2>
 <p>Für Hochschulkontexte besonders relevant sind:</p>
 <ul>
-<li>E-Mail-Adressen und Namen von Studierenden.</li>
-<li>Angaben zu Abschlussarbeiten und Prüfungsleistungen.</li>
-<li>Betreuungs- und Terminverläufe.</li>
-<li>Dokumente mit vertraulichen Inhalten.</li>
-<li>Anhänge, Entwürfe und personenbezogene Rückmeldungen.</li>
+<li>E-Mail-Adressen und Namen von Studierenden.  </li>
+<li>Angaben zu Abschlussarbeiten und Prüfungsleistungen.  </li>
+<li>Betreuungs- und Terminverläufe.  </li>
+<li>Dokumente mit vertraulichen Inhalten.  </li>
+<li>Anhänge, Entwürfe und personenbezogene Rückmeldungen.  </li>
 </ul>
 <p>Diese Daten sollten nur in lokal kontrollierten Ordnern liegen, nicht versehentlich in Cloud-Synchronisationsordnern abgelegt werden und nicht ohne Prüfung an externe Dienste übertragen werden.</p>
 <h2 id="praktische-empfehlungen">Praktische Empfehlungen<a class="headerlink" href="#praktische-empfehlungen" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Legen Sie Arbeitsordner bewusst außerhalb unkontrollierter Cloud-Sync-Verzeichnisse an.</li>
-<li>Prüfen Sie <code>config/folders.yaml</code>, bevor Sie große oder sensible Ordner indexieren.</li>
-<li>Halten Sie <code>.env</code> und <code>secrets.env</code> aus Git heraus.</li>
-<li>Verwenden Sie lokale Ollama-Modelle als Standard.</li>
-<li>Prüfen Sie erzeugte Antwortentwürfe immer vor dem Versand.</li>
-<li>Dokumentieren Sie lokale Installations- und Speicherorte für spätere Audits.</li>
+<li>Legen Sie Arbeitsordner bewusst außerhalb unkontrollierter Cloud-Sync-Verzeichnisse an.  </li>
+<li>Prüfen Sie <code>config/folders.yaml</code>, bevor Sie große oder sensible Ordner indexieren.  </li>
+<li>Halten Sie <code>.env</code> und <code>secrets.env</code> aus Git heraus.  </li>
+<li>Verwenden Sie lokale Ollama-Modelle als Standard.  </li>
+<li>Prüfen Sie erzeugte Antwortentwürfe immer vor dem Versand.  </li>
+<li>Dokumentieren Sie lokale Installations- und Speicherorte für spätere Audits.  </li>
 </ol>
 <h2 id="grenzen">Grenzen<a class="headerlink" href="#grenzen" title="Permanent link">&para;</a></h2>
 <p>MCP University unterstützt datenschutzfreundliche Verarbeitung, ersetzt aber keine organisatorische Datenschutzprüfung. Verantwortlich bleiben die Betreiberinnen und Betreiber des Systems, insbesondere bei Cloud-Nutzung, Weitergabe von Ergebnissen, Speicherung sensibler Dokumente oder Integration in bestehende Hochschulprozesse.</p>
 <h2 id="weiterfuhrende-seiten">Weiterführende Seiten<a class="headerlink" href="#weiterfuhrende-seiten" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../configuration/">Konfiguration</a></li>
-<li><a href="../usage/email-workflow/">E-Mail-Workflow</a></li>
-<li><a href="../usage/mcp/">MCP Integration</a></li>
-<li><a href="../troubleshooting/">Fehlerbehebung</a></li>
+<li><a href="../configuration/">Konfiguration</a>  </li>
+<li><a href="../usage/email-workflow/">E-Mail-Workflow</a>  </li>
+<li><a href="../usage/mcp/">MCP Integration</a>  </li>
+<li><a href="../troubleshooting/">Fehlerbehebung</a>  </li>
 </ul>
 
 

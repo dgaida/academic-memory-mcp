@@ -2104,6 +2104,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#replenish-datasets-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scripts/replenish_datasets.py
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#scriptscrawl_th_koeln_personspy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3024,6 +3035,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#replenish-datasets-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scripts/replenish_datasets.py
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#scriptscrawl_th_koeln_personspy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3096,6 +3118,11 @@
 <td><code>python scripts/email_search_gui.py</code></td>
 </tr>
 <tr>
+<td><code>scripts/replenish_datasets.py</code></td>
+<td>Trainings- und Testdaten mit älteren E-Mails aus Klassen-Quellordnern auffüllen</td>
+<td><code>python scripts/replenish_datasets.py -n 100 --min-age-days 180</code></td>
+</tr>
+<tr>
 <td><code>scripts/crawl_th_koeln_persons.py</code></td>
 <td>TH-Köln-Personendaten und Zuständigkeiten abrufen</td>
 <td><code>python scripts/crawl_th_koeln_persons.py --list-faculties</code></td>
@@ -3108,11 +3135,11 @@
 </code></pre></div>
 <p>Typische Aufgaben:</p>
 <ul>
-<li>klassifizierte E-Mails anzeigen.</li>
-<li>Antwortentwürfe erzeugen oder prüfen.</li>
-<li>Anhänge speichern.</li>
-<li>Archivierungsaktionen ausführen.</li>
-<li>Termine oder Aufgaben im Kontext finaler Abgaben vorbereiten.</li>
+<li>klassifizierte E-Mails anzeigen.  </li>
+<li>Antwortentwürfe erzeugen oder prüfen.  </li>
+<li>Anhänge speichern.  </li>
+<li>Archivierungsaktionen ausführen.  </li>
+<li>Termine oder Aufgaben im Kontext finaler Abgaben vorbereiten.  </li>
 </ul>
 <p>Siehe auch: <a href="../../workflows/email-reply/">Workflow: E-Mail beantworten</a>.</p>
 <h2 id="scriptsemail_search_guipy"><code>scripts/email_search_gui.py</code><a class="headerlink" href="#scriptsemail_search_guipy" title="Permanent link">&para;</a></h2>
@@ -3121,30 +3148,51 @@
 </code></pre></div>
 <p>Typische Aufgaben:</p>
 <ul>
-<li>nach Personen, Betreff, Anhängen oder Volltext suchen.</li>
-<li>Suchergebnisse anzeigen.</li>
-<li>E-Mails in Outlook oder im Datei-Explorer öffnen.</li>
+<li>nach Personen, Betreff, Anhängen oder Volltext suchen.  </li>
+<li>Suchergebnisse anzeigen.  </li>
+<li>E-Mails in Outlook oder im Datei-Explorer öffnen.  </li>
 </ul>
 <p>Siehe auch: <a href="../../usage/email-search/">E-Mail-Suche</a>.</p>
+<h2 id="replenish-datasets-script"><code>scripts/replenish_datasets.py</code><a class="headerlink" href="#replenish-datasets-script" title="Permanent link">&para;</a></h2>
+<p>Füllt die Trainings- und Testordner des E-Mail-Klassifikators mit älteren E-Mails aus den in <code>config/classifier_paths.yaml</code> konfigurierten Klassen-Quellordnern auf.</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>scripts/replenish_datasets.py<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span>
+</code></pre></div>
+<p>Wichtige Eigenschaften:</p>
+<ul>
+<li>Es werden Training und Test verarbeitet (<code>train_path</code> und <code>test_path</code> aus <code>config/train_test_folders.yaml</code>).  </li>
+<li>Pro Klasse werden <code>Inbox</code> und <code>SentItems</code> geprüft.  </li>
+<li><code>-n</code> definiert die Mindestanzahl an E-Mails pro Zielordner, nicht das Alter.  </li>
+<li>Verschoben werden nur <code>.msg</code>- und <code>.eml</code>-Dateien, deren extrahiertes E-Mail-Datum älter als die mit <code>--min-age-days</code> konfigurierte Mindestanzahl an Tagen ist.  </li>
+<li><code>--min-age-days</code> hat standardmäßig den Wert <code>180</code>.  </li>
+<li>Das Skript verschiebt Dateien aus den Quellordnern und kopiert sie nicht.  </li>
+</ul>
+<p>Optionen:</p>
+<ul>
+<li><code>-n</code>: Mindestanzahl pro <code>Inbox</code>- bzw. <code>SentItems</code>-Zielordner, Standard <code>100</code>.  </li>
+<li><code>--min-age-days</code>: Mindestalter der zu verschiebenden E-Mails in Tagen, Standard <code>180</code>.  </li>
+<li><code>--config-paths</code>: Pfad zu <code>classifier_paths.yaml</code>, Standard <code>config/classifier_paths.yaml</code>.  </li>
+<li><code>--config-folders</code>: Pfad zu <code>train_test_folders.yaml</code>, Standard <code>config/train_test_folders.yaml</code>.  </li>
+</ul>
+<p>Siehe auch: <a href="../../usage/scripts/#replenish-datasets">Hilfsskripte: Trainingsdaten auffüllen</a>.</p>
 <h2 id="scriptscrawl_th_koeln_personspy"><code>scripts/crawl_th_koeln_persons.py</code><a class="headerlink" href="#scriptscrawl_th_koeln_personspy" title="Permanent link">&para;</a></h2>
 <p>Ruft Personendaten, Einrichtungen oder Fakultäten ab und speichert sie lokal zur weiteren Nutzung.</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>scripts/crawl_th_koeln_persons.py<span class="w"> </span>--list-faculties
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>python<span class="w"> </span>scripts/crawl_th_koeln_persons.py<span class="w"> </span>--list-institutions
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>scripts/crawl_th_koeln_persons.py<span class="w"> </span>--list-faculties
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>python<span class="w"> </span>scripts/crawl_th_koeln_persons.py<span class="w"> </span>--list-institutions
 </code></pre></div>
 <p>Bei Filtern mit Umlauten sollte die Umgebung UTF-8 unterstützen.</p>
 <p>Siehe auch: <a href="../../usage/profiles/">Personenprofile</a> und <a href="../../packages/th-personal-graph/">TH Personal Graph</a>.</p>
 <h2 id="hinweise-zur-ausfuhrung">Hinweise zur Ausführung<a class="headerlink" href="#hinweise-zur-ausfuhrung" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Führen Sie Skripte aus dem Repository-Wurzelverzeichnis aus.</li>
-<li>Aktivieren Sie vorher die passende Umgebung, z. B. <code>conda activate mcp-university</code>.</li>
-<li>Prüfen Sie Pfade in <code>config/*.yaml</code>.</li>
-<li>Schließen Sie Dateien, die von Windows oder Outlook noch geöffnet sind, bevor sie verschoben werden.</li>
+<li>Führen Sie Skripte aus dem Repository-Wurzelverzeichnis aus.  </li>
+<li>Aktivieren Sie vorher die passende Umgebung, z. B. <code>conda activate mcp-university</code>.  </li>
+<li>Prüfen Sie Pfade in <code>config/*.yaml</code>.  </li>
+<li>Schließen Sie Dateien, die von Windows oder Outlook noch geöffnet sind, bevor sie verschoben werden.  </li>
 </ul>
 <h2 id="weiterfuhrende-seiten">Weiterführende Seiten<a class="headerlink" href="#weiterfuhrende-seiten" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../usage/scripts/">Hilfsskripte</a></li>
-<li><a href="../../configuration/">Konfiguration</a></li>
-<li><a href="../../troubleshooting/">Fehlerbehebung</a></li>
+<li><a href="../../usage/scripts/">Hilfsskripte</a>  </li>
+<li><a href="../../configuration/">Konfiguration</a>  </li>
+<li><a href="../../troubleshooting/">Fehlerbehebung</a>  </li>
 </ul>
 
 

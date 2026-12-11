@@ -2233,7 +2233,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#trainingsdaten-auffullen-replenish-datasets" class="md-nav__link">
+  <a href="#replenish-datasets" class="md-nav__link">
     <span class="md-ellipsis">
       
         Trainingsdaten auffüllen (Replenish Datasets)
@@ -3275,7 +3275,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#trainingsdaten-auffullen-replenish-datasets" class="md-nav__link">
+  <a href="#replenish-datasets" class="md-nav__link">
     <span class="md-ellipsis">
       
         Trainingsdaten auffüllen (Replenish Datasets)
@@ -3466,10 +3466,29 @@
 <p>Strukturiert die Trainings- und Testdaten des Klassifikators um, um sie für das Training vorzubereiten.
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python<span class="w"> </span>scripts/restructure_classifier_data.py
 </code></pre></div></p>
-<h3 id="trainingsdaten-auffullen-replenish-datasets">Trainingsdaten auffüllen (Replenish Datasets)<a class="headerlink" href="#trainingsdaten-auffullen-replenish-datasets" title="Permanent link">&para;</a></h3>
-<p>Füllt Trainings- und Testdaten mit alten E-Mails aus den Originalverzeichnissen auf, wenn ein Mindestbestand unterschritten wird.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>python<span class="w"> </span>scripts/replenish_datasets.py<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span>
-</code></pre></div></p>
+<h3 id="replenish-datasets">Trainingsdaten auffüllen (Replenish Datasets)<a class="headerlink" href="#replenish-datasets" title="Permanent link">&para;</a></h3>
+<p>Füllt Trainings- und Testdaten mit älteren E-Mails aus den konfigurierten Originalverzeichnissen auf, wenn ein Mindestbestand unterschritten wird. Das Skript ist besonders wichtig, um vor dem Training des E-Mail-Klassifikators unterrepräsentierte Klassenordner (<code>Inbox</code> und <code>SentItems</code>) nachzufüllen.</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>python<span class="w"> </span>scripts/replenish_datasets.py<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span><span class="w"> </span>--min-age-days<span class="w"> </span><span class="m">180</span>
+</code></pre></div>
+<p><strong>Was passiert genau?</strong></p>
+<ul>
+<li>Das Skript liest die Klassen-Quellordner aus <code>config/classifier_paths.yaml</code> (<code>class_paths</code>).</li>
+<li>Die Zielordner für Training und Test kommen aus <code>config/train_test_folders.yaml</code> (<code>train_path</code>, <code>test_path</code>).</li>
+<li>Für jede Klasse werden die Unterordner <code>Inbox</code> und <code>SentItems</code> im Trainings- und Testdatensatz geprüft.</li>
+<li>Enthält ein Zielordner weniger als <code>-n</code> E-Mails, sucht das Skript rekursiv in den passenden Quellordnern nach gleichnamigen <code>Inbox</code>- bzw. <code>SentItems</code>-Ordnern.</li>
+<li>Verschoben werden nur <code>.msg</code>- und <code>.eml</code>-Dateien, deren E-Mail-Datum erfolgreich gelesen werden kann und älter als die mit <code>--min-age-days</code> konfigurierte Mindestanzahl an Tagen ist.</li>
+<li>Nach dem Verschieben bereinigt das Skript leere Quellordner, sofern darin nur noch Summary-Dateien wie <code>.emails_summary.md</code>, <code>.Inbox_summary.md</code> oder <code>.SentItems_summary.md</code> liegen.</li>
+</ul>
+<p><strong>Alter der E-Mails:</strong></p>
+<p>Eine E-Mail gilt als alt genug, wenn ihr extrahiertes E-Mail-Datum mehr als die mit <code>--min-age-days</code> gesetzte Anzahl an Tagen zurückliegt. Standardmäßig verwendet das Skript <strong>180 Tage</strong>. Das Argument <code>-n</code> steuert weiterhin ausschließlich die gewünschte Mindestanzahl an E-Mails pro Zielordner.</p>
+<p><strong>Optionen:</strong></p>
+<ul>
+<li><code>-n</code>: Mindestanzahl an E-Mails pro <code>Inbox</code>- bzw. <code>SentItems</code>-Ordner. Standard: <code>100</code>.</li>
+<li><code>--min-age-days</code>: Mindestalter der zu verschiebenden E-Mails in Tagen. Standard: <code>180</code>.</li>
+<li><code>--config-paths</code>: Pfad zu <code>classifier_paths.yaml</code>. Standard: <code>config/classifier_paths.yaml</code>.</li>
+<li><code>--config-folders</code>: Pfad zu <code>train_test_folders.yaml</code>. Standard: <code>config/train_test_folders.yaml</code>.</li>
+</ul>
+<p><strong>Hinweis:</strong> Das Skript verschiebt Dateien aus den Quellordnern in die Trainings- und Testordner; es kopiert sie nicht.</p>
 <h3 id="klassen-zusammenfassen-data-augmentation">Klassen zusammenfassen (Data Augmentation)<a class="headerlink" href="#klassen-zusammenfassen-data-augmentation" title="Permanent link">&para;</a></h3>
 <p>Analysiert Trainingsordner und erstellt LLM-Zusammenfassungen für Klassen mit wenigen Daten (&lt;= 50 E-Mails). Diese Zusammenfassungen enthalten Informationen über Themen, Stil und beteiligtes Personal aus der <code>th_personal.db</code>.
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>python<span class="w"> </span>scripts/summarize_classes.py
