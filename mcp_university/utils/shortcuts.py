@@ -75,7 +75,7 @@ def resolve_lnk(lnk_path: Path) -> Optional[Path]:
                 try:
                     return (lnk_path.parent / rel_path).resolve()
                 except Exception:
-                    pass
+                    logger.debug("Shortcut-Zielpfad konnte nicht aufgelöst werden: %s", lnk_path, exc_info=True)
 
     except Exception as e:
         logger.debug(f"Failed to parse .lnk file {lnk_path}: {e}")

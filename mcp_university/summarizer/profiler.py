@@ -18,14 +18,15 @@ logger = logging.getLogger(__name__)
 class PersonProfiler:
     """Klasse zur Erstellung und Verwaltung von Personen-Steckbriefen aus E-Mails."""
 
-    def __init__(self, storage_path: Path = Path(r"D:\Steckbriefe")) -> None:
+    def __init__(self, storage_path: Optional[Path] = None) -> None:
         """Initialisiert den PersonProfiler.
 
         Args:
-            storage_path (Path): Pfad, in dem die Steckbriefe gespeichert werden.
+            storage_path (Optional[Path]): Pfad, in dem die Steckbriefe gespeichert werden.
+                Standard ist ``profiles_dir`` aus der Konfiguration.
         """
-        self.storage_path = storage_path
         self.config = get_config()
+        self.storage_path = storage_path if storage_path is not None else self.config.profiles_dir
         self.mail_parser = MailParser()
         self.llm = LLMClientWrapper()
         self.store = MetadataStore(self.config.sqlite_path)

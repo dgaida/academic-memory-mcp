@@ -187,7 +187,7 @@ def safe_notify(message: str, type: str = 'info', position: str = 'bottom-right'
     try:
         ui.notify(message, type=type, position=position)
     except Exception:
-        pass
+        logger.debug("ui.notify fehlgeschlagen (kein UI-Kontext?).", exc_info=True)
 
 
 def request_shutdown() -> None:
@@ -851,7 +851,7 @@ def parse_appointments(file_path: Optional[Path] = None) -> List[Dict[str, Any]]
             try:
                 dt = datetime.strptime(r["start"].strip(), fmt)
                 break
-            except Exception:
+            except ValueError:
                 pass
         parsed_entries.append((dt, r))
 
@@ -1926,7 +1926,7 @@ class EmailClassApp:
             candidate_paths = [
                 profiler.storage_path / f"{email}.md",
                 Path("Steckbriefe") / f"{email}.md",
-                Path(r"D:\Steckbriefe") / f"{email}.md"
+                get_config().profiles_dir / f"{email}.md"
             ]
             for candidate in candidate_paths:
                 if candidate.exists() and candidate.stat().st_size > 0:

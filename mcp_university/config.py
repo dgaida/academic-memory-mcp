@@ -57,7 +57,7 @@ class LLMConfig(BaseModel):
         try:
             with urlopen(tags_url, timeout=self.connection_timeout):
                 return True
-        except Exception:
+        except (OSError, ValueError):
             return False
 
     def resolved_model(self) -> str:
@@ -112,6 +112,14 @@ class UserConfig(BaseModel):
     name: str = "Daniel Gaida"
     email: Union[str, List[str]] = "daniel.gaida@th-koeln.de"
     emails: List[str] = []
+    # Konfigurierbare Pfade (Defaults entsprechen den früher fest verdrahteten Werten)
+    profiles_dir: str = r"D:\Steckbriefe"
+    training_data_dir: str = r"D:\TH_Koeln\MailTrainingData"
+    manual_reply_inbox_dir: str = r"D:\TH_Koeln\StudentMails2\manuell beantworten"
+    manual_reply_sent_dir: str = r"D:\TH_Koeln\StudentMails2\manuell beantwortet"
+    future_others_dir: str = r"D:\TH_Koeln\MailTrainingDataFuture\Others"
+    po_wechsel_pdf: str = r"D:\TH_Koeln\PAV\Studierende\PO-Wechsel\InfosPOWechselHärtefall.pdf"
+    okf_bundle_dir: str = "D:/PAV/okf"
 
     @model_validator(mode="before")
     @classmethod
@@ -211,9 +219,9 @@ class Config:
                         if new_content != content:
                             bas_file.write_text(new_content, encoding="utf-8")
                 except Exception:
-                    pass
+                    logger.warning(f"VBA-Makro konnte nicht synchronisiert werden: {bas_file}", exc_info=True)
         except Exception:
-            pass
+            logger.warning("VBA-Makro-Synchronisation fehlgeschlagen.", exc_info=True)
 
     def _load_yaml(self, path: Path, model_class: Type[T]) -> T:
         """Lädt eine YAML-Datei in ein Pydantic-Modell.
@@ -244,6 +252,81 @@ class Config:
             return {}
         with open(path, "r", encoding="utf-8") as f:
             return yaml.safe_load(f) or {}
+
+    def _path_setting(self, env_name: str, configured_value: str) -> Path:
+        """Löst einen Pfad auf; eine Umgebungsvariable überschreibt user.yaml.
+
+        Args:
+            env_name (str): Name der überschreibenden Umgebungsvariable.
+            configured_value (str): Wert aus user.yaml bzw. der Standardwert.
+
+        Returns:
+            Path: Aufgelöster Pfad.
+        """
+        return Path(os.environ.get(env_name) or configured_value)
+
+    @property
+    def profiles_dir(self) -> Path:
+        """Speicherort der Personen-Steckbriefe (Env: MCP_UNIVERSITY_PROFILES_DIR).
+
+        Returns:
+            Path: Steckbrief-Verzeichnis.
+        """
+        return self._path_setting("MCP_UNIVERSITY_PROFILES_DIR", self.user.profiles_dir)
+
+    @property
+    def training_data_dir(self) -> Path:
+        """Verzeichnis der Mail-Trainingsdaten (Env: MCP_UNIVERSITY_TRAINING_DATA_DIR).
+
+        Returns:
+            Path: Trainingsdaten-Verzeichnis.
+        """
+        return self._path_setting("MCP_UNIVERSITY_TRAINING_DATA_DIR", self.user.training_data_dir)
+
+    @property
+    def manual_reply_inbox_dir(self) -> Path:
+        """Zielordner für manuell zu beantwortende Mails.
+
+        Returns:
+            Path: Zielordner.
+        """
+        return self._path_setting("MCP_UNIVERSITY_MANUAL_REPLY_INBOX_DIR", self.user.manual_reply_inbox_dir)
+
+    @property
+    def manual_reply_sent_dir(self) -> Path:
+        """Zielordner für manuell beantwortete Mails.
+
+        Returns:
+            Path: Zielordner.
+        """
+        return self._path_setting("MCP_UNIVERSITY_MANUAL_REPLY_SENT_DIR", self.user.manual_reply_sent_dir)
+
+    @property
+    def future_others_dir(self) -> Path:
+        """Zielordner für zukünftige Trainingsdaten der Klasse 'Others'.
+
+        Returns:
+            Path: Zielordner.
+        """
+        return self._path_setting("MCP_UNIVERSITY_FUTURE_OTHERS_DIR", self.user.future_others_dir)
+
+    @property
+    def po_wechsel_pdf(self) -> Path:
+        """Pfad der PO-Wechsel-Infodatei, die Antworten angehängt wird.
+
+        Returns:
+            Path: PDF-Pfad.
+        """
+        return self._path_setting("MCP_UNIVERSITY_PO_WECHSEL_PDF", self.user.po_wechsel_pdf)
+
+    @property
+    def okf_bundle_dir(self) -> Path:
+        """Standardverzeichnis des OKF-Bundles für PO-Wechsel.
+
+        Returns:
+            Path: OKF-Verzeichnis.
+        """
+        return self._path_setting("MCP_UNIVERSITY_OKF_BUNDLE_DIR", self.user.okf_bundle_dir)
 
     @property
     def data_dir(self) -> Path:

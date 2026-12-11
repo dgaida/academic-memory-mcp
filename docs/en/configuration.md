@@ -30,6 +30,19 @@ emails:
   - "daniel.gaida@th-koeln.de"
 ```
 
+### Configurable paths (optional)
+`user.yaml` can also override file-system paths that were previously hard-coded. Defaults are unchanged. Each value can additionally be overridden by an environment variable `MCP_UNIVERSITY_<NAME>` (e.g. `MCP_UNIVERSITY_PROFILES_DIR`), which takes precedence over `user.yaml`.
+
+| Option | Description | Default |
+|---|---|---|
+| `profiles_dir` | Storage location of person profiles (Steckbriefe) | `D:\Steckbriefe` |
+| `training_data_dir` | Mail training data | `D:\TH_Koeln\MailTrainingData` |
+| `manual_reply_inbox_dir` | Target folder for mails to be answered manually | `D:\TH_Koeln\StudentMails2\manuell beantworten` |
+| `manual_reply_sent_dir` | Target folder for manually answered mails | `D:\TH_Koeln\StudentMails2\manuell beantwortet` |
+| `future_others_dir` | Future training data of class `Others` | `D:\TH_Koeln\MailTrainingDataFuture\Others` |
+| `po_wechsel_pdf` | PDF attached to `PO-Wechsel` replies | `D:\TH_Koeln\PAV\Studierende\PO-Wechsel\InfosPOWechselHärtefall.pdf` |
+| `okf_bundle_dir` | Fallback OKF bundle for `PAV_PO-Wechsel` | `D:/PAV/okf` |
+
 ---
 
 ## 2. folders.yaml

@@ -13,3 +13,13 @@ email: "daniel.gaida@th-koeln.de"
 
 # Explizite Liste aller E-Mail-Adressen (optional, wird automatisch befüllt falls email eine Liste ist)
 # emails: ["daniel.gaida@th-koeln.de", "daniel.gaida@fh-koeln.de"]
+
+# Optionale Pfade (Defaults wie unten). Jeder Wert kann per Umgebungsvariable
+# MCP_UNIVERSITY_<NAME> überschrieben werden, z. B. MCP_UNIVERSITY_PROFILES_DIR.
+# profiles_dir: 'D:\Steckbriefe'
+# training_data_dir: 'D:\TH_Koeln\MailTrainingData'
+# manual_reply_inbox_dir: 'D:\TH_Koeln\StudentMails2\manuell beantworten'
+# manual_reply_sent_dir: 'D:\TH_Koeln\StudentMails2\manuell beantwortet'
+# future_others_dir: 'D:\TH_Koeln\MailTrainingDataFuture\Others'
+# po_wechsel_pdf: 'D:\TH_Koeln\PAV\Studierende\PO-Wechsel\InfosPOWechselHärtefall.pdf'
+# okf_bundle_dir: 'D:/PAV/okf'

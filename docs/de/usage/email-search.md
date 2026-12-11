@@ -7,6 +7,9 @@ Die E-Mail Suche ist eine schnelle lokale Oberfläche zum Finden archivierter `.
 
 ## Starten
 
+!!! warning "Veraltet"
+    `email_search_gui.py`, `email_class_gui.py` und `appointment_gui.py` (Gradio) sind **veraltet (deprecated)** und werden nicht mehr gepflegt. Bitte stattdessen `email_class_gui_nicegui.py` verwenden.
+
 Für die kompakte Gradio-Schnellsuche:
 
 ```bash

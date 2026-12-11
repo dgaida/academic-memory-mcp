@@ -396,7 +396,7 @@ class Agent:
                         try:
                             cal_folder = store.GetDefaultFolder(9)
                         except Exception:
-                            pass
+                            logger.debug("Standardkalender des Stores nicht verfügbar.", exc_info=True)
                     break
 
             if not cal_folder:
@@ -463,6 +463,7 @@ class Agent:
                         is_free = False
                         break
                 except Exception:
+                    logger.debug("Termin-Eintrag übersprungen (AllDayEvent nicht lesbar).", exc_info=True)
                     continue
 
             if not is_free:

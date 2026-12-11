@@ -221,7 +221,7 @@ def create_tool_server() -> FastMCP:
                         try:
                             cal_folder = store.GetDefaultFolder(9)
                         except Exception:
-                            pass
+                            logger.debug("Standardkalender des Stores nicht verfügbar.", exc_info=True)
                     break
 
             if not cal_folder:

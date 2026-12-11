@@ -197,7 +197,7 @@ class RecursiveSummaryQueue:
         try:
             with urlopen(tags_url, timeout=self.crawler.config.llm.connection_timeout):
                 return True
-        except Exception:
+        except (OSError, ValueError):
             return False
 
     def _primary_base_url(self) -> str:

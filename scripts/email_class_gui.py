@@ -1,4 +1,9 @@
-"""Gradio-GUI für die E-Mail-Suche nach E-Mail-Klassen."""
+"""Gradio-GUI für die E-Mail-Suche nach E-Mail-Klassen.
+
+.. deprecated::
+    Dieses Skript ist veraltet und wird nicht mehr gepflegt.
+    Bitte ``scripts/email_class_gui_nicegui.py`` verwenden.
+"""
 
 import os
 import platform
@@ -675,6 +680,10 @@ with gr.Blocks(title="E-Mail-Suche nach Emailklassen") as demo:
     )
 
 if __name__ == "__main__":
+    logger.warning(
+        "DEPRECATED: email_class_gui.py wird nicht mehr gepflegt. "
+        "Bitte scripts/email_class_gui_nicegui.py verwenden."
+    )
     logger.info("Starte E-Mail-Klassen-GUI...")
     GUITools.engine()
     demo.queue()

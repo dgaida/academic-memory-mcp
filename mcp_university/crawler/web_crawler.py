@@ -59,12 +59,12 @@ def run_async_in_thread(coro) -> Any:
                     loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
                 loop.run_until_complete(loop.shutdown_asyncgens())
             except Exception:
-                pass
+                logger.debug("Event-Loop-Aufräumen fehlgeschlagen.", exc_info=True)
             finally:
                 try:
                     loop.close()
                 except Exception:
-                    pass
+                    logger.debug("Event-Loop konnte nicht geschlossen werden.", exc_info=True)
 
     thread = threading.Thread(target=target)
     thread.start()
@@ -271,8 +271,8 @@ class WebCrawlerManager:
             if temp_path.exists():
                 try:
                     temp_path.unlink()
-                except Exception:
-                    pass
+                except OSError:
+                    logger.warning(f"Temporäre Datei konnte nicht gelöscht werden: {temp_path}", exc_info=True)
 
     def crawl_and_cache(self, class_name: str, force: bool = False) -> Optional[Dict[str, Any]]:
         """Crawlt die konfigurierte Webseite und alle gefundenen PDFs und speichert sie im Cache.

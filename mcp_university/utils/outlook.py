@@ -44,6 +44,7 @@ def is_outlook_open() -> bool:
         else:
             return False
     except Exception:
+        logger.warning("Outlook-Verfügbarkeitsprüfung fehlgeschlagen.", exc_info=True)
         return False
 
 def create_outlook_draft(

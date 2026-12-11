@@ -1,4 +1,9 @@
-"""Gradio-GUI für die Verwaltung von wöchentlichen Terminen."""
+"""Gradio-GUI für die Verwaltung von wöchentlichen Terminen.
+
+.. deprecated::
+    Dieses Skript ist veraltet und wird nicht mehr gepflegt.
+    Bitte ``scripts/email_class_gui_nicegui.py`` (Tab Termine) verwenden.
+"""
 import os
 import platform
 import subprocess
@@ -705,4 +710,9 @@ def open_folder_endpoint(path: str) -> HTMLResponse:
 
 
 if __name__ == "__main__":
+    import logging as _logging
+    _logging.getLogger("appointment_gui").warning(
+        "DEPRECATED: appointment_gui.py wird nicht mehr gepflegt. "
+        "Bitte scripts/email_class_gui_nicegui.py verwenden."
+    )
     demo.launch(inbrowser=True)

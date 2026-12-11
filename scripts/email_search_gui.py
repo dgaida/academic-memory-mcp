@@ -1,4 +1,9 @@
-"""Gradio-GUI für die schnelle Suche nach E-Mails."""
+"""Gradio-GUI für die schnelle Suche nach E-Mails.
+
+.. deprecated::
+    Dieses Skript ist veraltet und wird nicht mehr gepflegt.
+    Bitte ``scripts/email_class_gui_nicegui.py`` (Tab Schnellsuche) verwenden.
+"""
 
 import os
 import platform
@@ -334,6 +339,10 @@ with gr.Blocks(title="Email Search Quick", css=custom_css) as demo:
     )
 
 if __name__ == "__main__":
+    logger.warning(
+        "DEPRECATED: email_search_gui.py wird nicht mehr gepflegt. "
+        "Bitte scripts/email_class_gui_nicegui.py verwenden."
+    )
     # Initialisiere die Such-Engine beim Start der GUI, damit der Cache direkt geladen/aktualisiert wird
     logger.info("Starte Email-Such-GUI, initialisiere EmailSearchEngine im Hintergrund...")
     GUITools.engine()

@@ -1,0 +1,24 @@
+# Einrichtung: pip install pre-commit && pre-commit install
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: '\.(md|bas)$'
+      - id: end-of-file-fixer
+        exclude: '\.bas$'
+      - id: check-yaml
+        exclude: '^mkdocs\.yml$'
+      - id: check-merge-conflict
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.6
+    hooks:
+      - id: ruff
+        args: [--fix]
+  - repo: https://github.com/econchick/interrogate
+    rev: 1.7.0
+    hooks:
+      - id: interrogate
+        args: [--config=pyproject.toml, mcp_university, packages, scripts]
+        pass_filenames: false
+        files: '\.py$'

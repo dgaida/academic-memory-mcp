@@ -121,6 +121,11 @@ In `scripts/process_sorted_emails.py` muss bei der Verarbeitung des `APPOINTMENT
 ### 3. F-Strings
 Achte auf f-string Kompatibilität mit Python 3.10 (vermeide verschachtelte Anführungszeichen gleichen Typs).
 
+### 4. Konfigurierbare Pfade & pre-commit
+- Pfade (Steckbriefe, Trainingsdaten, manuelle Antwortordner, PO-Wechsel-PDF, OKF-Bundle) NICHT hartcodieren, sondern über `get_config()` (`profiles_dir`, `training_data_dir`, ...) beziehen; Quelle: `config/user.yaml`, Override per `MCP_UNIVERSITY_<NAME>`.
+- Kein stilles `except Exception: pass`: mindestens `logger.debug/warning(..., exc_info=True)` oder engeren Exception-Typ verwenden.
+- `pre-commit install` aktiviert ruff und interrogate (`.pre-commit-config.yaml`).
+
 ## Personnel Crawling (TH Köln)
 The script `scripts/crawl_th_koeln_persons.py` is used to fetch personnel data.  
 - **Encoding:** When filtering by institution or faculty with umlauts (e.g., "Präsidium"), ensure the environment handles UTF-8 correctly. The script attempts to reconfigure `sys.stdout` and `sys.stdin` to UTF-8.  
@@ -158,6 +163,7 @@ The script `scripts/crawl_th_koeln_persons.py` is used to fetch personnel data.
 - **Logging:** Dense and detailed logging is required for all email processing steps. This includes logging each email being processed for the GUI and issuing warnings if expected files are missing.  
 
 ## Email Schnellsuche (Email Search GUI)  
+- **DEPRECATED:** `scripts/email_search_gui.py`, `scripts/email_class_gui.py` und `scripts/appointment_gui.py` (Gradio) sind veraltet und werden nicht mehr gepflegt. Nachfolger: `scripts/email_class_gui_nicegui.py`. Neue Features nur dort umsetzen.  
 - **Engine:** Die `EmailSearchEngine` in `mcp_university/utils/email_search.py` indiziert E-Mails aus den in `classifier_paths.yaml` und `train_test_folders.yaml` konfigurierten Pfaden.  
 - **Cache:** Der Index wird in `data/cache/email_search_cache.json` zwischengespeichert, um schnelle Suchergebnisse zu ermöglichen.  
 - **GUI:** Ein Gradio-Skript `scripts/email_search_gui.py` bietet eine Benutzeroberfläche mit Autovervollständigung, einer Liste der Suchergebnisse und einem E-Mail-Viewer.  

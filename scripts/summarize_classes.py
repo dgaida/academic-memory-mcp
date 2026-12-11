@@ -2,7 +2,6 @@
 
 import logging
 import json
-from pathlib import Path
 from mcp_university.utils.llm_client_wrapper import LLMClientWrapper
 from academic_parser.mail_parser import MailParser
 from mcp_university.config import get_config
@@ -19,7 +18,7 @@ def main() -> None:
     config = get_config()
     store = MetadataStore(config.th_personal_path)
 
-    train_path = Path("D:/TH_Koeln/MailTrainingData")
+    train_path = config.training_data_dir
 
     if not train_path.exists():
         logger.error(f"Trainingspfad {train_path} existiert nicht.")

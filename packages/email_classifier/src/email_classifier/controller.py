@@ -444,7 +444,7 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
                 student_email = msg.sender
                 sender_name = msg.senderName or email_data.get("lastname", "Unbekannt")
         except Exception:
-            pass
+            logger.warning(f"Absender konnte nicht aus {latest_mail} gelesen werden.", exc_info=True)
 
         person_profile = (
             self.profiler.get_profile(student_email) if student_email else None
@@ -458,7 +458,7 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
 
                 first_name = extract_firstname(msg.sender)
         except Exception:
-            pass
+            logger.warning(f"Vorname konnte nicht aus {latest_mail} gelesen werden.", exc_info=True)
 
         # Spracherkennung und Anrede-Präferenz
         mail_text = self.mail_parser.parse(latest_mail)
@@ -603,9 +603,7 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
 
         attachments = [latest_mail]
         if should_attach and email_data.get("new_class", email_data.get("class")) == "PO-Wechsel":
-            pdf = Path(
-                r"D:\TH_Koeln\PAV\Studierende\PO-Wechsel\InfosPOWechselHärtefall.pdf"
-            )
+            pdf = self.config.po_wechsel_pdf
             if pdf.exists():
                 attachments.append(pdf)
 
@@ -723,11 +721,11 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
 
                 if new_class == "Others":
                     if change["folder"] == "Inbox":
-                        target_dir = Path(r"D:\TH_Koeln\StudentMails2\manuell beantworten")
+                        target_dir = self.config.manual_reply_inbox_dir
                     elif change["folder"] == "SentItems":
-                        target_dir = Path(r"D:\TH_Koeln\StudentMails2\manuell beantwortet")
+                        target_dir = self.config.manual_reply_sent_dir
                     else:
-                        target_dir = Path(r"D:\TH_Koeln\MailTrainingDataFuture\Others")
+                        target_dir = self.config.future_others_dir
                 else:
                     if new_class not in self.class_paths:
                         err = f"Klasse {new_class} nicht in Konfiguration gefunden."
@@ -762,7 +760,7 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
                 try:
                     if old_path.resolve() == dest_path.resolve():
                         is_same_file = True
-                except Exception:
+                except OSError:
                     pass
 
                 if is_same_file:
@@ -894,7 +892,7 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
             return "NO_REPLY_NEEDED", "Archivieren", False
 
         if email_class == "PAV_PO-Wechsel":
-            okf_bundle_path = self.memory_paths.get("PAV_PO-Wechsel") or "D:/PAV/okf"
+            okf_bundle_path = self.memory_paths.get("PAV_PO-Wechsel") or str(self.config.okf_bundle_dir)
             additional_context += f"\n\nOKF_BUNDLE_PATH: {okf_bundle_path}\n"
 
         if self.debug:
@@ -1355,7 +1353,7 @@ TEXT:
                     student_email = msg.sender
                     sender_name = msg.senderName or email['lastname']
             except Exception:
-                pass
+                logger.warning(f"Absender konnte nicht aus {latest_mail} gelesen werden.", exc_info=True)
 
             person_profile = (
                 self.profiler.get_profile(student_email) if student_email else None
@@ -1392,7 +1390,7 @@ TEXT:
                 with extract_msg.openMsg(str(latest_mail)) as msg:
                     first_name = extract_firstname(msg.sender)
             except Exception:
-                pass
+                logger.warning(f"Vorname konnte nicht aus {latest_mail} gelesen werden.", exc_info=True)
 
             # Spracherkennung und Anrede-Präferenz
             mail_text = self.mail_parser.parse(latest_mail)
@@ -1429,9 +1427,7 @@ TEXT:
             add_ctx += f"Studenten-E-Mail: {student_email}\n"
 
             if email["class"] == "PO-Wechsel":
-                pdf_path = Path(
-                    r"D:\TH_Koeln\PAV\Studierende\PO-Wechsel\InfosPOWechselHärtefall.pdf"
-                )
+                pdf_path = self.config.po_wechsel_pdf
                 if pdf_path.exists():
                     add_ctx += f"\nDu kannst bei Bedarf Details aus der Datei '{pdf_path}' mittels des read_file Tools auslesen.\n"
 
@@ -1486,9 +1482,7 @@ TEXT:
 
             attachments = [latest_mail]
             if should_attach and email["class"] == "PO-Wechsel":
-                pdf = Path(
-                    r"D:\TH_Koeln\PAV\Studierende\PO-Wechsel\InfosPOWechselHärtefall.pdf"
-                )
+                pdf = self.config.po_wechsel_pdf
                 if pdf.exists():
                     attachments.append(pdf)
 
@@ -1612,6 +1606,7 @@ TEXT:
                                     )
                                     seen_paths.add(resolved_f)
                             except Exception:
+                                logger.debug("Gesprächsdatei übersprungen.", exc_info=True)
                                 continue
 
             if not all_mails:

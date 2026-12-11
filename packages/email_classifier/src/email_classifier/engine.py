@@ -370,7 +370,7 @@ class EmailClassifier:
                         try:
                             name = att.getFilename()
                         except Exception:
-                            pass
+                            logger.debug("Anhangsname nicht lesbar.", exc_info=True)
                     if not name:
                         name = getattr(att, "name", None) or getattr(att, "longFilename", None)
                     if name:

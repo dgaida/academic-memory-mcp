@@ -7,6 +7,9 @@ Email Search is a fast local interface for finding archived `.msg` and `.eml` fi
 
 ## Starting the interfaces
 
+!!! warning "Deprecated"
+    `email_search_gui.py`, `email_class_gui.py` and `appointment_gui.py` (Gradio) are **deprecated** and no longer maintained. Use `email_class_gui_nicegui.py` instead.
+
 For the compact Gradio quick search:
 
 ```bash
