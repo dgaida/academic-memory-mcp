@@ -82,7 +82,7 @@ Delete all temporary files before submission:
 - Build artifacts (`dist/`, `build/`, `*.egg-info`).  
 
 ## Development Workflow  
-1. **Environment:** `pip install -e .`  
+1. **Environment:** Use the Conda environment `mcp-university` for this project. If `conda` is not on `PATH`, call it via `C:\Users\dgaida2\AppData\Local\anaconda3\Scripts\conda.exe`, e.g. `conda run -n mcp-university python -m pytest`. Install the project with `pip install -e .` inside that environment.  
 2. **Conda Support:** The system officially supports Conda. Use `conda env create -f environment.yml` to set up the environment.  
 3. **CLI Usage:** Use `mcp-uni` CLI for testing indexing and search.  
 4. **Database Sync:** Use `mcp-uni db sync-students` after updating `students.yaml`.  
