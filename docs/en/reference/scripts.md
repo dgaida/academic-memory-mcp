@@ -8,6 +8,7 @@ This page summarizes central helper scripts. Details may vary depending on your 
 |---|---|---|
 | `scripts/process_sorted_emails.py` | classify, sort, archive, and review email drafts | `python scripts/process_sorted_emails.py` |
 | `scripts/email_search_gui.py` | quick local email search with a Gradio interface | `python scripts/email_search_gui.py` |
+| `scripts/replenish_datasets.py` | top up training and test datasets with older emails from class source folders | `python scripts/replenish_datasets.py -n 100 --min-age-days 180` |
 | `scripts/crawl_th_koeln_persons.py` | fetch TH Köln personnel data and responsibilities | `python scripts/crawl_th_koeln_persons.py --list-faculties` |
 
 ## `scripts/process_sorted_emails.py`
@@ -43,6 +44,32 @@ Typical tasks:
 - open emails in Outlook or File Explorer.  
 
 See also: [Email search](../usage/email-search.md).
+
+## `scripts/replenish_datasets.py` {#replenish-datasets-script}
+
+Tops up the email classifier's training and test folders with older emails from the class source folders configured in `config/classifier_paths.yaml`.
+
+```bash
+python scripts/replenish_datasets.py -n 100
+```
+
+Important properties:
+
+- Both training and test datasets are processed (`train_path` and `test_path` from `config/train_test_folders.yaml`).  
+- For each class, `Inbox` and `SentItems` are checked.  
+- `-n` defines the minimum number of emails per target folder, not the age threshold.  
+- Only `.msg` and `.eml` files are moved, and only if their extracted email date is older than the minimum number of days configured with `--min-age-days`.  
+- `--min-age-days` defaults to `180`.  
+- The script moves files out of the source folders and does not copy them.  
+
+Options:
+
+- `-n`: Minimum number per `Inbox` or `SentItems` target folder, default `100`.  
+- `--min-age-days`: Minimum age of emails to move, in days, default `180`.  
+- `--config-paths`: Path to `classifier_paths.yaml`, default `config/classifier_paths.yaml`.  
+- `--config-folders`: Path to `train_test_folders.yaml`, default `config/train_test_folders.yaml`.  
+
+See also: [Helper scripts: Replenish Datasets](../usage/scripts.md#replenish-datasets).
 
 ## `scripts/crawl_th_koeln_persons.py`
 

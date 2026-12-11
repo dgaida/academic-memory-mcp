@@ -8,8 +8,10 @@ import pytest
 import yaml
 
 from scripts.replenish_datasets import (
-    cleanup_folder, get_email_count, is_older_than_one_year,
-    process_dataset
+    cleanup_folder,
+    get_email_count,
+    is_older_than_min_age_days,
+    process_dataset,
 )
 
 
@@ -78,21 +80,25 @@ def test_get_email_count(tmp_path: Path) -> None:
     assert get_email_count(email_dir) == 2
 
 
-def test_is_older_than_one_year() -> None:
-    """Testet die Prüfung auf E-Mails älter als ein Jahr."""
+def test_is_older_than_min_age_days() -> None:
+    """Testet die Prüfung auf E-Mails älter als eine konfigurierbare Tagesgrenze."""
     parser = MagicMock()
 
     # Altes Datum simulieren
-    parser.get_email_date.return_value = datetime.now() - timedelta(days=400)
-    assert is_older_than_one_year(Path("old.msg"), parser) is True
+    parser.get_email_date.return_value = datetime.now() - timedelta(days=200)
+    assert is_older_than_min_age_days(Path("old.msg"), parser, min_age_days=180) is True
 
     # Neues Datum simulieren
     parser.get_email_date.return_value = datetime.now() - timedelta(days=10)
-    assert is_older_than_one_year(Path("new.msg"), parser) is False
+    assert is_older_than_min_age_days(Path("new.msg"), parser, min_age_days=180) is False
+
+    # Dieselbe E-Mail kann bei höherer Grenze zu jung sein
+    parser.get_email_date.return_value = datetime.now() - timedelta(days=200)
+    assert is_older_than_min_age_days(Path("young.msg"), parser, min_age_days=365) is False
 
     # Fehler simulieren
     parser.get_email_date.side_effect = Exception("error")
-    assert is_older_than_one_year(Path("error.msg"), parser) is False
+    assert is_older_than_min_age_days(Path("error.msg"), parser, min_age_days=180) is False
 
 
 def test_cleanup_folder(tmp_path: Path) -> None:
@@ -147,7 +153,7 @@ def test_process_dataset_moves_files_recursively(temp_env: dict) -> None:
 
     class_paths = {class_name: str(temp_env["source_class_dir"])}
 
-    process_dataset(temp_env["train_dir"], class_paths, n=1, parser=parser)
+    process_dataset(temp_env["train_dir"], class_paths, n=1, parser=parser, min_age_days=180)
 
     assert (target_inbox / "old.msg").exists()
     assert not old_mail.exists()
@@ -180,7 +186,7 @@ def test_process_dataset_multiple_sources(temp_env: dict) -> None:
     class_paths = {class_name: str(source_class_dir)}
 
     # Wir brauchen 2 E-Mails
-    process_dataset(temp_env["train_dir"], class_paths, n=2, parser=parser)
+    process_dataset(temp_env["train_dir"], class_paths, n=2, parser=parser, min_age_days=180)
 
     target_inbox = temp_env["train_dir"] / class_name / "Inbox"
     assert (target_inbox / "mail1.msg").exists()

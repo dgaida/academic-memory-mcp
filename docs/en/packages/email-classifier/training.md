@@ -6,6 +6,8 @@ This section describes how models are trained, validated, and tested.
 
 Training expects a folder structure where subfolders represent classes. Within these class folders, there should be `Inbox` and `SentItems`.
 
+If class folders contain too few examples before training, `scripts/replenish_datasets.py` can top up the training and test folders from the configured original email folders. The script only moves emails whose extracted email date is older than the minimum number of days configured with `--min-age-days`; by default this is 180 days. Details are available in the [script reference](../../reference/scripts.md#replenish-datasets-script).
+
 **Command:**
 ```bash
 python -m email_classifier.scripts.train /path/to/train_data --mode combined --method xgboost

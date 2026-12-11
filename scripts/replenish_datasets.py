@@ -3,7 +3,7 @@
 Das Skript durchsucht die Klassenordner in den Trainings- und Testdaten.
 Wenn ein Ordner (Inbox oder SentItems) weniger als N E-Mails enthält,
 werden aus den in classifier_paths.yaml definierten Quellordnern
-E-Mails verschoben, die älter als ein Jahr sind.
+E-Mails verschoben, die älter als die konfigurierte Mindestanzahl an Tagen sind.
 """
 
 import argparse
@@ -58,21 +58,22 @@ def get_email_count(path: Path) -> int:
     return len([f for f in path.glob("*") if f.suffix.lower() in {".msg", ".eml"}])
 
 
-def is_older_than_one_year(file_path: Path, parser: MailParser) -> bool:
-    """Prüft, ob eine E-Mail älter als ein Jahr ist.
+def is_older_than_min_age_days(file_path: Path, parser: MailParser, min_age_days: int) -> bool:
+    """Prüft, ob eine E-Mail älter als die konfigurierte Mindestanzahl an Tagen ist.
 
     Args:
         file_path: Pfad zur E-Mail-Datei.
         parser: Eine Instanz von MailParser.
+        min_age_days: Mindestalter der E-Mail in Tagen.
 
     Returns:
-        bool: True, wenn die E-Mail älter als 365 Tage ist, sonst False.
+        bool: True, wenn die E-Mail älter als min_age_days ist, sonst False.
     """
     try:
         date = parser.get_email_date(file_path)
         if date == datetime.min:
             return False
-        return date < datetime.now() - timedelta(days=365)
+        return date < datetime.now() - timedelta(days=min_age_days)
     except Exception as e:
         logger.error(f"Fehler beim Prüfen des Datums für {file_path}: {e}")
         return False
@@ -111,7 +112,13 @@ def cleanup_folder(path: Path, base_path: Path) -> None:
             logger.error(f"Fehler beim Löschen von {path}: {e}")
 
 
-def process_dataset(dataset_path: Path, class_paths: Dict[str, str], n: int, parser: MailParser) -> None:
+def process_dataset(
+    dataset_path: Path,
+    class_paths: Dict[str, str],
+    n: int,
+    parser: MailParser,
+    min_age_days: int,
+) -> None:
     """Verarbeitet einen Datensatz (Train oder Test) und füllt ihn auf.
 
     Args:
@@ -119,6 +126,7 @@ def process_dataset(dataset_path: Path, class_paths: Dict[str, str], n: int, par
         class_paths: Mapping von Klassennamen zu Quellpfaden.
         n: Mindestanzahl an E-Mails pro Ordner.
         parser: Eine Instanz von MailParser.
+        min_age_days: Mindestalter der zu verschiebenden E-Mails in Tagen.
     """
     if not dataset_path.exists():
         logger.warning(f"Datensatz-Pfad {dataset_path} existiert nicht.")
@@ -162,7 +170,7 @@ def process_dataset(dataset_path: Path, class_paths: Dict[str, str], n: int, par
                         if moved_count >= needed:
                             break
 
-                        if is_older_than_one_year(email_file, parser):
+                        if is_older_than_min_age_days(email_file, parser, min_age_days):
                             dest = target_dir / email_file.name
                             if not dest.exists():
                                 logger.info(f"Verschiebe {email_file} nach {target_dir}")
@@ -184,10 +192,24 @@ def main() -> None:
     """Haupteinstiegspunkt für das Skript."""
     parser = argparse.ArgumentParser(description="Füllt Trainings-/Testdatensätze mit alten E-Mails auf.")
     parser.add_argument("-n", type=int, default=100, help="Mindestanzahl E-Mails pro Ordner (Default: 100)")
-    parser.add_argument("--config-paths", type=str, default="config/classifier_paths.yaml",
-                        help="Pfad zu classifier_paths.yaml")
-    parser.add_argument("--config-folders", type=str, default="config/train_test_folders.yaml",
-                        help="Pfad zu train_test_folders.yaml")
+    parser.add_argument(
+        "--min-age-days",
+        type=int,
+        default=180,
+        help="Mindestalter der zu verschiebenden E-Mails in Tagen (Default: 180)",
+    )
+    parser.add_argument(
+        "--config-paths",
+        type=str,
+        default="config/classifier_paths.yaml",
+        help="Pfad zu classifier_paths.yaml",
+    )
+    parser.add_argument(
+        "--config-folders",
+        type=str,
+        default="config/train_test_folders.yaml",
+        help="Pfad zu train_test_folders.yaml",
+    )
 
     args = parser.parse_args()
 
@@ -200,8 +222,8 @@ def main() -> None:
 
     mail_parser = MailParser()
 
-    process_dataset(train_path, class_paths, args.n, mail_parser)
-    process_dataset(test_path, class_paths, args.n, mail_parser)
+    process_dataset(train_path, class_paths, args.n, mail_parser, args.min_age_days)
+    process_dataset(test_path, class_paths, args.n, mail_parser, args.min_age_days)
 
 
 if __name__ == "__main__":

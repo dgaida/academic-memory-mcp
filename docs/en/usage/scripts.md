@@ -56,11 +56,34 @@ Restructures the classifier's training and test data to prepare it for training.
 python scripts/restructure_classifier_data.py
 ```
 
-### Replenish Datasets
-Replenishes training and test data with old emails from original directories if a minimum count is not met.
+### Replenish Datasets {#replenish-datasets}
+Replenishes training and test data with older emails from the configured original directories if a minimum count is not met. This script is especially important before training the email classifier, because it can top up underrepresented class folders (`Inbox` and `SentItems`).
+
 ```bash
-python scripts/replenish_datasets.py -n 100
+python scripts/replenish_datasets.py -n 100 --min-age-days 180
 ```
+
+**What exactly happens?**
+
+- The script reads the class source folders from `config/classifier_paths.yaml` (`class_paths`).
+- The training and test target folders come from `config/train_test_folders.yaml` (`train_path`, `test_path`).
+- For each class, the `Inbox` and `SentItems` subfolders in the training and test datasets are checked.
+- If a target folder contains fewer than `-n` emails, the script recursively searches the matching source directories for same-named `Inbox` or `SentItems` folders.
+- Only `.msg` and `.eml` files are moved, and only if their email date can be read successfully and is older than the minimum number of days configured with `--min-age-days`.
+- After moving files, the script cleans up empty source folders if they only contain summary files such as `.emails_summary.md`, `.Inbox_summary.md`, or `.SentItems_summary.md`.
+
+**Email age:**
+
+An email is considered old enough if its extracted email date is more than the number of days configured with `--min-age-days` in the past. By default, the script uses **180 days**. The `-n` argument still only controls the desired minimum number of emails per target folder.
+
+**Options:**
+
+- `-n`: Minimum number of emails per `Inbox` or `SentItems` folder. Default: `100`.
+- `--min-age-days`: Minimum age of emails to move, in days. Default: `180`.
+- `--config-paths`: Path to `classifier_paths.yaml`. Default: `config/classifier_paths.yaml`.
+- `--config-folders`: Path to `train_test_folders.yaml`. Default: `config/train_test_folders.yaml`.
+
+**Note:** The script moves files from the source folders into the training and test folders; it does not copy them.
 
 ### Summarize Classes (Data Augmentation)
 Analyzes training folders and creates LLM summaries for classes with limited data (<= 50 emails). These summaries include topics, style, and personnel identified from `th_personal.db`.

@@ -6,6 +6,8 @@ Dieser Abschnitt beschreibt, wie Modelle trainiert, validiert und getestet werde
 
 Das Training erwartet eine Ordnerstruktur, in der Unterordner die Klassen repräsentieren. Innerhalb dieser Klassenordner sollten `Inbox` und `SentItems` liegen.
 
+Wenn Klassenordner vor dem Training zu wenige Beispiele enthalten, kann `scripts/replenish_datasets.py` die Trainings- und Testordner aus den konfigurierten Original-E-Mail-Ordnern auffüllen. Das Skript verschiebt nur E-Mails, deren extrahiertes E-Mail-Datum älter als die mit `--min-age-days` konfigurierte Mindestanzahl an Tagen ist; standardmäßig sind dies 180 Tage. Details stehen in der [Skript-Referenz](../../reference/scripts.md#replenish-datasets-script).
+
 **Befehl:**
 ```bash
 python -m email_classifier.scripts.train /pfad/zu/trainingsdaten --mode combined --method xgboost
