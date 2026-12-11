@@ -65,12 +65,12 @@ python scripts/replenish_datasets.py -n 100 --min-age-days 180
 
 **Was passiert genau?**
 
-- Das Skript liest die Klassen-Quellordner aus `config/classifier_paths.yaml` (`class_paths`).
-- Die Zielordner für Training und Test kommen aus `config/train_test_folders.yaml` (`train_path`, `test_path`).
-- Für jede Klasse werden die Unterordner `Inbox` und `SentItems` im Trainings- und Testdatensatz geprüft.
-- Enthält ein Zielordner weniger als `-n` E-Mails, sucht das Skript rekursiv in den passenden Quellordnern nach gleichnamigen `Inbox`- bzw. `SentItems`-Ordnern.
-- Verschoben werden nur `.msg`- und `.eml`-Dateien, deren E-Mail-Datum erfolgreich gelesen werden kann und älter als die mit `--min-age-days` konfigurierte Mindestanzahl an Tagen ist.
-- Nach dem Verschieben bereinigt das Skript leere Quellordner, sofern darin nur noch Summary-Dateien wie `.emails_summary.md`, `.Inbox_summary.md` oder `.SentItems_summary.md` liegen.
+- Das Skript liest die Klassen-Quellordner aus `config/classifier_paths.yaml` (`class_paths`).  
+- Die Zielordner für Training und Test kommen aus `config/train_test_folders.yaml` (`train_path`, `test_path`).  
+- Für jede Klasse werden die Unterordner `Inbox` und `SentItems` im Trainings- und Testdatensatz geprüft.  
+- Enthält ein Zielordner weniger als `-n` E-Mails, sucht das Skript rekursiv in den passenden Quellordnern nach gleichnamigen `Inbox`- bzw. `SentItems`-Ordnern.  
+- Verschoben werden nur `.msg`- und `.eml`-Dateien, deren E-Mail-Datum erfolgreich gelesen werden kann und älter als die mit `--min-age-days` konfigurierte Mindestanzahl an Tagen ist.  
+- Nach dem Verschieben bereinigt das Skript leere Quellordner, sofern darin nur noch Summary-Dateien wie `.emails_summary.md`, `.Inbox_summary.md` oder `.SentItems_summary.md` liegen.  
 
 **Alter der E-Mails:**
 
@@ -78,10 +78,10 @@ Eine E-Mail gilt als alt genug, wenn ihr extrahiertes E-Mail-Datum mehr als die 
 
 **Optionen:**
 
-- `-n`: Mindestanzahl an E-Mails pro `Inbox`- bzw. `SentItems`-Ordner. Standard: `100`.
-- `--min-age-days`: Mindestalter der zu verschiebenden E-Mails in Tagen. Standard: `180`.
-- `--config-paths`: Pfad zu `classifier_paths.yaml`. Standard: `config/classifier_paths.yaml`.
-- `--config-folders`: Pfad zu `train_test_folders.yaml`. Standard: `config/train_test_folders.yaml`.
+- `-n`: Mindestanzahl an E-Mails pro `Inbox`- bzw. `SentItems`-Ordner. Standard: `100`.  
+- `--min-age-days`: Mindestalter der zu verschiebenden E-Mails in Tagen. Standard: `180`.  
+- `--config-paths`: Pfad zu `classifier_paths.yaml`. Standard: `config/classifier_paths.yaml`.  
+- `--config-folders`: Pfad zu `train_test_folders.yaml`. Standard: `config/train_test_folders.yaml`.  
 
 **Hinweis:** Das Skript verschiebt Dateien aus den Quellordnern in die Trainings- und Testordner; es kopiert sie nicht.
 
