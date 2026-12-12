@@ -1,4 +1,5 @@
 """Tests for test_shortcuts.py."""
+import pytest
 from pathlib import Path
 from unittest.mock import patch, mock_open
 from mcp_university.utils.shortcuts import resolve_path, resolve_lnk
@@ -19,7 +20,10 @@ def test_resolve_path_symlink(tmp_path):
     target = tmp_path / "target.txt"
     target.touch()
     link = tmp_path / "link.txt"
-    link.symlink_to(target)
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("Symlinks sind auf diesem System nicht erlaubt (fehlende Rechte).")
     assert resolve_path(link) == target.resolve()
 
 def test_resolve_path_lnk_file(tmp_path):

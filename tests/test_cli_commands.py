@@ -92,7 +92,7 @@ def test_memory_update_error(mock_exists):
         result = runner.invoke(app, ["memory", "update", "-c", "missing.yaml"])
     assert result.exit_code == 0
 
-@patch("mcp_university.cli.memory.process_memory_folder")
+@patch("scripts.index_memory.process_memory_folder")
 @patch("mcp_university.cli.memory.SearchIndex")
 @patch("mcp_university.cli.memory.ParserFactory")
 @patch("mcp_university.cli.memory.AutoTokenizer")

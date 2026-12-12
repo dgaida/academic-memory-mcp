@@ -57,7 +57,7 @@ def test_load_memory_paths(tmp_path: Path) -> None:
     assert not memory_config_path.exists()
     config_data = load_memory_paths(memory_config_path, paths_cfg)
     assert memory_config_path.exists()
-    assert config_data["class_paths"]["BachelorThesis"] == f"{tmp_path}/BachelorThesis/Memory"
+    assert Path(config_data["class_paths"]["BachelorThesis"]) == tmp_path / "BachelorThesis" / "Memory"
 
     # Loading existing file
     config_data_loaded = load_memory_paths(memory_config_path, paths_cfg)

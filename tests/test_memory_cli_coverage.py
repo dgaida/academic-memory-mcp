@@ -47,7 +47,7 @@ def test_memory_update_empty_class_paths() -> None:
     assert result.exit_code == 0
 
 
-@patch("mcp_university.cli.memory.process_memory_folder")
+@patch("scripts.index_memory.process_memory_folder")
 @patch("mcp_university.cli.memory.SearchIndex")
 @patch("mcp_university.cli.memory.ParserFactory")
 @patch("mcp_university.cli.memory.AutoTokenizer")

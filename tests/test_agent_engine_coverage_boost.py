@@ -87,11 +87,13 @@ def test_tool_get_appointment_slots_success(mock_agent_setup):
     Covers line: 338.
     """
     agent, _, _, _ = mock_agent_setup
+    future_slot = (datetime.now(ZoneInfo("Europe/Berlin")) + timedelta(days=30)).strftime("%Y-%m-%d")
+    slots_text = f"# Available Slots\n- {future_slot} 10:00"
 
     with patch('pathlib.Path.exists', return_value=True), \
-         patch('pathlib.Path.read_text', return_value="# Available Slots\n- 2026-12-01 10:00") as mock_read:
+         patch('pathlib.Path.read_text', return_value=slots_text) as mock_read:
         res = agent._tool_get_appointment_slots()
-        assert res == "# Available Slots\n- 2026-12-01 10:00"
+        assert res == slots_text
         mock_read.assert_called_once()
 
 

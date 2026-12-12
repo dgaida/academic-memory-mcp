@@ -42,8 +42,8 @@ def test_sent_items_detection_various_names(mock_config: MagicMock, tmp_path: Pa
     search_paths = []
 
     for idx, folder_name in enumerate(folder_names):
-        folder_path = tmp_path / folder_name
-        folder_path.mkdir()
+        folder_path = tmp_path / f"case_{idx}" / folder_name
+        folder_path.mkdir(parents=True)
         file = folder_path / f"test_{idx}.eml"
         file.write_text(f"From: me@example.com\nSubject: Mail in {folder_name}\n\nBody")
         search_paths.append(folder_path)

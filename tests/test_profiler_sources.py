@@ -4,6 +4,7 @@ from datetime import datetime
 import os
 from unittest.mock import MagicMock, patch
 from pathlib import Path
+from urllib.parse import quote
 from mcp_university.summarizer.profiler import PersonProfiler
 
 @pytest.fixture
@@ -47,8 +48,9 @@ def test_generate_profile_includes_sources(profiler, mock_store):
 
             assert "## Quellen" in profile
             assert "- Wissensgraph" in profile
-            assert "- Ordner: [/data/folder1](/open-folder?path=/data/folder1)" in profile
-            assert "- Ordner: [/data/folder2](/open-folder?path=/data/folder2)" in profile
+            for folder_name in ("folder1", "folder2"):
+                folder = str(Path("/data") / folder_name)
+                assert f"- Ordner: [{folder}](/open-folder?path={quote(folder)})" in profile
 
 def test_update_profile_updates_sources(profiler, mock_store, mock_profile_store, tmp_path):
     """Test function docstring."""
@@ -86,8 +88,9 @@ def test_update_profile_updates_sources(profiler, mock_store, mock_profile_store
             assert "# Updated Profile" in profile
             assert "## Quellen" in profile
             assert "- Wissensgraph" in profile
-            assert "- Ordner: [/data/folder1](/open-folder?path=/data/folder1)" in profile
-            assert "- Ordner: [/data/folder2](/open-folder?path=/data/folder2)" in profile
+            for folder_name in ("folder1", "folder2"):
+                folder = str(Path("/data") / folder_name)
+                assert f"- Ordner: [{folder}](/open-folder?path={quote(folder)})" in profile
 
 def test_find_emails_includes_cc(profiler):
     """Test function docstring."""

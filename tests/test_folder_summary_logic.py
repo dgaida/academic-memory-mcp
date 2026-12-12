@@ -68,7 +68,7 @@ def test_subfolder_summary_location(tmp_path, mock_components):
     assert summary_path.read_text() == "folder summary content"
 
     # Check that relative path was passed
-    summarizer.summarize_folder.assert_called_with("my_root/my_sub", ["file summary"])
+    summarizer.summarize_folder.assert_called_with(str(Path("my_root/my_sub")), ["file summary"])
 
 def test_recursive_path_building(tmp_path, mock_components):
     """Test function docstring."""
@@ -87,7 +87,7 @@ def test_recursive_path_building(tmp_path, mock_components):
     calls = summarizer.summarize_folder.call_args_list
 
     paths_passed = [c.args[0] for c in calls]
-    assert "A/B" in paths_passed
+    assert str(Path("A/B")) in paths_passed
     assert "A" in paths_passed
 
 def test_summary_recreation_on_missing_file(tmp_path, mock_components):
