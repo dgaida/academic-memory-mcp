@@ -32,6 +32,7 @@ from email_classifier.scripts.sort_emails import (
 from mcp_university.retrieval.index import SearchIndex, get_model
 from mcp_university.utils.memory import resolve_memory_index_names
 from mcp_university.utils.outlook import create_outlook_draft
+from email_classifier.report_mixin import ReportMixin
 
 # Globale Pfad-Konstante für Tests patchbar machen
 MEMORY_CONFIG_PATH = Path("config/classifier_memory_paths.yaml")
@@ -39,7 +40,7 @@ MEMORY_CONFIG_PATH = Path("config/classifier_memory_paths.yaml")
 logger = logging.getLogger(__name__)
 
 
-class EmailController:
+class EmailController(ReportMixin):
     """Steuert den Prozess der E-Mail-Verarbeitung, Klassifizierungskorrektur und Antwortgenerierung."""
 
     ACTION_OPTIONS = [
@@ -122,56 +123,6 @@ class EmailController:
         # Initialize WebCrawlerManager for automated website crawling & caching
         from mcp_university.crawler.web_crawler import WebCrawlerManager
         self.web_crawler_manager = WebCrawlerManager()
-
-    def _detect_language(self, content: Optional[str]) -> str:
-        """Erkennt die Sprache der E-Mail (Deutsch oder Englisch).
-
-        Args:
-            content (Optional[str]): Der Inhalt der E-Mail.
-
-        Returns:
-            str: "English" oder "German".
-        """
-        if not content:
-            return "German"
-        prompt = f"Analysiere die Sprache des folgenden Textes. Antworte NUR mit 'English' oder 'German'.\n\n{content[:500]}"
-        try:
-            response = self.summarizer.client.chat(
-                system_prompt="Du bist ein Assistent zur Spracherkennung.",
-                messages=[{"role": "user", "content": prompt}],
-            )
-            lang = response.get("message", {}).get("content", "").strip().capitalize()
-            if "English" in lang:
-                return "English"
-            return "German"
-        except Exception as e:
-            logger.error(f"Fehler bei der Spracherkennung: {e}")
-            return "German"
-
-    def _extract_honorific_preference(self, profile: Optional[str] = None) -> str:
-        """Extrahiert die bevorzugte Anrede (Du oder Sie) aus dem Profil.
-
-        Args:
-            profile (Optional[str]): Der Personen-Steckbrief.
-
-        Returns:
-            str: "Du" oder "Sie".
-        """
-        if not profile:
-            return "Sie"
-
-        # Suche nach "Bevorzugte Anrede" gefolgt von optionalem Doppelpunkt/Bindestrich, Whitespace/Zeilenumbruch und "Du" oder "Sie"
-        if re.search(r"Bevorzugte\s+Anrede\s*[:\-]?\s*\bDu\b", profile, re.IGNORECASE):
-            return "Du"
-        if re.search(r"Bevorzugte\s+Anrede\s*[:\-]?\s*\bSie\b", profile, re.IGNORECASE):
-            return "Sie"
-        
-        # Fallback: Suche im gesamten Profil nach Hinweisen
-        if re.search(r"\bAnrede\s*[:\-]?\s*\bDu\b", profile, re.IGNORECASE) or "(Du)" in profile or "duzt" in profile:
-            return "Du"
-            
-        return "Sie"
-
 
     def _get_memory_context(self, mail_content: str, email_class: str) -> str:
         """Generiert Suchanfragen aus der E-Mail und holt relevante Chunks aus der Vektordatenbank."""
@@ -529,6 +480,7 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
                     try:
                         dated_emails.append((self.mail_parser.get_email_date(f), f))
                     except Exception:
+                        logger.debug(f"Datum konnte nicht gelesen werden: {f}", exc_info=True)
                         dated_emails.append((datetime.min, f))
                 dated_emails.sort(key=lambda x: x[0])
 
@@ -599,7 +551,7 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
                         ):
                             cc_list.append(rec_email)
         except Exception:
-            pass
+            logger.debug("CC-Empfänger konnten nicht gelesen werden.", exc_info=True)
 
         attachments = [latest_mail]
         if should_attach and email_data.get("new_class", email_data.get("class")) == "PO-Wechsel":
@@ -654,35 +606,6 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
             write_report(source_root, results)
         return results
 
-    def parse_report(self, report_path: Path) -> List[Dict]:
-        """Parst die sorted_emails.md Datei."""
-        emails = []
-        if not report_path.exists():
-            logger.warning(f"Report {report_path} existiert nicht.")
-            return emails
-
-        current_class = None
-        with open(report_path, "r", encoding="utf-8") as f:
-            for line in f:
-                class_match = re.match(r"## (.*)", line)
-                if class_match:
-                    current_class = class_match.group(1).strip()
-                    continue
-
-                if line.startswith("|") and "Semester" not in line and "---" not in line:
-                    parts = [p.strip() for p in line.split("|")]
-                    if len(parts) >= 6:
-                        emails.append(
-                            {
-                                "class": current_class,
-                                "semester": parts[1],
-                                "lastname": parts[2],
-                                "folder": parts[3],
-                                "path": Path(parts[4]),
-                            }
-                        )
-        return emails
-
     def relocate_emails(self, email_changes: List[Dict]) -> List[str]:
         """Verschiebt E-Mails in neue Ordner basierend auf Benutzerkorrektur.
 
@@ -716,6 +639,7 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
                 try:
                     date = self.mail_parser.get_email_date(old_path)
                 except Exception:
+                    logger.debug(f"Datum konnte nicht gelesen werden: {old_path}", exc_info=True)
                     date = datetime.now()
                 semester = get_semester(date)
 
@@ -1103,7 +1027,7 @@ E-MAIL: {mail_content}
                         False,
                     )
             except Exception:
-                pass
+                logger.debug("NO_REPLY-Prüfung fehlgeschlagen.", exc_info=True)
 
         # Retrieval memory logic
         if email_class:
@@ -1211,6 +1135,7 @@ TEXT:
         try:
             mail_date = self.mail_parser.get_email_date(mail_path)
         except Exception:
+            logger.debug(f"Datum konnte nicht gelesen werden: {mail_path}", exc_info=True)
             mail_date = datetime.min
 
         # Check if email is old
@@ -1267,6 +1192,7 @@ TEXT:
                 try:
                     dated_emails.append((self.mail_parser.get_email_date(f), f))
                 except Exception:
+                    logger.debug(f"Datum konnte nicht gelesen werden: {f}", exc_info=True)
                     dated_emails.append((datetime.min, f))
             dated_emails.sort(key=lambda x: x[0])
             latest_date, latest_mail = dated_emails[-1]
@@ -1375,7 +1301,7 @@ TEXT:
                             ):
                                 cc_list.append(rec_email)
             except Exception:
-                pass
+                logger.debug("CC-Empfänger konnten nicht gelesen werden.", exc_info=True)
 
             skill_path = Path(f"skills/SKILL_{email['class']}.md")
             if not skill_path.exists():
@@ -1512,53 +1438,6 @@ TEXT:
             self.write_processed_report(source_dir, self.processed_results)
 
         return emails_to_process
-    def write_processed_report(self, source_dir: Path, results: list):
-        """Schreibt den Abschlussbericht über verarbeitete E-Mails.
-
-        Args:
-            source_dir (Path): Quellverzeichnis.
-            results (list): Liste von Dictionaries mit 'lastname', 'subject', 'status'.
-
-        Returns:
-            None
-        """
-        if not results:
-            return
-
-        report_path = source_dir / "processed_emails.md"
-        try:
-            with open(report_path, "w", encoding="utf-8") as f:
-                f.write("# Verarbeitete E-Mails")
-                f.write("| Student | Betreff | Status |")
-                f.write("| :--- | :--- | :--- |")
-                for res in results:
-                    n_v = res.get("lastname", "Unknown")
-                    s_v = res.get("subject", "No Subject")
-                    t_v = res.get("status", "Unknown")
-                    f.write(f"| {n_v} | {s_v} | {t_v} |\n")
-            logger.info(f"Bericht in {report_path} geschrieben.")
-        except Exception as e:
-            logger.error(f"Fehler beim Schreiben des Berichts: {e}")
-
-    def generate_short_summary(self, mail_path: Path) -> str:
-        """Generiert eine kurze Zusammenfassung (2 Sätze) einer E-Mail."""
-        try:
-            parsed = self.mail_parser.parse(mail_path)
-            if not parsed:
-                return "Keine Zusammenfassung möglich."
-
-            prompt = f"Fasse die folgende E-Mail in genau 2 prägnanten Sätzen zusammen:\n\n{parsed}"
-
-            response = self.summarizer.client.chat(
-                system_prompt="Du bist ein hilfreicher Assistent, der E-Mails kurz zusammenfasst.",
-                messages=[{"role": "user", "content": prompt}],
-            )
-
-            content_v = response.get("message", {}).get("content", "")
-            return content_v.strip() or "Zusammenfassung fehlgeschlagen."
-        except Exception as e:
-            logger.error(f"Fehler bei der Kurzzusammenfassung: {e}")
-            return "Fehler bei Zusammenfassung."
 
     def get_similarity_info(self, mail_path: Path, lastname: str) -> str:
         """Findet die ähnlichsten E-Mails desselben Studenten in den konfigurierten Pfaden.
