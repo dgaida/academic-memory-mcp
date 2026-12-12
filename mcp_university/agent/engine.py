@@ -484,8 +484,10 @@ class Agent:
                     logger.warning(f"Zielordner '{target_folder_name}' nicht gefunden. Erstelle im Standard-Kalender.")
 
             appointment.Subject = subject
-            appointment.Start = dt_start.replace(tzinfo=None)
-            appointment.End = dt_end.replace(tzinfo=None)
+            # Als lokaler Zeit-String übergeben: pywin32 würde ein datetime-Objekt
+            # sonst zeitzonenverschoben (UTC-Offset) an Outlook übergeben.
+            appointment.Start = dt_start.strftime("%Y-%m-%d %H:%M")
+            appointment.End = dt_end.strftime("%Y-%m-%d %H:%M")
             appointment.Location = "Zoom (siehe E-Mail-Signatur)"
             body_text = body if body else (f"Terminbestätigung auf Basis Ihrer Mail vom {original_mail_date}" if original_mail_date else "Terminbestätigung via MCP University System.")
             appointment.Body = body_text
