@@ -17,6 +17,7 @@ ENTWURF_EXCLUSION_PATTERN = re.compile(r"(systementwurf|entwurfsmuster|objektent
 COLLOQUIUM_PATTERN = re.compile(r"^kolloquium.*\.(ics|md)$", re.IGNORECASE)
 ASSESSMENT_PATTERN = re.compile(r"^bewertung.*\.md$", re.IGNORECASE)
 UNNAMED_ATTACHMENT_PATTERN = re.compile(r"^unbenannte\s+anlage.*\.htm$", re.IGNORECASE)
+GENERATED_MD_PATTERN = re.compile(r"^\..+\.md$", re.IGNORECASE)
 ARCHIVE_SUFFIXES = {
     ".7z",
     ".gz",
@@ -34,15 +35,17 @@ ARCHIVE_SUFFIXES = {
 
 @dataclass(frozen=True)
 class DeletionCandidate:
-    """Beschreibt eine potenziell löschbare Datei.
+    """Beschreibt eine potenziell löschbare Datei oder einen löschbaren Ordner.
 
     Args:
-        path (Path): Pfad zur Datei.
+        path (Path): Pfad zur Datei bzw. zum Ordner.
         reason (str): Begründung für den Löschvorschlag.
+        is_folder (bool): True, wenn der Ordner samt seiner generierten Dateien gelöscht werden soll.
     """
 
     path: Path
     reason: str
+    is_folder: bool = False
 
 
 @dataclass(frozen=True)
@@ -163,6 +166,20 @@ def scan_roots(roots: Iterable[Path], age_months: int, unnamed_attachment_kb: in
         print(f"Durchsuche: {root}")
         for folder_path, dir_names, file_names in os.walk(root):
             current_folder = Path(folder_path)
+            if current_folder != root and not dir_names and not file_names:
+                candidates_by_path.setdefault(
+                    _path_key(current_folder.resolve()),
+                    DeletionCandidate(path=current_folder, reason="Leerer Ordner", is_folder=True),
+                )
+            elif current_folder != root and not dir_names and _only_generated_files(file_names):
+                candidates_by_path.setdefault(
+                    _path_key(current_folder.resolve()),
+                    DeletionCandidate(
+                        path=current_folder,
+                        reason="Ordner enthält ausschließlich von der Software erzeugte Dateien (.*.md)",
+                        is_folder=True,
+                    ),
+                )
             dir_names[:] = [directory_name for directory_name in dir_names if not _should_skip_directory(directory_name)]
             entries = [current_folder / file_name for file_name in file_names]
             folder_candidates = _find_folder_candidates(
@@ -181,6 +198,36 @@ def scan_roots(roots: Iterable[Path], age_months: int, unnamed_attachment_kb: in
     candidates = sorted(candidates_by_path.values(), key=lambda item: str(item.path).lower())
     hints = sorted(hints_by_folder.values(), key=lambda item: str(item.folder_path).lower())
     return candidates, hints
+
+
+def _only_generated_files(file_names: Iterable[str]) -> bool:
+    """Prüft, ob eine nicht leere Dateiliste nur aus erzeugten Dateien (.*.md) besteht.
+
+    Args:
+        file_names (Iterable[str]): Dateinamen eines Ordners.
+
+    Returns:
+        bool: True, wenn mindestens eine Datei existiert und alle dem Muster ".*.md" entsprechen.
+    """
+    names = list(file_names)
+    return bool(names) and all(GENERATED_MD_PATTERN.match(name) for name in names)
+
+
+def _delete_folder_with_generated_files(folder_path: Path) -> None:
+    """Löscht einen leeren Ordner oder einen Ordner, der weiterhin nur erzeugte Dateien (.*.md) enthält.
+
+    Args:
+        folder_path (Path): Zu löschender Ordner.
+
+    Returns:
+        None: Der Ordner wird gelöscht oder es wird ein OSError ausgelöst.
+    """
+    entries = list(folder_path.iterdir())
+    if not all(entry.is_file() and GENERATED_MD_PATTERN.match(entry.name) for entry in entries):
+        raise OSError("Ordner enthält inzwischen andere Dateien oder Unterordner.")
+    for entry in entries:
+        entry.unlink()
+    folder_path.rmdir()
 
 
 def _should_skip_directory(directory_name: str) -> bool:
@@ -564,7 +611,7 @@ def delete_candidates(candidates: list[DeletionCandidate], excluded_numbers: set
         excluded_numbers (set[int]): 1-basierte Nummern, die nicht gelöscht werden dürfen.
 
     Returns:
-        tuple[int, int]: Anzahl erfolgreich gelöschter und fehlgeschlagener Dateien.
+        tuple[int, int]: Anzahl erfolgreich gelöschter und fehlgeschlagener Dateien/Ordner.
     """
     deleted_count = 0
     error_count = 0
@@ -573,7 +620,10 @@ def delete_candidates(candidates: list[DeletionCandidate], excluded_numbers: set
             print(f"Behalte [{index}]: {candidate.path}")
             continue
         try:
-            candidate.path.unlink()
+            if candidate.is_folder:
+                _delete_folder_with_generated_files(candidate.path)
+            else:
+                candidate.path.unlink()
             deleted_count += 1
             print(f"Gelöscht [{index}]: {candidate.path}")
         except OSError as exc:
