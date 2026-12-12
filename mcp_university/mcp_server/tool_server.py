@@ -232,8 +232,9 @@ def create_tool_server() -> FastMCP:
 
             appointment = cal_folder.Items.Add(1) # olAppointmentItem
             appointment.Subject = subject
-            appointment.Start = dt_start.replace(tzinfo=None)
-            appointment.End = dt_end.replace(tzinfo=None)
+            # Als lokaler Zeit-String übergeben (vermeidet UTC-Verschiebung durch pywin32).
+            appointment.Start = dt_start.strftime("%Y-%m-%d %H:%M")
+            appointment.End = dt_end.strftime("%Y-%m-%d %H:%M")
             appointment.Location = "Zoom (siehe E-Mail-Signatur)"
             body_text = body if body else (f"Terminbestätigung auf Basis Ihrer Mail vom {original_mail_date}" if original_mail_date else "Terminbestätigung via MCP System.")
             appointment.Body = body_text
