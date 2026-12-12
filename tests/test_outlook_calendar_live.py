@@ -21,6 +21,20 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def _as_datetime(value: object) -> datetime:
+    """Wandelt einen von Outlook gelieferten Zeitwert in ein naives datetime um.
+
+    Args:
+        value (object): datetime-Objekt oder String (z.B. '2027-01-11 13:30:00').
+
+    Returns:
+        datetime: Naives datetime in lokaler Zeit.
+    """
+    if isinstance(value, str):
+        return datetime.fromisoformat(value.strip())
+    return value.replace(tzinfo=None)  # type: ignore[attr-defined]
+
+
 def test_calendar_appointment_time_is_not_shifted() -> None:
     """Legt einen Termin an und prüft, dass Start/Ende der gewünschten Ortszeit entsprechen.
 
@@ -51,8 +65,9 @@ def test_calendar_appointment_time_is_not_shifted() -> None:
         appointment.End = dt_end.strftime("%Y-%m-%d %H:%M")
         appointment.Save()
 
-        stored_start = appointment.Start
-        stored_end = appointment.End
+        # Je nach pywin32-Version liefert Outlook datetime oder String zurück.
+        stored_start = _as_datetime(appointment.Start)
+        stored_end = _as_datetime(appointment.End)
         print(f"Gewünscht: {dt_start:%Y-%m-%d %H:%M} - {dt_end:%H:%M}")
         print(f"Outlook:   {stored_start} - {stored_end}")
 
