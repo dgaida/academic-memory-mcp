@@ -58,7 +58,7 @@ class EmailController(ReportMixin):
         cloud_provider: str = "openai",
         cloud_model: str = "gpt-4o",
         api_key: str = None,
-        debug: bool = True,
+        debug: bool = False,
         use_action_classifier: bool = True,
     ) -> None:
         """Initialisiert den EmailController.

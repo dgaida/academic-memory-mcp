@@ -19,7 +19,9 @@ ASSESSMENT_PATTERN = re.compile(r"^bewertung.*\.md$", re.IGNORECASE)
 UNNAMED_ATTACHMENT_PATTERN = re.compile(r"^unbenannte\s+anlage.*\.htm$", re.IGNORECASE)
 GENERATED_MD_PATTERN = re.compile(r"^\..+\.md$", re.IGNORECASE)
 ORPHANED_FOLDER_SUMMARY_PATTERN = re.compile(r"^\.(?P<folder_name>.+)_summary\.md$", re.IGNORECASE)
+EXTRACTED_EMAIL_PATTERN = re.compile(r"^(?P<email_name>\d{8}_\d{6}.+)_extracted\.md$", re.IGNORECASE)
 NON_FOLDER_SUMMARY_NAMES = {"emails", "inbox", "sentitems"}
+DEFAULT_EXCLUSIONS_PATH = Path("config/suggest_temp_file_cleanup_exclusions.txt")
 ARCHIVE_SUFFIXES = {
     ".7z",
     ".gz",
@@ -266,6 +268,7 @@ def _find_folder_candidates(
         list[DeletionCandidate]: Kandidaten aus diesem Ordner.
     """
     file_list = list(files)
+    file_names_lower = {file_path.name.lower() for file_path in file_list}
     candidates: list[DeletionCandidate] = []
     has_tex_file = any(file_path.suffix.lower() == ".tex" for file_path in file_list)
 
@@ -304,6 +307,13 @@ def _find_folder_candidates(
                 DeletionCandidate(
                     path=file_path,
                     reason="Verwaiste Ordner-Zusammenfassung: zugehöriger Ordner existiert nicht mehr",
+                ),
+            )
+        elif _is_extracted_email_markdown(file_path, file_names_lower):
+            candidates.append(
+                DeletionCandidate(
+                    path=file_path,
+                    reason="Extrahierte E-Mail-Markdown-Datei; zugehörige MSG-Datei ist vorhanden",
                 ),
             )
 
@@ -395,6 +405,23 @@ def _is_orphaned_folder_summary(path: Path, folder_path: Path) -> bool:
         return False
     referenced_folder = folder_path / folder_name
     return not referenced_folder.is_dir()
+
+
+def _is_extracted_email_markdown(path: Path, file_names_lower: set[str]) -> bool:
+    """Prüft, ob zu einer extrahierten Markdown-Datei die ursprüngliche MSG-Datei existiert.
+
+    Args:
+        path (Path): Zu prüfender Markdown-Dateipfad.
+        file_names_lower (set[str]): Kleingeschriebene Dateinamen im selben Ordner.
+
+    Returns:
+        bool: True, wenn der Zeitstempel und eine gleichnamige MSG-Datei vorhanden sind.
+    """
+    extracted_match = EXTRACTED_EMAIL_PATTERN.match(path.name)
+    if not extracted_match:
+        return False
+    msg_name = f"{extracted_match.group('email_name')}.msg"
+    return msg_name.lower() in file_names_lower
 
 
 def _find_archives(files: Iterable[Path], cutoff_date: datetime) -> list[Path]:
@@ -553,6 +580,102 @@ def print_candidates(candidates: list[DeletionCandidate], hints: list[ManualRevi
             print(f"     Grund: {hint.reason}")
 
 
+def load_persistent_exclusions(exclusions_path: Path) -> set[str]:
+    """Lädt dauerhaft auszunehmende Dateinamen aus einer Textdatei.
+
+    Args:
+        exclusions_path (Path): Pfad zur Ausnahmedatei mit einem Namen pro Zeile.
+
+    Returns:
+        set[str]: Gespeicherte Datei- und Ordnernamen ohne Leerzeilen.
+    """
+    if not exclusions_path.exists():
+        return set()
+    try:
+        return {
+            line.strip()
+            for line in exclusions_path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+    except OSError as exc:
+        print(f"WARNUNG: Ausnahmedatei konnte nicht gelesen werden: {exclusions_path}: {exc}")
+        return set()
+
+
+def print_persistent_exclusions(exclusions_path: Path, excluded_names: set[str]) -> None:
+    """Zeigt beim Programmstart den Inhalt der dauerhaften Ausnahmedatei an.
+
+    Args:
+        exclusions_path (Path): Pfad zur Ausnahmedatei.
+        excluded_names (set[str]): Geladene Datei- und Ordnernamen.
+
+    Returns:
+        None: Die Funktion schreibt ausschließlich auf stdout.
+    """
+    print(f"Dauerhafte Lösch-Ausnahmen aus: {exclusions_path}")
+    if not excluded_names:
+        print("  (keine Einträge)")
+        return
+    for excluded_name in sorted(excluded_names, key=str.casefold):
+        print(f"  - {excluded_name}")
+
+
+def filter_persistent_exclusions(
+    candidates: list[DeletionCandidate],
+    excluded_names: set[str],
+) -> tuple[list[DeletionCandidate], list[DeletionCandidate]]:
+    """Entfernt dauerhaft ausgenommene Namen aus der Liste der Löschkandidaten.
+
+    Args:
+        candidates (list[DeletionCandidate]): Ermittelte Löschkandidaten.
+        excluded_names (set[str]): Dauerhaft zu behaltende Datei- und Ordnernamen.
+
+    Returns:
+        tuple[list[DeletionCandidate], list[DeletionCandidate]]: Aktive und übersprungene Kandidaten.
+    """
+    normalized_exclusions = {name.casefold() for name in excluded_names}
+    active_candidates = []
+    skipped_candidates = []
+    for candidate in candidates:
+        if candidate.path.name.casefold() in normalized_exclusions:
+            skipped_candidates.append(candidate)
+        else:
+            active_candidates.append(candidate)
+    return active_candidates, skipped_candidates
+
+
+def save_persistent_exclusions(
+    exclusions_path: Path,
+    candidates: list[DeletionCandidate],
+    excluded_numbers: set[int],
+    existing_names: set[str],
+) -> set[str]:
+    """Speichert interaktiv ausgenommene Kandidatennamen dauerhaft.
+
+    Args:
+        exclusions_path (Path): Zielpfad der Ausnahmedatei.
+        candidates (list[DeletionCandidate]): Nummerierte Löschkandidaten.
+        excluded_numbers (set[int]): Vom Nutzer ausgenommene Kandidatennummern.
+        existing_names (set[str]): Bereits gespeicherte Namen.
+
+    Returns:
+        set[str]: Vollständige gespeicherte Ausnahmemenge.
+    """
+    names_by_key = {name.casefold(): name for name in existing_names}
+    for number in excluded_numbers:
+        if 1 <= number <= len(candidates):
+            candidate_name = candidates[number - 1].path.name
+            names_by_key.setdefault(candidate_name.casefold(), candidate_name)
+    saved_names = set(names_by_key.values())
+    exclusions_path.parent.mkdir(parents=True, exist_ok=True)
+    exclusions_path.write_text(
+        "# Dauerhafte Lösch-Ausnahmen: ein Datei- oder Ordnername pro Zeile.\n"
+        + "".join(f"{name}\n" for name in sorted(saved_names, key=str.casefold)),
+        encoding="utf-8",
+    )
+    return saved_names
+
+
 def ask_for_exclusions(candidate_count: int) -> set[int] | None:
     """Fragt interaktiv ab, ob gelöscht werden soll und welche Nummern ausgenommen werden.
 
@@ -692,6 +815,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=10,
         help="Maximalgröße für 'Unbenannte Anlage ...htm' in KiB (Default: 10).",
     )
+    parser.add_argument(
+        "--exclusions-file",
+        type=Path,
+        default=DEFAULT_EXCLUSIONS_PATH,
+        help="Datei für dauerhafte Lösch-Ausnahmen (ein Dateiname pro Zeile).",
+    )
     return parser
 
 
@@ -704,6 +833,9 @@ def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
 
+    persistent_exclusions = load_persistent_exclusions(args.exclusions_file)
+    print_persistent_exclusions(args.exclusions_file, persistent_exclusions)
+
     roots = load_classifier_roots(args.config_paths)
     if not roots:
         print("Keine existierenden Classifier-Pfade gefunden.")
@@ -715,10 +847,27 @@ def main() -> None:
         age_months=args.age_months,
         unnamed_attachment_kb=args.unnamed_attachment_kb,
     )
+    candidates, skipped_candidates = filter_persistent_exclusions(candidates, persistent_exclusions)
+    if skipped_candidates:
+        print(f"\nDauerhaft ausgenommene Kandidaten übersprungen: {len(skipped_candidates)}")
+        for candidate in skipped_candidates:
+            print(f"  - {candidate.path}")
     print_candidates(candidates, hints)
 
     excluded_numbers = ask_for_exclusions(len(candidates))
     if excluded_numbers is None:
+        return
+
+    try:
+        save_persistent_exclusions(
+            args.exclusions_file,
+            candidates,
+            excluded_numbers,
+            persistent_exclusions,
+        )
+    except OSError as exc:
+        print(f"FEHLER: Dauerhafte Ausnahmen konnten nicht gespeichert werden: {exc}")
+        print("Abbruch: Es wurde nichts gelöscht.")
         return
 
     deleted_count, error_count = delete_candidates(candidates, excluded_numbers)

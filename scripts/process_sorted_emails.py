@@ -14,7 +14,7 @@ from email_classifier.controller import EmailController
 # Globaler Logger
 logger = logging.getLogger(__name__)
 
-DEBUG = True
+DEBUG = False
 
 def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = "transformer", mode: str = "combined", age_months: int = None) -> None:
     """Startet die Gradio GUI zur Korrektur der Einsortierung mit zwei Tabs.
@@ -507,7 +507,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Verarbeitet sortierte E-Mails und generiert Antworten.")
     parser.add_argument("source_dir", help="Quellordner der E-Mails")
     parser.add_argument("--config", default="config/folders.yaml", help="Pfad zur Konfiguration")
-    parser.add_argument("--debug", action="store_true", default=DEBUG, help="Speichert LLM Prompts (Default: True)")
+    parser.add_argument("--debug", action="store_true", default=DEBUG, help="Speichert LLM-Prompts und extrahierte Mails (Default: False)")
     parser.add_argument("--no-debug", action="store_false", dest="debug", help="Deaktiviert das Speichern von Prompts")
     parser.add_argument("--use-mcp", action="store_true", help="Nutzt den MCP Server für Tools")
     parser.add_argument("--use-cloud", action="store_true", help="Nutzt ein Cloud-LLM")

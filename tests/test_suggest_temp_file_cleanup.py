@@ -2,7 +2,17 @@
 
 from pathlib import Path
 
-from scripts.suggest_temp_file_cleanup import delete_candidates, scan_roots
+from pytest import CaptureFixture
+
+from scripts.suggest_temp_file_cleanup import (
+    DeletionCandidate,
+    delete_candidates,
+    filter_persistent_exclusions,
+    load_persistent_exclusions,
+    print_persistent_exclusions,
+    save_persistent_exclusions,
+    scan_roots,
+)
 
 
 def test_orphaned_folder_summary_file_is_deleted(tmp_path: Path) -> None:
@@ -66,6 +76,39 @@ def test_orphaned_folder_summary_file_is_found_recursively(tmp_path: Path) -> No
     assert orphaned_summary in [candidate.path for candidate in candidates]
 
 
+def test_extracted_email_markdown_with_msg_is_deleted(tmp_path: Path) -> None:
+    """Prüft, dass extrahierte Mail-Markdowns bei vorhandener MSG vorgeschlagen werden.
+
+    Args:
+        tmp_path (Path): Temporärer Testordner.
+
+    Returns:
+        None: Der Test prüft per assert.
+    """
+    email_name = "20261116_234523 - Re_ AW_ Praxisprojekt"
+    msg_file = tmp_path / f"{email_name}.msg"
+    extracted_markdown = tmp_path / f"{email_name}_extracted.md"
+    msg_file.write_text("msg", encoding="utf-8")
+    extracted_markdown.write_text("markdown", encoding="utf-8")
+
+    unmatched_markdown = tmp_path / "20261117_123456 - Ohne Original_extracted.md"
+    unmatched_markdown.write_text("markdown", encoding="utf-8")
+    invalid_name = tmp_path / "Praxisprojekt_extracted.md"
+    invalid_name.write_text("markdown", encoding="utf-8")
+    (tmp_path / "Praxisprojekt.msg").write_text("msg", encoding="utf-8")
+
+    candidates, _ = scan_roots([tmp_path], age_months=4, unnamed_attachment_kb=10)
+    file_candidates = [candidate.path for candidate in candidates if not candidate.is_folder]
+    assert file_candidates == [extracted_markdown]
+
+    deleted_count, error_count = delete_candidates(candidates, set())
+    assert (deleted_count, error_count) == (1, 0)
+    assert not extracted_markdown.exists()
+    assert msg_file.exists()
+    assert unmatched_markdown.exists()
+    assert invalid_name.exists()
+
+
 def test_folder_with_only_generated_md_files_is_deleted(tmp_path: Path) -> None:
     """Prüft, dass Ordner mit ausschließlich .*.md-Dateien vorgeschlagen und gelöscht werden.
 
@@ -102,3 +145,44 @@ def test_folder_with_only_generated_md_files_is_deleted(tmp_path: Path) -> None:
     assert (mixed / ".emails_summary.md").exists()
     assert (with_subfolder / ".emails_summary.md").exists()
     assert not empty.exists()
+
+
+def test_persistent_exclusions_are_saved_loaded_and_filtered(
+    tmp_path: Path,
+    capsys: CaptureFixture[str],
+) -> None:
+    """Prüft das dauerhafte Speichern und Anwenden interaktiver Ausnahmen.
+
+    Args:
+        tmp_path (Path): Temporärer Testordner.
+        capsys: Pytest-Fixture zum Erfassen der Konsolenausgabe.
+
+    Returns:
+        None: Der Test prüft per assert.
+    """
+    exclusions_path = tmp_path / "exclusions.txt"
+    first_candidate = DeletionCandidate(tmp_path / "keep.md", "Test")
+    second_candidate = DeletionCandidate(tmp_path / "delete.md", "Test")
+    candidates = [first_candidate, second_candidate]
+
+    saved_names = save_persistent_exclusions(
+        exclusions_path,
+        candidates,
+        excluded_numbers={1},
+        existing_names={"Already-kept.md"},
+    )
+    assert saved_names == {"Already-kept.md", "keep.md"}
+    assert load_persistent_exclusions(exclusions_path) == saved_names
+
+    print_persistent_exclusions(exclusions_path, saved_names)
+    output = capsys.readouterr().out
+    assert str(exclusions_path) in output
+    assert "Already-kept.md" in output
+    assert "keep.md" in output
+
+    active_candidates, skipped_candidates = filter_persistent_exclusions(
+        candidates,
+        {"KEEP.MD"},
+    )
+    assert active_candidates == [second_candidate]
+    assert skipped_candidates == [first_candidate]
