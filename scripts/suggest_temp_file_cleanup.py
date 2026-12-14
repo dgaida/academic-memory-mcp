@@ -18,6 +18,8 @@ COLLOQUIUM_PATTERN = re.compile(r"^kolloquium.*\.(ics|md)$", re.IGNORECASE)
 ASSESSMENT_PATTERN = re.compile(r"^bewertung.*\.md$", re.IGNORECASE)
 UNNAMED_ATTACHMENT_PATTERN = re.compile(r"^unbenannte\s+anlage.*\.htm$", re.IGNORECASE)
 GENERATED_MD_PATTERN = re.compile(r"^\..+\.md$", re.IGNORECASE)
+ORPHANED_FOLDER_SUMMARY_PATTERN = re.compile(r"^\.(?P<folder_name>.+)_summary\.md$", re.IGNORECASE)
+NON_FOLDER_SUMMARY_NAMES = {"emails", "inbox", "sentitems"}
 ARCHIVE_SUFFIXES = {
     ".7z",
     ".gz",
@@ -166,11 +168,13 @@ def scan_roots(roots: Iterable[Path], age_months: int, unnamed_attachment_kb: in
         print(f"Durchsuche: {root}")
         for folder_path, dir_names, file_names in os.walk(root):
             current_folder = Path(folder_path)
+            folder_is_deletion_candidate = False
             if current_folder != root and not dir_names and not file_names:
                 candidates_by_path.setdefault(
                     _path_key(current_folder.resolve()),
                     DeletionCandidate(path=current_folder, reason="Leerer Ordner", is_folder=True),
                 )
+                folder_is_deletion_candidate = True
             elif current_folder != root and not dir_names and _only_generated_files(file_names):
                 candidates_by_path.setdefault(
                     _path_key(current_folder.resolve()),
@@ -180,16 +184,18 @@ def scan_roots(roots: Iterable[Path], age_months: int, unnamed_attachment_kb: in
                         is_folder=True,
                     ),
                 )
+                folder_is_deletion_candidate = True
             dir_names[:] = [directory_name for directory_name in dir_names if not _should_skip_directory(directory_name)]
             entries = [current_folder / file_name for file_name in file_names]
-            folder_candidates = _find_folder_candidates(
-                current_folder,
-                entries,
-                cutoff_date,
-                max_attachment_bytes,
-            )
-            for candidate in folder_candidates:
-                candidates_by_path.setdefault(_path_key(candidate.path.resolve()), candidate)
+            if not folder_is_deletion_candidate:
+                folder_candidates = _find_folder_candidates(
+                    current_folder,
+                    entries,
+                    cutoff_date,
+                    max_attachment_bytes,
+                )
+                for candidate in folder_candidates:
+                    candidates_by_path.setdefault(_path_key(candidate.path.resolve()), candidate)
 
             for archive_path in _find_archives(entries, cutoff_date):
                 for hint in _find_matching_extracted_folders(archive_path, current_folder):
@@ -293,6 +299,13 @@ def _find_folder_candidates(
                     reason="Kleine unbenannte HTML-Anlage",
                 ),
             )
+        elif _is_orphaned_folder_summary(file_path, folder_path):
+            candidates.append(
+                DeletionCandidate(
+                    path=file_path,
+                    reason="Verwaiste Ordner-Zusammenfassung: zugehöriger Ordner existiert nicht mehr",
+                ),
+            )
 
     return candidates
 
@@ -362,6 +375,26 @@ def _is_small_unnamed_attachment(path: Path, max_attachment_bytes: int) -> bool:
         return path.stat().st_size < max_attachment_bytes
     except OSError:
         return False
+
+
+def _is_orphaned_folder_summary(path: Path, folder_path: Path) -> bool:
+    """Prüft, ob eine Ordner-Zusammenfassung ohne zugehörigen Ordner vorliegt.
+
+    Args:
+        path (Path): Zu prüfender Dateipfad.
+        folder_path (Path): Ordner, in dem die Zusammenfassungsdatei liegt.
+
+    Returns:
+        bool: True, wenn die Datei wie ".<Ordnername>_summary.md" heißt und der Ordner fehlt.
+    """
+    summary_match = ORPHANED_FOLDER_SUMMARY_PATTERN.match(path.name)
+    if not summary_match:
+        return False
+    folder_name = summary_match.group("folder_name")
+    if folder_name.lower() in NON_FOLDER_SUMMARY_NAMES:
+        return False
+    referenced_folder = folder_path / folder_name
+    return not referenced_folder.is_dir()
 
 
 def _find_archives(files: Iterable[Path], cutoff_date: datetime) -> list[Path]:
