@@ -17,12 +17,12 @@ python -m email_classifier.scripts.train /pfad/zu/trainingsdaten --mode combined
 - `--mode`: `tfidf`, `embedding` oder `combined` (Standard: `combined`).  
 - `--method`: `xgboost`, `randomforest` oder `transformer`.  
 - `--model-path`: Optionaler Pfad zum Speichern des Modells.  
-- `--epochs`: Anzahl der Epochen; Standard sind 20 für Ollama-Embeddings und 3 für Hugging-Face-Transformer.
-- `--learning-rate`: Lernrate; Standard sind `1e-3` beziehungsweise `2e-5`.
-- `--dropout-rate`: Dropout-Wahrscheinlichkeit zwischen `0` (inklusive) und `1` (exklusive).
-- `--early-stopping`: Aktiviert Early Stopping anhand des Validierungsverlusts.
-- `--early-stopping-patience`: Erlaubte Epochen ohne Verbesserung (Standard: 3).
-- `--early-stopping-min-delta`: Minimale Verlustverbesserung, die als Fortschritt zählt.
+- `--epochs`: Anzahl der Epochen; Standard sind 20 für Ollama-Embeddings und 3 für Hugging-Face-Transformer.  
+- `--learning-rate`: Lernrate; Standard sind `1e-3` beziehungsweise `2e-5`.  
+- `--dropout-rate`: Dropout-Wahrscheinlichkeit zwischen `0` (inklusive) und `1` (exklusive).  
+- `--early-stopping`: Aktiviert Early Stopping anhand des Validierungsverlusts.  
+- `--early-stopping-patience`: Erlaubte Epochen ohne Verbesserung (Standard: 3).  
+- `--early-stopping-min-delta`: Minimale Verlustverbesserung, die als Fortschritt zählt.  
 
 Unter Windows reicht `train_classifier.bat` alle zusätzlichen Argumente weiter:
 
@@ -48,9 +48,9 @@ python -m email_classifier.scripts.evaluate /pfad/zu/testdaten --mode combined
 
 **Ergebnis:**  
 - Konsolenausgabe des `classification_report`.  
-- Ausgabe der fünf Klassen mit dem kleinsten F1-Wert.
+- Ausgabe der fünf Klassen mit dem kleinsten F1-Wert.  
 - Generierung einer Heatmap der Confusion Matrix als PNG.  
-- Speicherung der Metriken in `test_metrics.md`.
+- Speicherung der Metriken in `test_metrics.md`.  
 
 Bei Ollama-Embedding-Modellen nutzt die Evaluierung denselben persistenten Test-Cache wie die NiceGUI-Analyse. Ist der Cache noch nicht vorhanden, wird er beim Aufruf von `test_classifier.bat` erzeugt. Bei späteren Tests werden vorhandene Embeddings wiederverwendet und nur fehlende oder veränderte Texte neu berechnet.
 

@@ -17,12 +17,12 @@ python -m email_classifier.scripts.train /path/to/train_data --mode combined --m
 - `--mode`: `tfidf`, `embedding`, or `combined` (Default: `combined`).  
 - `--method`: `xgboost`, `randomforest`, or `transformer`.  
 - `--model-path`: Optional path to save the model.  
-- `--epochs`: Number of epochs; defaults to 20 for Ollama embeddings and 3 for Hugging Face transformers.
-- `--learning-rate`: Learning rate; defaults to `1e-3` and `2e-5`, respectively.
-- `--dropout-rate`: Dropout probability from `0` (inclusive) to `1` (exclusive).
-- `--early-stopping`: Enables early stopping based on validation loss.
-- `--early-stopping-patience`: Allowed epochs without improvement (default: 3).
-- `--early-stopping-min-delta`: Minimum loss improvement that counts as progress.
+- `--epochs`: Number of epochs; defaults to 20 for Ollama embeddings and 3 for Hugging Face transformers.  
+- `--learning-rate`: Learning rate; defaults to `1e-3` and `2e-5`, respectively.  
+- `--dropout-rate`: Dropout probability from `0` (inclusive) to `1` (exclusive).  
+- `--early-stopping`: Enables early stopping based on validation loss.  
+- `--early-stopping-patience`: Allowed epochs without improvement (default: 3).  
+- `--early-stopping-min-delta`: Minimum loss improvement that counts as progress.  
 
 On Windows, `train_classifier.bat` forwards all additional arguments:
 
@@ -48,9 +48,9 @@ python -m email_classifier.scripts.evaluate /path/to/test_data --mode combined
 
 **Result:**  
 - Console output of the `classification_report`.  
-- Output of the five classes with the lowest F1 score.
+- Output of the five classes with the lowest F1 score.  
 - Generation of a heatmap of the confusion matrix as PNG.  
-- Storage of metrics in `test_metrics.md`.
+- Storage of metrics in `test_metrics.md`.  
 
 For Ollama embedding models, evaluation uses the same persistent test cache as the NiceGUI analysis. If the cache does not exist yet, running `test_classifier.bat` creates it. Subsequent tests reuse existing embeddings and calculate only missing or changed texts.
 
