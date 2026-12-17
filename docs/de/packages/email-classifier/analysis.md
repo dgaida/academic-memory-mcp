@@ -6,6 +6,8 @@ Werkzeuge zur Analyse des Modells und der Datenverteilung.
 
 Die neue Oberfläche wertet wahlweise den in `config/train_test_folders.yaml` konfigurierten Trainings- oder Testdatensatz mit dem gespeicherten Modell aus. Sie zeigt Accuracy, Precision, Recall und F1 je Klasse, eine interaktive Konfusionsmatrix sowie alle einzelnen E-Mails. Die Tabelle kann auf Fehlklassifikationen und eine tatsächliche Klasse eingeschränkt werden. Ein ausgewählter Datenpunkt zeigt den Modell-Input und lässt sich in Outlook öffnen.
 
+Bei Ollama-Embedding-Modellen verwendet die GUI persistente, getrennte Caches für Trainings- und Testdaten. Für den Trainingsdatensatz wird derselbe modellabhängige Cache wie beim Training verwendet. Der Testdatensatz erhält einen eigenen Cache mit dem Zusatz `_test`. Fehlende oder veränderte Texte werden automatisch ergänzt; vorhandene Embeddings werden nicht erneut berechnet.
+
 **Start unter Windows:**
 
 ```bat

@@ -6,6 +6,8 @@ Tools for analyzing the model and data distribution.
 
 The new interface evaluates either the training or test dataset configured in `config/train_test_folders.yaml` with the saved model. It displays accuracy, precision, recall, and F1 per class, an interactive confusion matrix, and every individual email. The table can be restricted to misclassifications and one actual class. Selecting a data point displays the model input and allows opening the file in Outlook.
 
+For Ollama embedding models, the GUI uses separate persistent caches for training and test data. The training dataset reuses the same model-specific cache as the training process. The test dataset receives its own cache with the `_test` suffix. Missing or changed texts are added automatically while existing embeddings are not recalculated.
+
 **Start on Windows:**
 
 ```bat

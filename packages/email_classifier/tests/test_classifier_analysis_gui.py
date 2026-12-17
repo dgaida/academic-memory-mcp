@@ -1,12 +1,18 @@
 """Tests für die Klassifikator-Auswertung und ihre NiceGUI-Hilfsfunktionen."""
 
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 
-from email_classifier.analysis import DatasetEvaluation, evaluate_dataset
+from email_classifier.analysis import (
+    DatasetEvaluation,
+    evaluate_dataset,
+    get_dataset_embedding_cache_path,
+    predict_texts,
+)
 from email_classifier.scripts.evaluate import get_worst_classes
+from email_classifier.scripts.evaluate import evaluate
 from email_classifier.scripts.train import update_early_stopping
 
 
@@ -104,3 +110,89 @@ def test_update_early_stopping_tracks_improvements() -> None:
     assert unchanged_loss == 0.5
     assert incremented_epochs == 1
     assert unchanged_state is None
+
+
+def test_dataset_embedding_cache_paths_are_separate(tmp_path: Path) -> None:
+    """Prüft kompatiblen Trainingscache und separaten Testcache."""
+    model_path = tmp_path / "email_classifier_transformer.pkl"
+
+    train_cache = get_dataset_embedding_cache_path(
+        model_path,
+        "embeddinggemma-2:270m",
+        "train",
+    )
+    test_cache = get_dataset_embedding_cache_path(
+        model_path,
+        "embeddinggemma-2:270m",
+        "test",
+    )
+
+    assert train_cache.name == (
+        "email_classifier_transformer_embeddinggemma_2_270m_embedding_cache.pkl"
+    )
+    assert test_cache.name == (
+        "email_classifier_transformer_test_embeddinggemma_2_270m_embedding_cache.pkl"
+    )
+    assert train_cache != test_cache
+
+
+def test_predict_texts_uses_persistent_ollama_cache(tmp_path: Path) -> None:
+    """Prüft, dass die Analyse Ollama-Embeddings über den Cache abruft."""
+    classifier = MagicMock()
+    classifier.method = "transformer"
+    classifier.uses_ollama_embeddings = True
+    classifier.classifier = MagicMock()
+    classifier.classifier.to.return_value = classifier.classifier
+    classifier.classifier.return_value = __import__("torch").tensor([[2.0, 1.0]])
+    classifier.get_cached_ollama_embeddings.return_value = np.array(
+        [[0.1, 0.2]],
+        dtype=np.float32,
+    )
+    classifier.label_encoder.inverse_transform.return_value = np.array(["A"])
+    cache_path = tmp_path / "test_cache.pkl"
+
+    predictions, _ = predict_texts(
+        classifier,
+        ["Text"],
+        embedding_cache_path=cache_path,
+    )
+
+    classifier.get_cached_ollama_embeddings.assert_called_once_with(["Text"], cache_path)
+    classifier.get_ollama_embeddings.assert_not_called()
+    assert predictions == ["A"]
+
+
+def test_evaluate_uses_same_test_cache_as_gui(tmp_path: Path) -> None:
+    """Prüft, dass CLI-Evaluierung und GUI denselben Test-Cache verwenden."""
+    model_path = tmp_path / "email_classifier_transformer.pkl"
+    model_path.touch()
+    test_path = tmp_path / "test"
+    test_path.mkdir()
+    classifier = MagicMock()
+    classifier.method = "transformer"
+    classifier.uses_ollama_embeddings = True
+    classifier.embedding_model_name = "embeddinggemma-2:270m"
+    classifier.preprocess_data.return_value = (["Text A"], ["A"])
+    classifier.label_encoder.classes_ = np.array(["A"])
+    expected_cache_path = get_dataset_embedding_cache_path(
+        model_path,
+        classifier.embedding_model_name,
+        "test",
+    )
+
+    with patch(
+        "email_classifier.scripts.evaluate.EmailClassifier",
+        return_value=classifier,
+    ), patch(
+        "email_classifier.scripts.evaluate.predict_texts",
+        return_value=(["A"], np.array([[1.0]])),
+    ) as predict_mock, patch(
+        "email_classifier.scripts.evaluate.plt.savefig"
+    ):
+        evaluate(model_path, test_path)
+
+    predict_mock.assert_called_once_with(
+        classifier,
+        ["Text A"],
+        embedding_cache_path=expected_cache_path,
+    )

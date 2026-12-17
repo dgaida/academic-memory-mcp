@@ -11,7 +11,11 @@ from typing import Any
 import yaml
 from nicegui import run, ui
 
-from email_classifier.analysis import DatasetEvaluation, evaluate_dataset
+from email_classifier.analysis import (
+    DatasetEvaluation,
+    evaluate_dataset,
+    get_dataset_embedding_cache_path,
+)
 from email_classifier.engine import EmailClassifier, resolve_model_path
 from mcp_university.config import get_config
 
@@ -200,11 +204,34 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
         status_label.text = "Modell und E-Mails werden ausgewertet …"
         try:
             selected_path = dataset_paths[dataset_select.value]
+            dataset_kind = "train" if dataset_select.value == "Trainingsdatensatz" else "test"
 
             def perform_evaluation() -> DatasetEvaluation:
+                """Lädt das Modell und wertet den ausgewählten Datensatz mit Cache aus.
+
+                Returns:
+                    Vollständige Auswertung des ausgewählten Datensatzes.
+                """
                 classifier = EmailClassifier()
                 classifier.load(model_path)
-                return evaluate_dataset(classifier, selected_path)
+                embedding_cache_path = (
+                    get_dataset_embedding_cache_path(
+                        model_path,
+                        classifier.embedding_model_name,
+                        dataset_kind,
+                    )
+                    if classifier.method == "transformer" and classifier.uses_ollama_embeddings
+                    else None
+                )
+                if embedding_cache_path is not None:
+                    logger.info(
+                        f"Nutze {dataset_kind}-Embedding-Cache: {embedding_cache_path}"
+                    )
+                return evaluate_dataset(
+                    classifier,
+                    selected_path,
+                    embedding_cache_path=embedding_cache_path,
+                )
 
             evaluation = await run.io_bound(perform_evaluation)
             state["evaluation"] = evaluation

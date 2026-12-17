@@ -32,12 +32,51 @@ class DatasetEvaluation:
     accuracy: float
 
 
-def predict_texts(classifier: EmailClassifier, texts: list[str]) -> tuple[list[str], np.ndarray]:
+def get_dataset_embedding_cache_path(
+    model_path: Path,
+    embedding_model_name: str,
+    dataset_kind: str,
+) -> Path:
+    """Ermittelt den getrennten Embedding-Cache für Training oder Test.
+
+    Der Trainingspfad entspricht dem bereits vom Trainingsskript verwendeten
+    Standardpfad. Für Testdaten wird ein eigener Cache mit dem Zusatz ``test``
+    angelegt, damit beide Datensätze unabhängig aktualisiert werden können.
+
+    Args:
+        model_path: Pfad zur gespeicherten Modelldatei.
+        embedding_model_name: Name des Ollama-Embedding-Modells.
+        dataset_kind: Art des Datensatzes, entweder ``train`` oder ``test``.
+
+    Returns:
+        Modell- und datensatzabhängiger Pfad zur Cache-Datei.
+
+    Raises:
+        ValueError: Wenn eine unbekannte Datensatzart angegeben wurde.
+    """
+    if dataset_kind not in {"train", "test"}:
+        raise ValueError(f"Unbekannte Datensatzart für Embedding-Cache: {dataset_kind}")
+    safe_model_name = "".join(
+        character if character.isalnum() else "_"
+        for character in embedding_model_name
+    ).strip("_")
+    dataset_suffix = "" if dataset_kind == "train" else "_test"
+    return model_path.with_name(
+        f"{model_path.stem}{dataset_suffix}_{safe_model_name}_embedding_cache.pkl"
+    )
+
+
+def predict_texts(
+    classifier: EmailClassifier,
+    texts: list[str],
+    embedding_cache_path: Path | None = None,
+) -> tuple[list[str], np.ndarray]:
     """Klassifiziert mehrere bereits formatierte E-Mail-Texte batchweise.
 
     Args:
         classifier: Geladener und trainierter E-Mail-Klassifikator.
         texts: Formatierte E-Mail-Texte.
+        embedding_cache_path: Optionaler persistenter Cache für Ollama-Embeddings.
 
     Returns:
         Tuple aus vorhergesagten Klassenlabels und Wahrscheinlichkeitsmatrix.
@@ -53,7 +92,11 @@ def predict_texts(classifier: EmailClassifier, texts: list[str]) -> tuple[list[s
         logits_batches = []
         with torch.no_grad():
             if isinstance(classifier.classifier, OllamaEmbeddingClassifier) or classifier.uses_ollama_embeddings:
-                embeddings = classifier.get_ollama_embeddings(texts)
+                embeddings = (
+                    classifier.get_cached_ollama_embeddings(texts, embedding_cache_path)
+                    if embedding_cache_path is not None
+                    else classifier.get_ollama_embeddings(texts)
+                )
                 loader = DataLoader(
                     TensorDataset(torch.tensor(embeddings, dtype=torch.float32)),
                     batch_size=32,
@@ -86,12 +129,17 @@ def predict_texts(classifier: EmailClassifier, texts: list[str]) -> tuple[list[s
     return predictions, np.asarray(probabilities)
 
 
-def evaluate_dataset(classifier: EmailClassifier, dataset_path: Path) -> DatasetEvaluation:
+def evaluate_dataset(
+    classifier: EmailClassifier,
+    dataset_path: Path,
+    embedding_cache_path: Path | None = None,
+) -> DatasetEvaluation:
     """Wertet alle lesbaren MSG-Dateien eines Trainings- oder Testdatensatzes aus.
 
     Args:
         classifier: Geladener und trainierter E-Mail-Klassifikator.
         dataset_path: Verzeichnis mit einem Unterordner je tatsächlicher Klasse.
+        embedding_cache_path: Optionaler persistenter Cache für Ollama-Embeddings.
 
     Returns:
         Vollständige Datensatz-Auswertung für Konsole oder GUI.
@@ -103,7 +151,11 @@ def evaluate_dataset(classifier: EmailClassifier, dataset_path: Path) -> Dataset
     if not texts:
         raise ValueError(f"Keine lesbaren MSG-Dateien in {dataset_path} gefunden.")
 
-    predicted_labels, probabilities = predict_texts(classifier, texts)
+    predicted_labels, probabilities = predict_texts(
+        classifier,
+        texts,
+        embedding_cache_path=embedding_cache_path,
+    )
     class_names = [str(class_name) for class_name in classifier.label_encoder.classes_]
     report = classification_report(
         actual_labels,

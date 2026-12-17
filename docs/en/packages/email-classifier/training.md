@@ -52,6 +52,8 @@ python -m email_classifier.scripts.evaluate /path/to/test_data --mode combined
 - Generation of a heatmap of the confusion matrix as PNG.  
 - Storage of metrics in `test_metrics.md`.
 
+For Ollama embedding models, evaluation uses the same persistent test cache as the NiceGUI analysis. If the cache does not exist yet, running `test_classifier.bat` creates it. Subsequent tests reuse existing embeddings and calculate only missing or changed texts.
+
 ## Feature Modeling (Feature Extraction)
 
 The `EmailClassifier` supports three different modes for feature extraction.

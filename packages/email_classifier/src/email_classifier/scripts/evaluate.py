@@ -7,16 +7,15 @@ from sklearn.metrics import accuracy_score, confusion_matrix, classification_rep
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
-import torch
-import numpy as np
-from torch.utils.data import DataLoader, TensorDataset
 
+from email_classifier.analysis import (
+    get_dataset_embedding_cache_path,
+    predict_texts,
+)
 from email_classifier.engine import (
     EmailClassifier,
-    OllamaEmbeddingClassifier,
     resolve_model_path,
 )
-from mcp_university.utils.torch_utils import get_device
 
 # Logging konfigurieren
 logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
@@ -117,47 +116,21 @@ def evaluate(model_path: Path, test_dir: Path) -> None:
 
     logger.info(f"{len(texts)} Test-E-Mails geladen. Starte Vorhersage...")
 
-    # Vorhersagen
-    if classifier.method == 'transformer':
-        device = get_device()
-        classifier.classifier.to(device)
-        classifier.classifier.eval()
-        y_pred_idx = []
-        with torch.no_grad():
-            if isinstance(classifier.classifier, OllamaEmbeddingClassifier) or classifier.uses_ollama_embeddings:
-                logger.info(f'Erzeuge Ollama-Embeddings für {len(texts)} Texte zur Evaluierung...')
-                embeddings = classifier.get_ollama_embeddings(texts)
-                dataset = TensorDataset(torch.tensor(embeddings, dtype=torch.float32))
-                loader = DataLoader(dataset, batch_size=32)
-                num_batches = len(loader)
-                logger.info(f'Starte Batch-Vorhersage ({num_batches} Batches)...')
-                for i, (batch_embeddings,) in enumerate(loader):
-                    outputs = classifier.classifier(batch_embeddings.to(device))
-                    preds = torch.argmax(outputs, dim=1)
-                    y_pred_idx.extend(preds.cpu().numpy())
-                    if (i + 1) % 10 == 0 or (i + 1) == num_batches:
-                        logger.info(f'Evaluierung: Batch {i + 1}/{num_batches} verarbeitet.')
-            else:
-                # Batchweise Verarbeitung für Evaluierung
-                logger.info(f'Tokenisiere {len(texts)} Texte für die Evaluierung...')
-                encodings = classifier.tokenizer(texts, truncation=True, padding=True, max_length=512, return_tensors='pt')
-                dataset = TensorDataset(encodings['input_ids'], encodings['attention_mask'])
-                loader = DataLoader(dataset, batch_size=8)
-                num_batches = len(loader)
-                logger.info(f'Starte Batch-Vorhersage ({num_batches} Batches)...')
-                for i, batch in enumerate(loader):
-                    ids, mask = [t.to(device) for t in batch]
-                    outputs = classifier.classifier(ids, mask)
-                    preds = torch.argmax(outputs, dim=1)
-                    y_pred_idx.extend(preds.cpu().numpy())
-                    if (i + 1) % 10 == 0 or (i + 1) == num_batches:
-                        logger.info(f'Evaluierung: Batch {i + 1}/{num_batches} verarbeitet.')
-        y_pred_idx = np.array(y_pred_idx)
-    else:
-        # Merkmale extrahieren für klassische Modelle
-        X = classifier.get_features(texts, train=False)
-        y_pred_idx = classifier.classifier.predict(X)
-    y_pred = [str(val) for val in classifier.label_encoder.inverse_transform(y_pred_idx.astype(int))]
+    embedding_cache_path = None
+    if classifier.method == "transformer" and classifier.uses_ollama_embeddings:
+        embedding_cache_path = get_dataset_embedding_cache_path(
+            model_path,
+            classifier.embedding_model_name,
+            "test",
+        )
+        logger.info(f"Nutze Test-Embedding-Cache unter {embedding_cache_path}.")
+
+    # Vorhersagen; Ollama-Embeddings werden aus demselben Test-Cache wie in der GUI geladen.
+    y_pred, _ = predict_texts(
+        classifier,
+        texts,
+        embedding_cache_path=embedding_cache_path,
+    )
 
     # Metriken berechnen
     accuracy = accuracy_score(y_true, y_pred)
