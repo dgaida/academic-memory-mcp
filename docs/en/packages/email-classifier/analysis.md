@@ -2,6 +2,26 @@
 
 Tools for analyzing the model and data distribution.
 
+## Interactive Dataset Analysis with NiceGUI
+
+The new interface evaluates either the training or test dataset configured in `config/train_test_folders.yaml` with the saved model. It displays accuracy, precision, recall, and F1 per class, an interactive confusion matrix, and every individual email. The table can be restricted to misclassifications and one actual class. Selecting a data point displays the model input and allows opening the file in Outlook.
+
+**Start on Windows:**
+
+```bat
+classifier_analysis_gui.bat
+```
+
+**Alternative start and model selection:**
+
+```bash
+python scripts/classifier_analysis_gui_nicegui.py --model-path data/email_classifier.pkl --method transformer
+```
+
+By default, the application runs at <http://127.0.0.1:8091>.
+
+---
+
 ## XAI Analysis (`xai_analysis.py`)
 
 Uses SHAP (SHapley Additive exPlanations) to explain which words influenced the model's decision the most.

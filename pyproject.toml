@@ -35,6 +35,7 @@ dependencies = [
     "tabulate",
     "xgboost",
     "gradio",
+    "nicegui",
     "shap",
     "pytest-asyncio",
     "crawl4ai",

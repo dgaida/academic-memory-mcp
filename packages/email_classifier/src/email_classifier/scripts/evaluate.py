@@ -22,6 +22,74 @@ from mcp_university.utils.torch_utils import get_device
 logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
 logger = logging.getLogger(__name__)
 
+
+def get_worst_classes(
+    y_true: list[str],
+    y_pred: list[str],
+    class_names: list[str],
+    limit: int = 5,
+) -> list[dict]:
+    """Ermittelt die Klassen mit dem kleinsten F1-Wert.
+
+    Args:
+        y_true: Tatsächliche Klassenlabels.
+        y_pred: Vorhergesagte Klassenlabels.
+        class_names: Klassen, die in die Auswertung einfließen sollen.
+        limit: Maximale Anzahl zurückgegebener Klassen.
+
+    Returns:
+        Nach F1-Wert, Recall und Precision aufsteigend sortierte Klassenmetriken.
+    """
+    report = classification_report(
+        y_true,
+        y_pred,
+        labels=class_names,
+        output_dict=True,
+        zero_division=0,
+    )
+    class_metrics = [
+        {
+            "class_name": class_name,
+            "precision": float(report[class_name]["precision"]),
+            "recall": float(report[class_name]["recall"]),
+            "f1_score": float(report[class_name]["f1-score"]),
+            "support": int(report[class_name]["support"]),
+        }
+        for class_name in class_names
+        if int(report[class_name]["support"]) > 0
+    ]
+    return sorted(
+        class_metrics,
+        key=lambda metrics: (
+            metrics["f1_score"],
+            metrics["recall"],
+            metrics["precision"],
+            metrics["class_name"],
+        ),
+    )[:limit]
+
+
+def print_worst_classes(worst_classes: list[dict]) -> None:
+    """Gibt die schwächsten Klassen tabellarisch auf der Konsole aus.
+
+    Args:
+        worst_classes: Von :func:`get_worst_classes` erzeugte Klassenmetriken.
+
+    Returns:
+        None.
+    """
+    print("\n5 KLASSEN MIT DEN SCHWÄCHSTEN TESTERGEBNISSEN (nach F1-Wert)")
+    print("-" * 78)
+    print(f"{'Klasse':<38} {'Precision':>9} {'Recall':>9} {'F1':>9} {'Anzahl':>8}")
+    for metrics in worst_classes:
+        print(
+            f"{metrics['class_name']:<38} "
+            f"{metrics['precision']:>8.2%} "
+            f"{metrics['recall']:>8.2%} "
+            f"{metrics['f1_score']:>8.2%} "
+            f"{metrics['support']:>8}"
+        )
+
 def evaluate(model_path: Path, test_dir: Path) -> None:
     """Evaluiert das Modell auf Testdaten.
 
@@ -107,6 +175,13 @@ def evaluate(model_path: Path, test_dir: Path) -> None:
     print("\nKonfusionsmatrix:")
     cm_df = pd.DataFrame(cm, index=classifier.label_encoder.classes_, columns=classifier.label_encoder.classes_)
     print(cm_df)
+    print_worst_classes(
+        get_worst_classes(
+            y_true,
+            y_pred,
+            [str(class_name) for class_name in classifier.label_encoder.classes_],
+        )
+    )
     print("="*30 + "\n")
 
     # 1. Konfusionsmatrix plotten und speichern

@@ -384,6 +384,39 @@ class EmailClassifier:
             text = self._extract_text(file_path)
             return text if text else ""
 
+    def preprocess_data_with_paths(
+        self,
+        root_dir: Union[str, Path],
+    ) -> Tuple[List[str], List[str], List[Path]]:
+        """Liest E-Mails einschließlich ihrer Quelldateien aus einer Ordnerstruktur ein.
+
+        Args:
+            root_dir: Wurzelverzeichnis mit Unterordnern für jede Klasse.
+
+        Returns:
+            Tuple aus formatierten Texten, Klassenlabels und Quelldateipfaden.
+        """
+        root_path = Path(root_dir)
+        texts = []
+        labels = []
+        file_paths = []
+
+        for class_dir in sorted(root_path.iterdir()):
+            if class_dir.is_dir():
+                label = class_dir.name
+                for file_path in sorted(class_dir.rglob("*.msg")):
+                    if self.method == "transformer":
+                        text = self._format_transformer_input(file_path)
+                    else:
+                        text = self._extract_text(file_path)
+
+                    if text:
+                        texts.append(text)
+                        labels.append(label)
+                        file_paths.append(file_path)
+
+        return texts, labels, file_paths
+
     def preprocess_data(self, root_dir: Union[str, Path]) -> Tuple[List[str], List[str]]:
         """Liest E-Mails aus Ordnerstrukturen ein.
 
@@ -395,23 +428,7 @@ class EmailClassifier:
         Returns:
             Tuple aus Texten und Labels.
         """
-        root_path = Path(root_dir)
-        texts = []
-        labels = []
-
-        for class_dir in root_path.iterdir():
-            if class_dir.is_dir():
-                label = class_dir.name
-                for file_path in class_dir.rglob("*.msg"):
-                    if self.method == "transformer":
-                        text = self._format_transformer_input(file_path)
-                    else:
-                        text = self._extract_text(file_path)
-
-                    if text:
-                        texts.append(text)
-                        labels.append(label)
-
+        texts, labels, _ = self.preprocess_data_with_paths(root_dir)
         return texts, labels
 
     def get_features(self, texts: List[str], train: bool = False) -> np.ndarray:
@@ -568,6 +585,7 @@ class EmailClassifier:
                 "model_name": self.embedding_model_name,
                 "num_classes": len(self.label_encoder.classes_),
                 "backbone_type": "ollama" if is_ollama_head else "huggingface",
+                "dropout_rate": self.classifier.dropout.p,
             }
             if is_ollama_head:
                 config_data["embedding_dim"] = self.classifier.embedding_dim
@@ -634,6 +652,7 @@ class EmailClassifier:
                 self.classifier = OllamaEmbeddingClassifier(
                     embedding_dim=embedding_dim,
                     num_classes=c_data["config"]["num_classes"],
+                    dropout_rate=c_data["config"].get("dropout_rate", 0.3),
                 )
                 incompatible_keys = self.classifier.load_state_dict(c_data["state_dict"], strict=False)
                 if incompatible_keys.missing_keys:
@@ -675,7 +694,8 @@ class EmailClassifier:
                 self.classifier = EmailTransformerClassifier(
                     saved_model_name,
                     c_data["config"]["num_classes"],
-                    token=os.environ.get("HF_TOKEN")
+                    token=os.environ.get("HF_TOKEN"),
+                    dropout_rate=c_data["config"].get("dropout_rate", 0.1),
                 )
 
                 try:
@@ -738,17 +758,24 @@ class OllamaEmbeddingClassifier(nn.Module):
 class EmailTransformerClassifier(nn.Module):
     """Transformer-basiertes Modell zur E-Mail-Klassifizierung."""
 
-    def __init__(self, model_name: str, num_classes: int, token: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        model_name: str,
+        num_classes: int,
+        token: Optional[str] = None,
+        dropout_rate: float = 0.1,
+    ) -> None:
         """Initialisiert das Transformer-Modell.
 
         Args:
             model_name (str): Name des Modells.
             num_classes (int): Anzahl der Klassen.
             token (Optional[str]): HuggingFace Token.
+            dropout_rate (float): Dropout-Wahrscheinlichkeit vor dem Klassifikations-Layer.
         """
         super().__init__()
         self.transformer = AutoModel.from_pretrained(model_name, token=token)
-        self.dropout = nn.Dropout(0.1)
+        self.dropout = nn.Dropout(dropout_rate)
         self.classifier = nn.Linear(self.transformer.config.hidden_size, num_classes)
 
     def forward(self, input_ids, attention_mask) -> torch.Tensor:

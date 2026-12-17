@@ -17,6 +17,18 @@ python -m email_classifier.scripts.train /pfad/zu/trainingsdaten --mode combined
 - `--mode`: `tfidf`, `embedding` oder `combined` (Standard: `combined`).  
 - `--method`: `xgboost`, `randomforest` oder `transformer`.  
 - `--model-path`: Optionaler Pfad zum Speichern des Modells.  
+- `--epochs`: Anzahl der Epochen; Standard sind 20 für Ollama-Embeddings und 3 für Hugging-Face-Transformer.
+- `--learning-rate`: Lernrate; Standard sind `1e-3` beziehungsweise `2e-5`.
+- `--dropout-rate`: Dropout-Wahrscheinlichkeit zwischen `0` (inklusive) und `1` (exklusive).
+- `--early-stopping`: Aktiviert Early Stopping anhand des Validierungsverlusts.
+- `--early-stopping-patience`: Erlaubte Epochen ohne Verbesserung (Standard: 3).
+- `--early-stopping-min-delta`: Minimale Verlustverbesserung, die als Fortschritt zählt.
+
+Unter Windows reicht `train_classifier.bat` alle zusätzlichen Argumente weiter:
+
+```bat
+train_classifier.bat --epochs 30 --learning-rate 0.0005 --dropout-rate 0.2 --early-stopping --early-stopping-patience 4
+```
 
 #### Wichtiger Hinweis zum Transformer-Modell:
 Neben den klassischen Machine-Learning-Methoden (`xgboost`, `randomforest`) wird auch die Methode `transformer` unterstützt, die eine PyTorch-basierte feingetunte Transformer-Architektur trainiert. Details zu Aufbau, Datenfluss und Funktionsweise dieses Deep-Learning-Klassifikators finden Sie in der Dokumentation zur [Neuronalen Netzarchitektur](nn_architecture.md).
@@ -36,8 +48,9 @@ python -m email_classifier.scripts.evaluate /pfad/zu/testdaten --mode combined
 
 **Ergebnis:**  
 - Konsolenausgabe des `classification_report`.  
+- Ausgabe der fünf Klassen mit dem kleinsten F1-Wert.
 - Generierung einer Heatmap der Confusion Matrix als PNG.  
-- Speicherung der Metriken in `metrics.json`.  
+- Speicherung der Metriken in `test_metrics.md`.
 
 ## Feature-Modellierung (Merkmalsextraktion)
 

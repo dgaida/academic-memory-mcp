@@ -19,10 +19,35 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 import torch
+import copy
 
 # Logging konfigurieren
 logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
 logger = logging.getLogger(__name__)
+
+
+def update_early_stopping(
+    validation_loss: float,
+    best_validation_loss: float,
+    epochs_without_improvement: int,
+    model: torch.nn.Module,
+    minimum_delta: float,
+) -> tuple[float, int, dict | None]:
+    """Aktualisiert den Zustand für Early Stopping.
+
+    Args:
+        validation_loss: Aktueller mittlerer Validierungsverlust.
+        best_validation_loss: Bisher kleinster Validierungsverlust.
+        epochs_without_improvement: Epochen seit der letzten Verbesserung.
+        model: Trainiertes PyTorch-Modell.
+        minimum_delta: Minimale Verringerung, die als Verbesserung gilt.
+
+    Returns:
+        Tuple aus bestem Verlust, neuem Zähler und optional kopierten Modellgewichten.
+    """
+    if validation_loss < best_validation_loss - minimum_delta:
+        return validation_loss, 0, copy.deepcopy(model.state_dict())
+    return best_validation_loss, epochs_without_improvement + 1, None
 
 
 def get_default_embedding_cache_path(model_file: Path, embedding_model_name: str) -> Path:
@@ -188,8 +213,71 @@ def main() -> None:
         action="store_true",
         help="Deaktiviert den persistenten Ollama-Embedding-Cache für diesen Trainingslauf."
     )
+    parser.add_argument(
+        "--epochs",
+        type=int,
+        default=None,
+        help="Anzahl der Epochen (Standard: 20 für Ollama-Embeddings, sonst 3).",
+    )
+    parser.add_argument(
+        "--learning-rate",
+        type=float,
+        default=None,
+        help="Lernrate (Standard: 1e-3 für Ollama-Embeddings, sonst 2e-5).",
+    )
+    parser.add_argument(
+        "--dropout-rate",
+        type=float,
+        default=None,
+        help="Dropout-Rate zwischen 0 und kleiner 1 (Standard: 0.3 bzw. 0.1).",
+    )
+    parser.add_argument(
+        "--early-stopping",
+        action="store_true",
+        help="Beendet das Training, wenn sich der Validierungsverlust nicht mehr verbessert.",
+    )
+    parser.add_argument(
+        "--early-stopping-patience",
+        type=int,
+        default=3,
+        help="Epochen ohne Verbesserung vor dem Early Stopping (Standard: 3).",
+    )
+    parser.add_argument(
+        "--early-stopping-min-delta",
+        type=float,
+        default=0.0,
+        help="Minimale Verbesserung des Validierungsverlusts (Standard: 0.0).",
+    )
 
     args = parser.parse_args()
+
+    epochs = getattr(args, "epochs", None)
+    learning_rate_argument = getattr(args, "learning_rate", None)
+    dropout_rate = getattr(args, "dropout_rate", None)
+    early_stopping = getattr(args, "early_stopping", False)
+    early_stopping_patience = getattr(args, "early_stopping_patience", 3)
+    early_stopping_min_delta = getattr(args, "early_stopping_min_delta", 0.0)
+    if not isinstance(epochs, (int, type(None))):
+        epochs = None
+    if not isinstance(learning_rate_argument, (int, float, type(None))):
+        learning_rate_argument = None
+    if not isinstance(dropout_rate, (int, float, type(None))):
+        dropout_rate = None
+    if not isinstance(early_stopping, bool):
+        early_stopping = False
+    if not isinstance(early_stopping_patience, int):
+        early_stopping_patience = 3
+    if not isinstance(early_stopping_min_delta, (int, float)):
+        early_stopping_min_delta = 0.0
+
+    if epochs is not None and epochs < 1:
+        parser.error("--epochs muss mindestens 1 sein.")
+    if learning_rate_argument is not None and learning_rate_argument <= 0:
+        parser.error("--learning-rate muss größer als 0 sein.")
+    if dropout_rate is not None and not 0 <= dropout_rate < 1:
+        parser.error("--dropout-rate muss zwischen 0 (inklusive) und 1 (exklusive) liegen.")
+    if early_stopping_patience < 1:
+        parser.error("--early-stopping-patience muss mindestens 1 sein.")
 
     data_path = Path(args.data_dir)
     if not data_path.exists():
@@ -305,6 +393,7 @@ def main() -> None:
                     classifier.classifier = OllamaEmbeddingClassifier(
                         embedding_dim=embedding_dim,
                         num_classes=num_classes,
+                        dropout_rate=dropout_rate if dropout_rate is not None else 0.3,
                     ).to(device)
                     classifier.embedding_model_name = args.embedding_model
                     classifier.tokenizer = None
@@ -321,10 +410,16 @@ def main() -> None:
                 )
                 loader_val = DataLoader(dataset_val, batch_size=32)
 
-                num_epochs = 20
+                num_epochs = epochs if epochs is not None else 20
                 num_batches = len(loader_train)
-                optimizer = torch.optim.AdamW(classifier.classifier.parameters(), lr=1e-3)
+                learning_rate = learning_rate_argument if learning_rate_argument is not None else 1e-3
+                if dropout_rate is not None and classifier.is_trained:
+                    classifier.classifier.dropout.p = dropout_rate
+                optimizer = torch.optim.AdamW(classifier.classifier.parameters(), lr=learning_rate)
                 criterion = torch.nn.CrossEntropyLoss()
+                best_validation_loss = float("inf")
+                epochs_without_improvement = 0
+                best_model_state = None
 
                 for epoch in range(num_epochs):
                     classifier.classifier.train()
@@ -351,6 +446,22 @@ def main() -> None:
                         f"Epoche {epoch+1}/{num_epochs} abgeschlossen. "
                         f"Train Loss: {avg_train_loss:.4f}, Val Loss: {avg_val_loss:.4f}"
                     )
+                    if early_stopping:
+                        best_validation_loss, epochs_without_improvement, improved_state = update_early_stopping(
+                            avg_val_loss,
+                            best_validation_loss,
+                            epochs_without_improvement,
+                            classifier.classifier,
+                            early_stopping_min_delta,
+                        )
+                        if improved_state is not None:
+                            best_model_state = improved_state
+                        elif epochs_without_improvement >= early_stopping_patience:
+                            logger.info(f"Early Stopping nach Epoche {epoch + 1}; beste Gewichte werden wiederhergestellt.")
+                            break
+
+                if early_stopping and best_model_state is not None:
+                    classifier.classifier.load_state_dict(best_model_state)
 
                 classifier.is_trained = True
                 cv_results = None
@@ -367,7 +478,8 @@ def main() -> None:
                     classifier.classifier = EmailTransformerClassifier(
                         args.embedding_model,
                         num_classes,
-                        token=os.environ.get("HF_TOKEN")
+                        token=os.environ.get("HF_TOKEN"),
+                        dropout_rate=dropout_rate if dropout_rate is not None else 0.1,
                     ).to(device)
                     classifier.embedding_model_name = args.embedding_model
                     from transformers import AutoTokenizer
@@ -389,12 +501,19 @@ def main() -> None:
                 loader_val = DataLoader(dataset_val, batch_size=8)
 
                 num_batches = len(loader_train)
-                optimizer = torch.optim.AdamW(classifier.classifier.parameters(), lr=2e-5)
+                num_epochs = epochs if epochs is not None else 3
+                learning_rate = learning_rate_argument if learning_rate_argument is not None else 2e-5
+                if dropout_rate is not None and classifier.is_trained:
+                    classifier.classifier.dropout.p = dropout_rate
+                optimizer = torch.optim.AdamW(classifier.classifier.parameters(), lr=learning_rate)
                 criterion = torch.nn.CrossEntropyLoss()
+                best_validation_loss = float("inf")
+                epochs_without_improvement = 0
+                best_model_state = None
 
-                for epoch in range(3): # 3 Epochen als Standard
+                for epoch in range(num_epochs):
                     classifier.classifier.train()
-                    logger.info(f"Starte Epoche {epoch+1}/3...")
+                    logger.info(f"Starte Epoche {epoch+1}/{num_epochs}...")
                     total_train_loss = 0
                     for i, batch in enumerate(loader_train):
                         optimizer.zero_grad()
@@ -407,7 +526,7 @@ def main() -> None:
 
                         if (i + 1) % 10 == 0 or (i + 1) == num_batches:
                             current_avg_loss = total_train_loss / (i + 1)
-                            logger.info(f"Epoche {epoch+1}/3, Batch {i+1}/{num_batches}, Train Loss: {current_avg_loss:.4f}")
+                            logger.info(f"Epoche {epoch+1}/{num_epochs}, Batch {i+1}/{num_batches}, Train Loss: {current_avg_loss:.4f}")
 
                     # Validation Loss am Ende der Epoche
                     classifier.classifier.eval()
@@ -421,7 +540,23 @@ def main() -> None:
 
                     avg_train_loss = total_train_loss / num_batches
                     avg_val_loss = total_val_loss / len(loader_val)
-                    logger.info(f"Epoche {epoch+1}/3 abgeschlossen. Train Loss: {avg_train_loss:.4f}, Val Loss: {avg_val_loss:.4f}")
+                    logger.info(f"Epoche {epoch+1}/{num_epochs} abgeschlossen. Train Loss: {avg_train_loss:.4f}, Val Loss: {avg_val_loss:.4f}")
+                    if early_stopping:
+                        best_validation_loss, epochs_without_improvement, improved_state = update_early_stopping(
+                            avg_val_loss,
+                            best_validation_loss,
+                            epochs_without_improvement,
+                            classifier.classifier,
+                            early_stopping_min_delta,
+                        )
+                        if improved_state is not None:
+                            best_model_state = improved_state
+                        elif epochs_without_improvement >= early_stopping_patience:
+                            logger.info(f"Early Stopping nach Epoche {epoch + 1}; beste Gewichte werden wiederhergestellt.")
+                            break
+
+                if early_stopping and best_model_state is not None:
+                    classifier.classifier.load_state_dict(best_model_state)
 
                 classifier.is_trained = True
                 cv_results = None # Keine CV für Transformer in diesem einfachen Loop
