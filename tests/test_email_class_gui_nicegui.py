@@ -253,7 +253,8 @@ async def test_search_functionality(tmp_path: Path) -> None:
             "from_name": "Student",
             "subject": "Frage zur Klausur",
             "path": "/path/inbox.eml",
-            "folder": "Inbox"
+            "folder": "Inbox",
+            "email_class": "Klausur",
         },
         {
             "date": "2026-11-21T11:00:00",
@@ -273,8 +274,47 @@ async def test_search_functionality(tmp_path: Path) -> None:
 
         assert len(app.search_inbox_table.rows) == 1
         assert app.search_inbox_table.rows[0]["subject"] == "Frage zur Klausur"
+        assert app.search_inbox_table.rows[0]["email_class"] == "Klausur"
         assert len(app.search_sent_table.rows) == 1
         assert app.search_sent_table.rows[0]["subject"] == "Antwort Klausur"
+
+
+@pytest.mark.asyncio
+async def test_search_email_details_display_email_class(tmp_path: Path) -> None:
+    """Testet die Klassenanzeige neben den Aktionsbuttons der Schnellsuche.
+
+    Args:
+        tmp_path (Path): Temporärer Pfad für die Test-E-Mail.
+    """
+    email_path = tmp_path / "mail.eml"
+    email_path.write_text("Test", encoding="utf-8")
+    app = EmailClassApp()
+    app.status_label = MagicMock()
+    app.tab3_viewer_title = MagicMock()
+    app.tab3_viewer_meta = MagicMock()
+    app.tab3_viewer_body = MagicMock()
+    app.tab3_class_label = MagicMock()
+    app.tab3_btn_outlook = MagicMock()
+    app.tab3_btn_explorer = MagicMock()
+
+    mock_parser = MagicMock()
+    mock_parser.get_email_details.return_value = {
+        "subject": "Frage zur Klausur",
+        "from_name": "Student",
+        "from_email": "student@th-koeln.de",
+        "date": "2026-11-20T10:00:00",
+        "body": "Testnachricht",
+        "to": [],
+    }
+
+    with patch.object(GUITools, "parser", return_value=mock_parser):
+        await app.display_email_details(
+            {"path": str(email_path), "email_class": "Klausur"},
+            tab=3,
+        )
+
+    app.tab3_class_label.set_text.assert_called_once_with("E-Mail-Klasse: Klausur")
+    app.tab3_class_label.set_visibility.assert_called_once_with(True)
 
 
 def test_format_steckbrief_markdown_preserves_underscores_and_backslashes() -> None:

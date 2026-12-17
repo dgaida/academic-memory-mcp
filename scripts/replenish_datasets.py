@@ -118,7 +118,7 @@ def process_dataset(
     n: int,
     parser: MailParser,
     min_age_days: int,
-) -> None:
+) -> Dict[str, int]:
     """Verarbeitet einen Datensatz (Train oder Test) und füllt ihn auf.
 
     Args:
@@ -127,12 +127,17 @@ def process_dataset(
         n: Mindestanzahl an E-Mails pro Ordner.
         parser: Eine Instanz von MailParser.
         min_age_days: Mindestalter der zu verschiebenden E-Mails in Tagen.
+
+    Returns:
+        Dict[str, int]: Anzahl der verschobenen E-Mails je Klasse. Klassen ohne
+        verschobene E-Mails sind nicht enthalten.
     """
     if not dataset_path.exists():
         logger.warning(f"Datensatz-Pfad {dataset_path} existiert nicht.")
-        return
+        return {}
 
     logger.info(f"Verarbeite Datensatz: {dataset_path}")
+    moved_by_class: Dict[str, int] = {}
 
     for class_name, source_base_path_str in class_paths.items():
         class_dir = dataset_path / class_name
@@ -176,6 +181,7 @@ def process_dataset(
                                 logger.info(f"Verschiebe {email_file} nach {target_dir}")
                                 shutil.move(str(email_file), str(dest))
                                 moved_count += 1
+                                moved_by_class[class_name] = moved_by_class.get(class_name, 0) + 1
                             else:
                                 logger.debug(f"Datei {email_file.name} existiert bereits im Ziel, überspringe.")
 
@@ -186,6 +192,29 @@ def process_dataset(
                 logger.info(f"Abgeschlossen {target_dir}: {count_after} E-Mails insgesamt (verschoben {moved_count}).")
             else:
                 logger.info(f"{target_dir} hat bereits genug E-Mails ({count_before} >= {n}).")
+
+    return moved_by_class
+
+
+def print_move_summary(train_summary: Dict[str, int], test_summary: Dict[str, int]) -> None:
+    """Gibt die Verschiebeübersicht getrennt nach Train und Test aus.
+
+    Args:
+        train_summary: Anzahl der verschobenen E-Mails je Trainingsklasse.
+        test_summary: Anzahl der verschobenen E-Mails je Testklasse.
+
+    Returns:
+        None.
+    """
+    print("\nÜbersicht der verschobenen Dateien:")
+    for dataset_name, summary in (("Train", train_summary), ("Test", test_summary)):
+        print(f"{dataset_name}:")
+        moved_classes = {class_name: count for class_name, count in summary.items() if count > 0}
+        if not moved_classes:
+            print("  Keine Dateien verschoben.")
+            continue
+        for class_name, moved_count in sorted(moved_classes.items()):
+            print(f"  {class_name}: {moved_count}")
 
 
 def main() -> None:
@@ -222,8 +251,9 @@ def main() -> None:
 
     mail_parser = MailParser()
 
-    process_dataset(train_path, class_paths, args.n, mail_parser, args.min_age_days)
-    process_dataset(test_path, class_paths, args.n, mail_parser, args.min_age_days)
+    train_summary = process_dataset(train_path, class_paths, args.n, mail_parser, args.min_age_days)
+    test_summary = process_dataset(test_path, class_paths, args.n, mail_parser, args.min_age_days)
+    print_move_summary(train_summary, test_summary)
 
 
 if __name__ == "__main__":

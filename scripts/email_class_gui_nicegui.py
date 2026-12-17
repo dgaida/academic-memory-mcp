@@ -1048,6 +1048,7 @@ class EmailClassApp:
         self.tab3_viewer_title: Optional[ui.label] = None
         self.tab3_viewer_meta: Optional[ui.markdown] = None
         self.tab3_viewer_body: Optional[ui.markdown] = None
+        self.tab3_class_label: Optional[ui.label] = None
         self.tab3_btn_outlook: Optional[ui.button] = None
         self.tab3_btn_explorer: Optional[ui.button] = None
 
@@ -1375,6 +1376,12 @@ class EmailClassApp:
                     with ui.row().classes('w-full items-center justify-between pb-2 border-b'):
                         self.tab3_viewer_title = ui.label('E-Mail-Vorschau').classes('text-base font-bold text-slate-800')
                         with ui.row().classes('gap-2'):
+                            self.tab3_class_label = ui.label('').classes(
+                                'text-xs font-semibold text-blue-800 bg-blue-100 '
+                                'border border-blue-200 rounded px-2 py-1'
+                            )
+                            self.tab3_class_label.set_visibility(False)
+
                             self.tab3_btn_outlook = ui.button(
                                 'In Outlook öffnen',
                                 icon='open_in_new',
@@ -1803,16 +1810,22 @@ class EmailClassApp:
         if self.status_label:
             self.status_label.set_text(f"Suche nach '{query}'...")
 
-        results = await run.io_bound(GUITools.engine().search, query)
+        search_engine = GUITools.engine()
+        results = await run.io_bound(search_engine.search, query)
 
         inbox_rows = []
         sent_rows = []
         for res in results:
+            path = res.get('path', '')
+            email_class = res.get('email_class', '')
+            if not email_class and path:
+                email_class = search_engine.determine_email_class(Path(path))
             row = {
                 'date': str(res.get('date', ''))[:10],
                 'from': res.get('from_name') or res.get('from', ''),
                 'subject': res.get('subject', '(Kein Betreff)'),
-                'path': res.get('path', '')
+                'path': path,
+                'email_class': email_class,
             }
             if res.get('folder') == 'SentItems':
                 sent_rows.append(row)
@@ -2334,12 +2347,18 @@ class EmailClassApp:
                 if self.tab2_btn_explorer:
                     self.tab2_btn_explorer.set_visibility(True)
             elif tab == 3:
+                email_class = row_data.get('email_class', '')
+                if not email_class:
+                    email_class = GUITools.engine().determine_email_class(Path(path_str))
                 if self.tab3_viewer_title:
                     self.tab3_viewer_title.set_text(subject)
                 if self.tab3_viewer_meta:
                     self.tab3_viewer_meta.set_content(meta_md)
                 if self.tab3_viewer_body:
                     self.tab3_viewer_body.set_content(body)
+                if self.tab3_class_label:
+                    self.tab3_class_label.set_text(f"E-Mail-Klasse: {email_class}")
+                    self.tab3_class_label.set_visibility(True)
                 if self.tab3_btn_outlook:
                     self.tab3_btn_outlook.set_visibility(True)
                 if self.tab3_btn_explorer:

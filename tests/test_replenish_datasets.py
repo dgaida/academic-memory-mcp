@@ -11,6 +11,7 @@ from scripts.replenish_datasets import (
     cleanup_folder,
     get_email_count,
     is_older_than_min_age_days,
+    print_move_summary,
     process_dataset,
 )
 
@@ -153,10 +154,11 @@ def test_process_dataset_moves_files_recursively(temp_env: dict) -> None:
 
     class_paths = {class_name: str(temp_env["source_class_dir"])}
 
-    process_dataset(temp_env["train_dir"], class_paths, n=1, parser=parser, min_age_days=180)
+    summary = process_dataset(temp_env["train_dir"], class_paths, n=1, parser=parser, min_age_days=180)
 
     assert (target_inbox / "old.msg").exists()
     assert not old_mail.exists()
+    assert summary == {class_name: 1}
     # Gesamte Quellstruktur sollte gelöscht sein, wenn sie leer war
     assert not temp_env["source_nested_inbox"].exists()
     assert not (temp_env["source_class_dir"] / "2025_SoSe").exists()
@@ -193,3 +195,36 @@ def test_process_dataset_multiple_sources(temp_env: dict) -> None:
     assert (target_inbox / "mail2.msg").exists()
     assert not src1.exists()
     assert not src2.exists()
+
+
+def test_print_move_summary_omits_classes_without_moves(capsys: pytest.CaptureFixture[str]) -> None:
+    """Testet die nach Datensatz getrennte Ausgabe ohne Null-Einträge.
+
+    Args:
+        capsys: Pytest-Fixture zum Erfassen der Konsolenausgabe.
+    """
+    print_move_summary(
+        {"ClassB": 2, "ClassA": 0},
+        {"ClassC": 1, "ClassD": 0},
+    )
+
+    output = capsys.readouterr().out
+
+    assert "Train:\n  ClassB: 2" in output
+    assert "Test:\n  ClassC: 1" in output
+    assert "ClassA" not in output
+    assert "ClassD" not in output
+
+
+def test_print_move_summary_reports_empty_dataset(capsys: pytest.CaptureFixture[str]) -> None:
+    """Testet die Ausgabe, wenn in einem Datensatz nichts verschoben wurde.
+
+    Args:
+        capsys: Pytest-Fixture zum Erfassen der Konsolenausgabe.
+    """
+    print_move_summary({}, {"ClassA": 1})
+
+    output = capsys.readouterr().out
+
+    assert "Train:\n  Keine Dateien verschoben." in output
+    assert "Test:\n  ClassA: 1" in output
