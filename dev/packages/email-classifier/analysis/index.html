@@ -1521,6 +1521,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#interaktive-datensatzanalyse-mit-nicegui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interaktive Datensatzanalyse mit NiceGUI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#xai-analyse-xai_analysispy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2964,6 +2975,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#interaktive-datensatzanalyse-mit-nicegui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interaktive Datensatzanalyse mit NiceGUI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#xai-analyse-xai_analysispy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3015,13 +3037,24 @@
 
 <h1 id="xai-visualisierung">XAI &amp; Visualisierung<a class="headerlink" href="#xai-visualisierung" title="Permanent link">&para;</a></h1>
 <p>Werkzeuge zur Analyse des Modells und der Datenverteilung.</p>
+<h2 id="interaktive-datensatzanalyse-mit-nicegui">Interaktive Datensatzanalyse mit NiceGUI<a class="headerlink" href="#interaktive-datensatzanalyse-mit-nicegui" title="Permanent link">&para;</a></h2>
+<p>Die neue Oberfläche wertet wahlweise den in <code>config/train_test_folders.yaml</code> konfigurierten Trainings- oder Testdatensatz mit dem gespeicherten Modell aus. Sie zeigt Accuracy, Precision, Recall und F1 je Klasse, eine interaktive Konfusionsmatrix sowie alle einzelnen E-Mails. Die Tabelle kann auf Fehlklassifikationen und eine tatsächliche Klasse eingeschränkt werden. Ein ausgewählter Datenpunkt zeigt den Modell-Input und lässt sich in Outlook öffnen.</p>
+<p>Bei Ollama-Embedding-Modellen verwendet die GUI persistente, getrennte Caches für Trainings- und Testdaten. Für den Trainingsdatensatz wird derselbe modellabhängige Cache wie beim Training verwendet. Der Testdatensatz erhält einen eigenen Cache mit dem Zusatz <code>_test</code>. Fehlende oder veränderte Texte werden automatisch ergänzt; vorhandene Embeddings werden nicht erneut berechnet.</p>
+<p><strong>Start unter Windows:</strong></p>
+<div class="language-bat highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>classifier_analysis_gui.bat
+</code></pre></div>
+<p><strong>Alternativer Start und Modellwahl:</strong></p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>scripts/classifier_analysis_gui_nicegui.py<span class="w"> </span>--model-path<span class="w"> </span>data/email_classifier.pkl<span class="w"> </span>--method<span class="w"> </span>transformer
+</code></pre></div>
+<p>Die Anwendung läuft standardmäßig unter <a href="http://127.0.0.1:8091">http://127.0.0.1:8091</a>.</p>
+<hr />
 <h2 id="xai-analyse-xai_analysispy">XAI Analyse (<code>xai_analysis.py</code>)<a class="headerlink" href="#xai-analyse-xai_analysispy" title="Permanent link">&para;</a></h2>
 <p>Nutzt SHAP (SHapley Additive exPlanations), um zu erklären, welche Wörter die Entscheidung des Modells am stärksten beeinflusst haben.</p>
 <p><strong>Wichtiger Hinweis zur Modellkompatibilität:</strong><br />
 - <strong>ML-Modelle (TF-IDF):</strong> Die XAI-Analyse funktioniert <strong>ausschließlich</strong> für die klassischen Machine-Learning-Modelle im <strong>TF-IDF-Modus</strong> (<code>--mode tfidf</code>), da hierfür der SHAP <code>TreeExplainer</code> auf dem Vektorizer aufbaut.<br />
 - <strong>Transformer &amp; andere Modi:</strong> Die XAI-Analyse funktioniert <strong>nicht</strong> für das Transformer-Modell oder für ML-Modelle, die im <code>embedding</code>- oder <code>combined</code>-Modus trainiert wurden.  </p>
 <p><strong>Befehl:</strong>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.xai_analysis<span class="w"> </span>--test-data-path<span class="w"> </span>/pfad/zu/testdaten
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.xai_analysis<span class="w"> </span>--test-data-path<span class="w"> </span>/pfad/zu/testdaten
 </code></pre></div></p>
 <p><strong>Ergebnis:</strong>
 Das Skript gibt für jede Klasse die Top 5 Wörter aus, die für eine positive Vorhersage dieser Klasse verantwortlich waren. Dies hilft zu validieren, ob das Modell auf den richtigen Merkmalen lernt (z.B. "Bachelorarbeit" für die Klasse <code>BachelorThesis</code>).</p>
@@ -3029,7 +3062,7 @@ Das Skript gibt für jede Klasse die Top 5 Wörter aus, die für eine positive V
 <h2 id="datenverteilung-plotten-plot_data_distributionpy">Datenverteilung plotten (<code>plot_data_distribution.py</code>)<a class="headerlink" href="#datenverteilung-plotten-plot_data_distributionpy" title="Permanent link">&para;</a></h2>
 <p>Visualisiert die Anzahl der E-Mails pro Klasse in den Trainings- und Testdaten.</p>
 <p><strong>Befehl:</strong>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.plot_data_distribution<span class="w"> </span>--train-dir<span class="w"> </span>/pfad/zu/train<span class="w"> </span>--test-dir<span class="w"> </span>/pfad/zu/test<span class="w"> </span>--output-dir<span class="w"> </span>./plots
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.plot_data_distribution<span class="w"> </span>--train-dir<span class="w"> </span>/pfad/zu/train<span class="w"> </span>--test-dir<span class="w"> </span>/pfad/zu/test<span class="w"> </span>--output-dir<span class="w"> </span>./plots
 </code></pre></div></p>
 <hr />
 <h2 id="top-worter-finden-top_wordspy">Top Wörter finden (<code>top_words.py</code>)<a class="headerlink" href="#top-worter-finden-top_wordspy" title="Permanent link">&para;</a></h2>
@@ -3038,7 +3071,7 @@ Das Skript gibt für jede Klasse die Top 5 Wörter aus, die für eine positive V
 - Dieses Skript arbeitet <strong>vollkommen modellunabhängig</strong> direkt auf den Rohdaten mittels statistischer TF-IDF-Berechnung.<br />
 - Es wird <strong>kein trainiertes Modell</strong> (weder klassische ML-Modelle noch das Transformer-Modell) benötigt oder geladen. Es dient zur reinen Datenanalyse vor oder nach dem Training.  </p>
 <p><strong>Befehl:</strong>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.top_words<span class="w"> </span>/pfad/zu/daten
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.top_words<span class="w"> </span>/pfad/zu/daten
 </code></pre></div></p>
 
 

@@ -3128,7 +3128,16 @@
 <li><code>--mode</code>: <code>tfidf</code>, <code>embedding</code> oder <code>combined</code> (Standard: <code>combined</code>).  </li>
 <li><code>--method</code>: <code>xgboost</code>, <code>randomforest</code> oder <code>transformer</code>.  </li>
 <li><code>--model-path</code>: Optionaler Pfad zum Speichern des Modells.  </li>
+<li><code>--epochs</code>: Anzahl der Epochen; Standard sind 20 für Ollama-Embeddings und 3 für Hugging-Face-Transformer.</li>
+<li><code>--learning-rate</code>: Lernrate; Standard sind <code>1e-3</code> beziehungsweise <code>2e-5</code>.</li>
+<li><code>--dropout-rate</code>: Dropout-Wahrscheinlichkeit zwischen <code>0</code> (inklusive) und <code>1</code> (exklusive).</li>
+<li><code>--early-stopping</code>: Aktiviert Early Stopping anhand des Validierungsverlusts.</li>
+<li><code>--early-stopping-patience</code>: Erlaubte Epochen ohne Verbesserung (Standard: 3).</li>
+<li><code>--early-stopping-min-delta</code>: Minimale Verlustverbesserung, die als Fortschritt zählt.</li>
 </ul>
+<p>Unter Windows reicht <code>train_classifier.bat</code> alle zusätzlichen Argumente weiter:</p>
+<div class="language-bat highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>train_classifier.bat --epochs 30 --learning-rate 0.0005 --dropout-rate 0.2 --early-stopping --early-stopping-patience 4
+</code></pre></div>
 <h4 id="wichtiger-hinweis-zum-transformer-modell">Wichtiger Hinweis zum Transformer-Modell:<a class="headerlink" href="#wichtiger-hinweis-zum-transformer-modell" title="Permanent link">&para;</a></h4>
 <p>Neben den klassischen Machine-Learning-Methoden (<code>xgboost</code>, <code>randomforest</code>) wird auch die Methode <code>transformer</code> unterstützt, die eine PyTorch-basierte feingetunte Transformer-Architektur trainiert. Details zu Aufbau, Datenfluss und Funktionsweise dieses Deep-Learning-Klassifikators finden Sie in der Dokumentation zur <a href="../nn_architecture/">Neuronalen Netzarchitektur</a>.</p>
 <p>Das Training erstellt automatisch Diagramme zur Confusion Matrix und zum Trainingsverlauf (bei Transformer).</p>
@@ -3136,12 +3145,14 @@
 <h2 id="modell-evaluieren-evaluatepy">Modell evaluieren (<code>evaluate.py</code>)<a class="headerlink" href="#modell-evaluieren-evaluatepy" title="Permanent link">&para;</a></h2>
 <p>Berechnet detaillierte Metriken (Accuracy, Precision, Recall, F1) für ein existierendes Modell auf einem Testdatensatz.</p>
 <p><strong>Befehl:</strong>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.evaluate<span class="w"> </span>/pfad/zu/testdaten<span class="w"> </span>--mode<span class="w"> </span>combined
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.evaluate<span class="w"> </span>/pfad/zu/testdaten<span class="w"> </span>--mode<span class="w"> </span>combined
 </code></pre></div></p>
 <p><strong>Ergebnis:</strong><br />
 - Konsolenausgabe des <code>classification_report</code>.<br />
+- Ausgabe der fünf Klassen mit dem kleinsten F1-Wert.
 - Generierung einer Heatmap der Confusion Matrix als PNG.<br />
-- Speicherung der Metriken in <code>metrics.json</code>.  </p>
+- Speicherung der Metriken in <code>test_metrics.md</code>.</p>
+<p>Bei Ollama-Embedding-Modellen nutzt die Evaluierung denselben persistenten Test-Cache wie die NiceGUI-Analyse. Ist der Cache noch nicht vorhanden, wird er beim Aufruf von <code>test_classifier.bat</code> erzeugt. Bei späteren Tests werden vorhandene Embeddings wiederverwendet und nur fehlende oder veränderte Texte neu berechnet.</p>
 <h2 id="feature-modellierung-merkmalsextraktion">Feature-Modellierung (Merkmalsextraktion)<a class="headerlink" href="#feature-modellierung-merkmalsextraktion" title="Permanent link">&para;</a></h2>
 <p>Der <code>EmailClassifier</code> unterstützt drei verschiedene Modi für die Merkmalsextraktion.</p>
 <p><strong>Wichtiger Hinweis zur Merkmalsextraktion:</strong>
