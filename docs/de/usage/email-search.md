@@ -58,11 +58,11 @@ Die Suche liest keine Live-Daten direkt aus Outlook, sondern arbeitet auf den ex
 
 Der zusätzliche Tab **„Archiv-Themensuche (nur EMailArchiv)“** folgt bewusst einer engeren Abgrenzung als die allgemeine Schnellsuche:
 
-1. Wählen Sie oben eine E-Mail-Klasse aus.
-2. Die Oberfläche übernimmt ausschließlich den zugehörigen Pfad aus `class_paths` in `config/classifier_paths.yaml`.
-3. Geben Sie ein Thema ein, zum Beispiel `Nachholtermin`, `Benotung` oder `Raumreservierung`.
-4. Die Suche lädt `.opencode/skills/emailarchiv-themenrecherche/SKILL.md` und übergibt diese Arbeitsanweisung an das in `config/models.yaml` konfigurierte lokale Ollama-Modell (`gemma4:e4b` in der Standardkonfiguration).
-5. Ollama bewertet die Markdown-Zusammenfassungen blockweise, grenzt damit relevante Ordner ein und prüft anschließend die dortigen originalen `.msg`- und `.eml`-Dateien semantisch.
+1. Wählen Sie oben eine E-Mail-Klasse aus.  
+2. Die Oberfläche übernimmt ausschließlich den zugehörigen Pfad aus `class_paths` in `config/classifier_paths.yaml`.  
+3. Geben Sie ein Thema ein, zum Beispiel `Nachholtermin`, `Benotung` oder `Raumreservierung`.  
+4. Die Suche lädt `.opencode/skills/emailarchiv-themenrecherche/SKILL.md` und übergibt diese Arbeitsanweisung an das in `config/models.yaml` konfigurierte lokale Ollama-Modell (`gemma4:e4b` in der Standardkonfiguration).  
+5. Ollama bewertet die Markdown-Zusammenfassungen blockweise, grenzt damit relevante Ordner ein und prüft anschließend die dortigen originalen `.msg`- und `.eml`-Dateien semantisch.  
 
 Ausgewertet werden insbesondere `.emails_summary.md`, `.Inbox_summary.md`, `.SentItems_summary.md` und hierarchische Dateien wie `.<Ordnername>_summary.md`. Das Ergebnis enthält einen begründeten Recherchebericht und eine Liste relevanter Originalmails mit Datum, Betreff, relativem Archivpfad und Relevanzbegründung. Ein Klick auf eine Mail zeigt ihren vollständigen Inhalt.
 
@@ -130,7 +130,7 @@ Die NiceGUI-Oberfläche bündelt mehrere Sichten:
 - E-Mail-Klassen und Kontakte,  
 - Personen-Steckbriefe,  
 - semantische E-Mail-Suche,  
-- abgegrenzte Themensuche in den Markdown-Zusammenfassungen des ausgewählten E-Mail-Archivs,
+- abgegrenzte Themensuche in den Markdown-Zusammenfassungen des ausgewählten E-Mail-Archivs,  
 - Wochen-Termine mit passendem Studierenden- oder Personenordner.  
 
 Sie ist besonders nützlich, wenn Sie vor einem Termin schnell den bisherigen E-Mail-Verlauf, die Klasse des Vorgangs und den Steckbrief einer Person sehen möchten.

@@ -58,11 +58,11 @@ The search does not read live data directly from Outlook. It works on exported a
 
 The additional **“Archive topic search (EMailArchiv only)”** tab deliberately uses a narrower scope than the general quick search:
 
-1. Select an email class at the top.
-2. The interface uses only the associated `class_paths` entry from `config/classifier_paths.yaml`.
-3. Enter a topic such as `make-up exam`, `grading`, or `room reservation`.
-4. The search loads `.opencode/skills/emailarchiv-themenrecherche/SKILL.md` and passes these instructions to the local Ollama model configured in `config/models.yaml` (`gemma4:e4b` in the default configuration).
-5. Ollama evaluates the Markdown summaries in batches, uses them to narrow down relevant folders, and then semantically checks the original `.msg` and `.eml` files in those folders.
+1. Select an email class at the top.  
+2. The interface uses only the associated `class_paths` entry from `config/classifier_paths.yaml`.  
+3. Enter a topic such as `make-up exam`, `grading`, or `room reservation`.  
+4. The search loads `.opencode/skills/emailarchiv-themenrecherche/SKILL.md` and passes these instructions to the local Ollama model configured in `config/models.yaml` (`gemma4:e4b` in the default configuration).  
+5. Ollama evaluates the Markdown summaries in batches, uses them to narrow down relevant folders, and then semantically checks the original `.msg` and `.eml` files in those folders.  
 
 The evaluated files include `.emails_summary.md`, `.Inbox_summary.md`, `.SentItems_summary.md`, and hierarchical files such as `.<folder-name>_summary.md`. The result contains an explained research report and a list of relevant original emails with date, subject, relative archive path, and relevance reasoning. Clicking an email displays its complete content.
 
@@ -130,7 +130,7 @@ The NiceGUI interface combines several views:
 - email classes and contacts,  
 - person profiles,  
 - semantic email search,  
-- scoped topic search in the Markdown summaries of the selected email archive,
+- scoped topic search in the Markdown summaries of the selected email archive,  
 - weekly appointments with matching student or person folders.  
 
 It is especially useful before a meeting when you quickly need the prior email history, the class of the case, and the person's profile.
