@@ -19,6 +19,10 @@ from scripts.email_class_gui_nicegui import (
     GUITools,
     _extract_event_text,
 )
+from mcp_university.utils.email_archive_markdown_search import (
+    EmailArchiveMarkdownSearch,
+    EmailArchiveOllamaResearch,
+)
 
 
 @pytest.fixture
@@ -398,3 +402,157 @@ def test_open_folder_endpoint_opens_explorer_and_handles_missing(tmp_path: Path)
     with patch("scripts.email_class_gui_nicegui.open_in_explorer", return_value=f"Ordner geöffnet: {target_dir}"):
         direct_resp = open_folder_endpoint(str(target_dir))
         assert direct_resp.status_code == 200
+
+
+def test_archive_markdown_search_stays_inside_selected_root(tmp_path: Path) -> None:
+    """Testet Treffer im Archiv und den Ausschluss eines benachbarten Trainingsordners.
+
+    Args:
+        tmp_path (Path): Temporärer Pfad für Archiv- und Trainingsdaten.
+    """
+    archive_root = tmp_path / "EMailArchiv"
+    person_folder = archive_root / "2026_27_WS" / "Mustermann"
+    person_folder.mkdir(parents=True)
+    (archive_root / ".2026_27_WS_summary.md").write_text(
+        "# Hauptthema\nNachholtermin für die Klausur ist noch offen.",
+        encoding="utf-8",
+    )
+    (person_folder / ".emails_summary.md").write_text(
+        "# Gespräch\nDer Nachholtermin wurde mit Max Mustermann besprochen.",
+        encoding="utf-8",
+    )
+
+    training_root = tmp_path / "training_data" / "Klasse"
+    training_root.mkdir(parents=True)
+    (training_root / ".emails_summary.md").write_text(
+        "Nachholtermin aus Trainingsdaten darf nicht erscheinen.",
+        encoding="utf-8",
+    )
+
+    results = EmailArchiveMarkdownSearch.search(archive_root, "Nachholtermin")
+
+    assert len(results) == 2
+    assert results[0]["type"] == "Konversationszusammenfassung"
+    assert all(Path(result["path"]).is_relative_to(archive_root) for result in results)
+    assert all("training_data" not in result["path"] for result in results)
+
+
+def test_archive_markdown_search_finds_terms_in_relative_path(tmp_path: Path) -> None:
+    """Testet die Suche nach Namen, die nur im relativen Archivpfad vorkommen.
+
+    Args:
+        tmp_path (Path): Temporärer E-Mail-Archivpfad.
+    """
+    archive_root = tmp_path / "EMailArchiv"
+    person_folder = archive_root / "2026_SoSe" / "Musterfrau"
+    person_folder.mkdir(parents=True)
+    summary_file = person_folder / ".emails_summary.md"
+    summary_file.write_text("Allgemeine Korrespondenz zur Prüfung.", encoding="utf-8")
+
+    results = EmailArchiveMarkdownSearch.search(archive_root, "Musterfrau")
+
+    assert len(results) == 1
+    assert results[0]["relative_path"].endswith(".emails_summary.md")
+
+
+@pytest.mark.asyncio
+async def test_gui_archive_search_uses_only_selected_class_path(tmp_path: Path) -> None:
+    """Testet, dass die GUI exakt den konfigurierten Archivpfad an die Suche übergibt.
+
+    Args:
+        tmp_path (Path): Temporärer Archivpfad.
+    """
+    archive_root = tmp_path / "EMailArchiv"
+    archive_root.mkdir()
+    app = EmailClassApp()
+    app.selected_class = "BA_Algorithmik"
+    app.archive_search_input = MagicMock()
+    app.archive_search_input.value = "Benotung"
+    app.archive_search_table = MagicMock()
+    app.archive_search_results_label = MagicMock()
+    app.status_label = MagicMock()
+
+    mock_results = [{
+        "relevance": 92,
+        "date": "2026-12-01",
+        "from": "student@example.org",
+        "from_name": "Student",
+        "subject": "Benotung",
+        "relative_path": ".2026_27_WS_summary.md",
+        "path": str(archive_root / ".2026_27_WS_summary.md"),
+        "reason": "Die Benotung wird direkt behandelt.",
+    }]
+    mock_research_result = {
+        "report": "## Ergebnis\nBenotung ist offen.",
+        "emails": mock_results,
+        "summaries": [],
+        "model": "gemma4:e4b",
+        "archive_root": str(archive_root),
+        "skill_path": "SKILL.md",
+    }
+
+    with patch(
+        "scripts.email_class_gui_nicegui.get_class_paths",
+        return_value={"BA_Algorithmik": str(archive_root)},
+    ), patch(
+        "scripts.email_class_gui_nicegui.EmailArchiveOllamaResearch"
+    ) as mock_research_class:
+        mock_research_class.return_value.research.return_value = mock_research_result
+        await app.perform_archive_search()
+
+    mock_research_class.return_value.research.assert_called_once_with(archive_root, "Benotung")
+    assert len(app.archive_search_table.rows) == 1
+    assert app.archive_search_table.rows[0]["relative_path"] == ".2026_27_WS_summary.md"
+
+
+def test_ollama_archive_research_loads_skill_and_lists_original_mails(tmp_path: Path) -> None:
+    """Testet den skill-gesteuerten Ollama-Ablauf bis zur Originalmail-Liste.
+
+    Args:
+        tmp_path (Path): Temporäre Skill- und Archivstruktur.
+    """
+    archive_root = tmp_path / "EMailArchiv"
+    person_folder = archive_root / "2026_27_WS" / "Mustermann"
+    inbox_folder = person_folder / "Inbox"
+    inbox_folder.mkdir(parents=True)
+    summary_path = person_folder / ".emails_summary.md"
+    summary_path.write_text("Benotung der Klausur ist strittig.", encoding="utf-8")
+    email_path = inbox_folder / "20261201_Benotung.eml"
+    email_path.write_text("Testmail", encoding="utf-8")
+    skill_path = tmp_path / "SKILL.md"
+    skill_path.write_text(
+        "---\nname: Test\ndescription: Test\n---\nNur das ausgewählte Archiv durchsuchen.",
+        encoding="utf-8",
+    )
+
+    mock_llm = MagicMock()
+    mock_llm.model = "gemma4:e4b"
+    mock_llm.chat.side_effect = [
+        {"message": {"content": '{"matches":[{"id":"S0","relevance":95,"reason":"Benotung"}]}' }},
+        {"message": {"content": '{"matches":[{"id":"M0","relevance":90,"reason":"Direkter Bezug","evidence":"strittige Note"}]}' }},
+        {"message": {"content": "## Ergebnis\nDie Benotung ist strittig.\n\n## Relevante E-Mails\n- Benotung"}},
+    ]
+    mock_parser = MagicMock()
+    mock_parser.get_email_details.return_value = {
+        "date": "2026-12-01",
+        "from_email": "student@example.org",
+        "from_name": "Max Mustermann",
+        "to": [{"email": "prof@example.org", "name": "Professor"}],
+        "subject": "Frage zur Benotung",
+        "body": "Die Note der Klausur ist aus meiner Sicht strittig.",
+    }
+
+    research = EmailArchiveOllamaResearch(
+        skill_path=skill_path,
+        llm_client=mock_llm,
+        mail_parser=mock_parser,
+    )
+    result = research.research(archive_root, "Was wurde zur Benotung geschrieben?")
+
+    assert result["model"] == "gemma4:e4b"
+    assert result["skill_path"] == str(skill_path)
+    assert len(result["emails"]) == 1
+    assert result["emails"][0]["path"] == str(email_path.resolve())
+    assert "Benotung" in result["report"]
+    assert mock_llm.chat.call_count == 3
+    assert "Nur das ausgewählte Archiv durchsuchen." in mock_llm.chat.call_args_list[0].kwargs["system_prompt"]

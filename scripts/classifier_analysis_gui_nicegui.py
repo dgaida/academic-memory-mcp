@@ -4,6 +4,7 @@ import argparse
 import logging
 import os
 import platform
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -114,6 +115,118 @@ def open_email_file(file_path: str) -> None:
         subprocess.run(["xdg-open", str(resolved_path)], check=False)
 
 
+def move_test_email_to_training(
+    file_path: str | Path,
+    test_dataset_path: Path,
+    training_dataset_path: Path,
+    actual_class: str,
+) -> Path:
+    """Verschiebt eine Test-Mail unter Beibehaltung ihrer Unterstruktur ins Training.
+
+    Args:
+        file_path: Zu verschiebende E-Mail-Datei aus dem Testdatensatz.
+        test_dataset_path: Wurzelverzeichnis des Testdatensatzes.
+        training_dataset_path: Wurzelverzeichnis des Trainingsdatensatzes.
+        actual_class: Tatsächliche Klasse der E-Mail.
+
+    Returns:
+        Zielpfad der verschobenen E-Mail im Trainingsdatensatz.
+
+    Raises:
+        FileNotFoundError: Wenn die ausgewählte Quelldatei nicht mehr existiert.
+        FileExistsError: Wenn am Ziel bereits eine gleichnamige Datei existiert.
+        ValueError: Wenn Klasse oder Quelldatei außerhalb des Testdatensatzes liegen.
+    """
+    if (
+        not actual_class
+        or actual_class in {".", ".."}
+        or Path(actual_class).name != actual_class
+    ):
+        raise ValueError(f"Ungültiger Klassenname: {actual_class}")
+
+    source_path = Path(file_path).resolve(strict=True)
+    test_class_path = (test_dataset_path / actual_class).resolve()
+    try:
+        relative_path = source_path.relative_to(test_class_path)
+    except ValueError as error:
+        raise ValueError(
+            f"Die Datei liegt nicht in der Testklasse '{actual_class}': {source_path}"
+        ) from error
+
+    destination_path = (
+        training_dataset_path.resolve() / actual_class / relative_path
+    )
+    if destination_path.exists():
+        raise FileExistsError(f"Zieldatei existiert bereits: {destination_path}")
+    destination_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(source_path), str(destination_path))
+    logger.info(
+        "Fehlklassifizierte Test-Mail ins Training verschoben: %s -> %s",
+        source_path,
+        destination_path,
+    )
+    return destination_path
+
+
+def move_email_to_class(
+    file_path: str | Path,
+    dataset_path: Path,
+    source_class: str,
+    target_class: str,
+) -> Path:
+    """Verschiebt eine E-Mail innerhalb eines Datensatzes in eine andere Klasse.
+
+    Unterordner unterhalb der Quellklasse, beispielsweise ``Inbox`` oder
+    ``SentItems``, bleiben im Ziel erhalten.
+
+    Args:
+        file_path: Zu verschiebende E-Mail-Datei.
+        dataset_path: Wurzelverzeichnis des Trainings- oder Testdatensatzes.
+        source_class: Bisheriges Klassenlabel der E-Mail.
+        target_class: Korrigiertes Klassenlabel der E-Mail.
+
+    Returns:
+        Zielpfad der verschobenen E-Mail in der korrigierten Klasse.
+
+    Raises:
+        FileNotFoundError: Wenn die ausgewählte Quelldatei nicht mehr existiert.
+        FileExistsError: Wenn am Ziel bereits eine gleichnamige Datei existiert.
+        ValueError: Wenn ein Klassenname ungültig ist, beide Klassen identisch
+            sind oder die Datei außerhalb der Quellklasse liegt.
+    """
+    for class_name in (source_class, target_class):
+        if (
+            not class_name
+            or class_name in {".", ".."}
+            or Path(class_name).name != class_name
+        ):
+            raise ValueError(f"Ungültiger Klassenname: {class_name}")
+    if source_class == target_class:
+        raise ValueError("Quell- und Zielklasse müssen unterschiedlich sein.")
+
+    source_path = Path(file_path).resolve(strict=True)
+    source_class_path = (dataset_path / source_class).resolve()
+    try:
+        relative_path = source_path.relative_to(source_class_path)
+    except ValueError as error:
+        raise ValueError(
+            f"Die Datei liegt nicht in der Quellklasse '{source_class}': "
+            f"{source_path}"
+        ) from error
+
+    destination_path = dataset_path.resolve() / target_class / relative_path
+    if destination_path.exists():
+        raise FileExistsError(f"Zieldatei existiert bereits: {destination_path}")
+    destination_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(source_path), str(destination_path))
+    logger.info(
+        "E-Mail innerhalb des Datensatzes neu gelabelt: %s -> %s",
+        source_path,
+        destination_path,
+    )
+    return destination_path
+
+
 def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
     """Erstellt die Analyse-Seite und bindet alle Interaktionen.
 
@@ -124,7 +237,14 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
     Returns:
         None.
     """
-    state: dict[str, Any] = {"evaluation": None, "selected_file_path": None}
+    state: dict[str, Any] = {
+        "evaluation": None,
+        "selected_file_path": None,
+        "selected_row": None,
+        "expanded_chart": None,
+        "evaluated_dataset_name": None,
+        "is_analyzing": False,
+    }
 
     ui.page_title("Klassifikator-Analyse")
     with ui.header().classes("items-center justify-between"):
@@ -140,6 +260,10 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
                     label="Datensatz",
                 ).classes("w-64")
                 analyze_button = ui.button("Datensatz auswerten", icon="analytics")
+                refresh_button = ui.button(
+                    "Jetzt aktualisieren",
+                    icon="refresh",
+                ).set_visibility(False)
                 progress = ui.spinner(size="lg").set_visibility(False)
             status_label = ui.label("Noch keine Auswertung geladen.").classes("text-caption")
 
@@ -166,7 +290,51 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
             with ui.row().classes("w-full"):
                 detail_label = ui.label("Zeile auswählen, um Details zu sehen.").classes("text-subtitle1")
                 open_button = ui.button("In Outlook öffnen", icon="open_in_new").set_visibility(False)
+                move_button = ui.button(
+                    "In Trainingsdatensatz verschieben",
+                    icon="drive_file_move",
+                    color="warning",
+                ).set_visibility(False)
+                relabel_button = ui.button(
+                    "Klasse ändern",
+                    icon="label",
+                    color="primary",
+                ).set_visibility(False)
             detail_text = ui.textarea(label="Formatierter Modell-Input").props("readonly autogrow").classes("w-full")
+
+        with ui.dialog() as move_dialog, ui.card().classes("w-full max-w-2xl"):
+            ui.label("Test-Mail ins Training verschieben?").classes("text-h6")
+            move_dialog_label = ui.label()
+            ui.label(
+                "Die Mail wird aus dem Testdatensatz entfernt und unter ihrer "
+                "tatsächlichen Klasse in den Trainingsdatensatz verschoben."
+            ).classes("text-body2")
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Abbrechen", on_click=move_dialog.close).props("flat")
+                confirm_move_button = ui.button(
+                    "Verschieben",
+                    icon="drive_file_move",
+                    color="warning",
+                )
+
+        with ui.dialog() as relabel_dialog, ui.card().classes("w-full max-w-2xl"):
+            ui.label("Label der E-Mail korrigieren").classes("text-h6")
+            relabel_dialog_label = ui.label()
+            target_class_select = ui.select(
+                [],
+                label="Neue Klasse",
+            ).classes("w-full")
+            ui.label(
+                "Die Mail bleibt im aktuellen Datensatz. Unterordner wie Inbox "
+                "oder SentItems werden beibehalten."
+            ).classes("text-body2")
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Abbrechen", on_click=relabel_dialog.close).props("flat")
+                confirm_relabel_button = ui.button(
+                    "Klasse ändern",
+                    icon="label",
+                    color="primary",
+                )
 
     def refresh_rows() -> None:
         """Aktualisiert die Tabelle entsprechend der aktiven Filter."""
@@ -196,15 +364,206 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
         detail_text.value = row["text"]
         open_button.set_visibility(True)
         state["selected_file_path"] = row["file_path"]
+        state["selected_row"] = row
+        relabel_button.set_visibility(True)
+        can_move = (
+            state["evaluated_dataset_name"] == "Testdatensatz"
+            and not row["correct"]
+        )
+        move_button.set_visibility(can_move)
 
-    async def analyze() -> None:
-        """Lädt Modell und ausgewählten Datensatz außerhalb des UI-Threads."""
+    def remove_row_after_move(file_path: str) -> None:
+        """Entfernt eine verschobene E-Mail ohne erneute Modell-Auswertung aus der GUI.
+
+        Args:
+            file_path: Bisheriger Dateipfad der verschobenen E-Mail.
+
+        Returns:
+            None.
+        """
+        evaluation = state["evaluation"]
+        if evaluation is not None:
+            evaluation.rows = [
+                evaluation_row
+                for evaluation_row in evaluation.rows
+                if evaluation_row["file_path"] != file_path
+            ]
+        state["selected_file_path"] = None
+        state["selected_row"] = None
+        open_button.set_visibility(False)
+        move_button.set_visibility(False)
+        relabel_button.set_visibility(False)
+        detail_text.value = ""
+        refresh_rows()
+
+    def toggle_chart(
+        chart_name: str,
+        selected_card: Any,
+        selected_chart: Any,
+        other_card: Any,
+        other_chart: Any,
+    ) -> None:
+        """Schaltet ein Diagramm zwischen normaler und doppelter Größe um.
+
+        Args:
+            chart_name: Eindeutiger Name des ausgewählten Diagramms.
+            selected_card: Angeklickte NiceGUI-Karte.
+            selected_chart: Diagramm in der angeklickten Karte.
+            other_card: Andere Diagrammkarte der Zeile.
+            other_chart: Diagramm in der anderen Karte.
+
+        Returns:
+            None.
+        """
+        is_expanded = state["expanded_chart"] == chart_name
+        state["expanded_chart"] = None if is_expanded else chart_name
+        selected_card.classes(
+            replace="w-full xl:w-[48%] cursor-pointer transition-all"
+            if is_expanded
+            else "w-full cursor-pointer transition-all"
+        )
+        other_card.classes(
+            replace="w-full xl:w-[48%] cursor-pointer transition-all"
+        )
+        selected_chart.classes(
+            replace="w-full h-[650px]"
+            if is_expanded
+            else "w-full h-[1300px]"
+        )
+        other_chart.classes(replace="w-full h-[650px]")
+
+    def request_move() -> None:
+        """Öffnet den Bestätigungsdialog für die ausgewählte Fehlklassifikation."""
+        row = state["selected_row"]
+        if (
+            not isinstance(row, dict)
+            or row.get("correct")
+            or state["evaluated_dataset_name"] != "Testdatensatz"
+        ):
+            ui.notify("Bitte eine Fehlklassifikation aus dem Testdatensatz auswählen.", type="warning")
+            return
+        move_dialog_label.text = (
+            f"{row['file_name']} ({row['actual_class']} → {row['predicted_class']})"
+        )
+        move_dialog.open()
+
+    async def confirm_move() -> None:
+        """Verschiebt die ausgewählte Test-Mail und aktualisiert anschließend die Analyse."""
+        row = state["selected_row"]
+        if not isinstance(row, dict):
+            return
+        confirm_move_button.disable()
+        try:
+            destination_path = await run.io_bound(
+                move_test_email_to_training,
+                row["file_path"],
+                dataset_paths["Testdatensatz"],
+                dataset_paths["Trainingsdatensatz"],
+                row["actual_class"],
+            )
+            move_dialog.close()
+            remove_row_after_move(row["file_path"])
+            detail_label.text = f"Verschoben nach {destination_path}"
+            status_label.text = (
+                "Änderungen vorhanden. Kennzahlen werden spätestens in fünf "
+                "Minuten oder über 'Jetzt aktualisieren' neu berechnet."
+            )
+            ui.notify(
+                "E-Mail wurde verschoben; die nächste Mail kann sofort bearbeitet werden.",
+                type="positive",
+            )
+        except Exception as error:
+            logger.exception("Test-Mail konnte nicht ins Training verschoben werden.")
+            ui.notify(str(error), type="negative", timeout=10000)
+        finally:
+            confirm_move_button.enable()
+
+    def request_relabel() -> None:
+        """Öffnet die Klassenauswahl für die aktuell ausgewählte E-Mail."""
+        row = state["selected_row"]
+        evaluation = state["evaluation"]
+        if not isinstance(row, dict) or evaluation is None:
+            ui.notify("Bitte zuerst eine E-Mail auswählen.", type="warning")
+            return
+        target_classes = sorted(
+            class_name
+            for class_name in evaluation.class_names
+            if class_name != row["actual_class"]
+        )
+        if not target_classes:
+            ui.notify("Es ist keine andere Zielklasse verfügbar.", type="warning")
+            return
+        target_class_select.options = target_classes
+        target_class_select.value = (
+            row["predicted_class"]
+            if row["predicted_class"] in target_classes
+            else target_classes[0]
+        )
+        target_class_select.update()
+        relabel_dialog_label.text = (
+            f"{row['file_name']} ist derzeit als '{row['actual_class']}' gelabelt."
+        )
+        relabel_dialog.open()
+
+    async def confirm_relabel() -> None:
+        """Verschiebt die ausgewählte E-Mail in die gewählte Klasse."""
+        row = state["selected_row"]
+        target_class = target_class_select.value
+        if not isinstance(row, dict) or not isinstance(target_class, str):
+            ui.notify("Bitte eine Zielklasse auswählen.", type="warning")
+            return
+        confirm_relabel_button.disable()
+        try:
+            evaluated_dataset_name = state["evaluated_dataset_name"]
+            if not isinstance(evaluated_dataset_name, str):
+                raise ValueError("Der ausgewertete Datensatz ist nicht mehr bekannt.")
+            destination_path = await run.io_bound(
+                move_email_to_class,
+                row["file_path"],
+                dataset_paths[evaluated_dataset_name],
+                row["actual_class"],
+                target_class,
+            )
+            relabel_dialog.close()
+            remove_row_after_move(row["file_path"])
+            detail_label.text = f"Label geändert; verschoben nach {destination_path}"
+            status_label.text = (
+                "Änderungen vorhanden. Kennzahlen werden spätestens in fünf "
+                "Minuten oder über 'Jetzt aktualisieren' neu berechnet."
+            )
+            ui.notify(
+                f"E-Mail wurde von '{row['actual_class']}' nach "
+                f"'{target_class}' verschoben. Die nächste Mail kann sofort "
+                "bearbeitet werden.",
+                type="positive",
+            )
+        except Exception as error:
+            logger.exception("Label der E-Mail konnte nicht geändert werden.")
+            ui.notify(str(error), type="negative", timeout=10000)
+        finally:
+            confirm_relabel_button.enable()
+
+    async def analyze(dataset_name: str | None = None) -> None:
+        """Lädt Modell und einen Datensatz außerhalb des UI-Threads.
+
+        Args:
+            dataset_name: Optionaler Datensatz für eine automatische oder manuelle
+                Aktualisierung. Ohne Angabe gilt die aktuelle Auswahl.
+
+        Returns:
+            None.
+        """
+        if state["is_analyzing"]:
+            return
+        state["is_analyzing"] = True
         progress.set_visibility(True)
         analyze_button.disable()
+        refresh_button.disable()
         status_label.text = "Modell und E-Mails werden ausgewertet …"
         try:
-            selected_path = dataset_paths[dataset_select.value]
-            dataset_kind = "train" if dataset_select.value == "Trainingsdatensatz" else "test"
+            selected_dataset_name = dataset_name or dataset_select.value
+            selected_path = dataset_paths[selected_dataset_name]
+            dataset_kind = "train" if selected_dataset_name == "Trainingsdatensatz" else "test"
 
             def perform_evaluation() -> DatasetEvaluation:
                 """Lädt das Modell und wertet den ausgewählten Datensatz mit Cache aus.
@@ -235,6 +594,14 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
 
             evaluation = await run.io_bound(perform_evaluation)
             state["evaluation"] = evaluation
+            state["evaluated_dataset_name"] = selected_dataset_name
+            state["selected_file_path"] = None
+            state["selected_row"] = None
+            open_button.set_visibility(False)
+            move_button.set_visibility(False)
+            relabel_button.set_visibility(False)
+            detail_label.text = "Zeile auswählen, um Details zu sehen."
+            detail_text.value = ""
             summary_container.clear()
             with summary_container:
                 with ui.card().classes("grow"):
@@ -250,35 +617,94 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
                     ui.label("Klassen").classes("text-caption")
                     ui.label(str(len(evaluation.class_metrics))).classes("text-h4")
             charts_container.clear()
+            state["expanded_chart"] = None
             with charts_container:
-                with ui.card().classes("w-full xl:w-[48%]"):
+                class_card = ui.card().classes(
+                    "w-full xl:w-[48%] cursor-pointer transition-all"
+                ).tooltip("Klicken, um Breite und Höhe des Diagramms zu verdoppeln")
+                with class_card:
                     ui.label("Güte je Klasse").classes("text-h6")
-                    ui.echart(build_class_chart_options(evaluation)).classes("w-full h-[650px]")
-                with ui.card().classes("w-full xl:w-[48%]"):
+                    class_chart = ui.echart(
+                        build_class_chart_options(evaluation)
+                    ).classes("w-full h-[650px]")
+                confusion_card = ui.card().classes(
+                    "w-full xl:w-[48%] cursor-pointer transition-all"
+                ).tooltip("Klicken, um Breite und Höhe des Diagramms zu verdoppeln")
+                with confusion_card:
                     ui.label("Konfusionsmatrix").classes("text-h6")
-                    ui.echart(build_confusion_chart_options(evaluation)).classes("w-full h-[650px]")
+                    confusion_chart = ui.echart(
+                        build_confusion_chart_options(evaluation)
+                    ).classes("w-full h-[650px]")
+                class_card.on(
+                    "click",
+                    lambda: toggle_chart(
+                        "class",
+                        class_card,
+                        class_chart,
+                        confusion_card,
+                        confusion_chart,
+                    ),
+                )
+                confusion_card.on(
+                    "click",
+                    lambda: toggle_chart(
+                        "confusion",
+                        confusion_card,
+                        confusion_chart,
+                        class_card,
+                        class_chart,
+                    ),
+                )
             class_filter.options = ["Alle Klassen"] + sorted(item["class_name"] for item in evaluation.class_metrics)
             class_filter.value = "Alle Klassen"
             class_filter.update()
             refresh_rows()
+            refresh_button.set_visibility(True)
             status_label.text = f"{len(evaluation.rows)} E-Mails aus {selected_path} ausgewertet."
         except Exception as error:
             logger.exception("Datensatz konnte nicht ausgewertet werden.")
             status_label.text = f"Fehler: {error}"
             ui.notify(str(error), type="negative", timeout=10000)
         finally:
+            state["is_analyzing"] = False
             progress.set_visibility(False)
             analyze_button.enable()
+            refresh_button.enable()
 
-    analyze_button.on_click(analyze)
+    async def refresh_evaluation() -> None:
+        """Berechnet den zuletzt ausgewerteten Datensatz erneut.
+
+        Returns:
+            None.
+        """
+        evaluated_dataset_name = state["evaluated_dataset_name"]
+        if isinstance(evaluated_dataset_name, str):
+            await analyze(evaluated_dataset_name)
+
+    async def automatic_refresh() -> None:
+        """Aktualisiert eine vorhandene Auswertung im Fünf-Minuten-Takt.
+
+        Returns:
+            None.
+        """
+        if state["evaluation"] is not None and not state["is_analyzing"]:
+            await refresh_evaluation()
+
+    analyze_button.on_click(lambda: analyze())
+    refresh_button.on_click(refresh_evaluation)
     open_button.on_click(
         lambda: open_email_file(state["selected_file_path"])
         if state["selected_file_path"]
         else None
     )
+    move_button.on_click(request_move)
+    confirm_move_button.on_click(confirm_move)
+    relabel_button.on_click(request_relabel)
+    confirm_relabel_button.on_click(confirm_relabel)
     errors_only.on_value_change(lambda _: refresh_rows())
     class_filter.on_value_change(lambda _: refresh_rows())
     table.on("rowClick", show_row)
+    ui.timer(300, automatic_refresh)
 
 
 def main() -> None:

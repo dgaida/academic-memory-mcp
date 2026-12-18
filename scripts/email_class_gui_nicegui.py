@@ -23,6 +23,7 @@ from fastapi.responses import HTMLResponse
 from nicegui import app as nicegui_app, ui, run
 
 from mcp_university.config import get_config
+from mcp_university.utils.email_archive_markdown_search import EmailArchiveOllamaResearch
 from mcp_university.utils.email_search import EmailSearchEngine
 from mcp_university.utils.semantic_email_search import SemanticEmailSearchEngine
 from academic_parser.mail_parser import MailParser
@@ -1056,7 +1057,18 @@ class EmailClassApp:
         self.semantic_search_enabled: bool = False
         self.semantic_search_checkbox: Optional[ui.checkbox] = None
 
-        # Tab 4 Komponenten (Wochen-Termine & Steckbrief)
+        # Tab 4 Komponenten (Themensuche nur im ausgewählten E-Mail-Archiv)
+        self.archive_search_input: Optional[ui.input] = None
+        self.archive_search_root_label: Optional[ui.label] = None
+        self.archive_search_results_label: Optional[ui.label] = None
+        self.archive_search_table: Optional[ui.table] = None
+        self.archive_viewer_title: Optional[ui.label] = None
+        self.archive_viewer_meta: Optional[ui.markdown] = None
+        self.archive_viewer_content: Optional[ui.markdown] = None
+        self.archive_open_folder_btn: Optional[ui.button] = None
+        self.selected_archive_root: str = ""
+
+        # Tab 5 Komponenten (Wochen-Termine & Steckbrief)
         self.appointments_table: Optional[ui.table] = None
         self.refresh_appointments_btn: Optional[ui.button] = None
         self.selected_appointment: Optional[Dict[str, Any]] = None
@@ -1128,11 +1140,12 @@ class EmailClassApp:
                     on_click=request_shutdown
                 ).props('flat color=red-2').classes('text-white')
 
-        # Tabs Navigation mit 4 Reitern
+        # Tabs Navigation mit 5 Reitern
         with ui.tabs().classes('w-full border-b bg-slate-50') as tabs:
             tab_recent = ui.tab('🕒 Letzte Mails der Klasse', icon='schedule')
             tab_address = ui.tab('👥 Nach E-Mail-Adresse & Steckbrief', icon='people')
             tab_search = ui.tab('🔍 E-Mail Schnellsuche', icon='search')
+            tab_archive_search = ui.tab('🗂️ Archiv-Themensuche (nur EMailArchiv)', icon='topic')
             tab_appointment = ui.tab('📅 Wochen-Termine & Steckbrief', icon='event')
 
         with ui.tab_panels(tabs, value=tab_recent).classes('w-full h-full p-4'):
@@ -1148,7 +1161,11 @@ class EmailClassApp:
             with ui.tab_panel(tab_search):
                 self._build_tab_search()
 
-            # TAB 4: Termine & Steckbrief
+            # TAB 4: Themensuche ausschließlich im ausgewählten Archivordner
+            with ui.tab_panel(tab_archive_search):
+                self._build_tab_archive_search()
+
+            # TAB 5: Termine & Steckbrief
             with ui.tab_panel(tab_appointment):
                 self._build_tab_appointment()
 
@@ -1400,8 +1417,81 @@ class EmailClassApp:
                     with ui.card().classes('w-full flex-grow p-3 bg-white border border-slate-200 overflow-y-auto'):
                         self.tab3_viewer_body = ui.markdown('').classes('text-sm font-sans')
 
+    def _build_tab_archive_search(self) -> None:
+        """Baut Tab 4 für die skill-gesteuerte Ollama-Recherche im E-Mail-Archiv auf."""
+        with ui.splitter(value=50).classes('w-full h-[calc(100vh-170px)]') as splitter:
+            with splitter.before:
+                with ui.column().classes('w-full p-2 gap-3 h-full overflow-y-auto'):
+                    ui.label('🗂️ Themensuche nur im ausgewählten EMailArchiv-Ordner').classes(
+                        'font-bold text-sm text-slate-700'
+                    )
+                    ui.label(
+                        'Diese agentische Suche lädt den OpenCode-Skill, wertet mit dem in '
+                        'models.yaml konfigurierten lokalen Ollama-Modell die Zusammenfassungen '
+                        'und relevante Originalmails unter dem ausgewählten Archivpfad aus. '
+                        'Trainings- und Testdatenordner werden nicht durchsucht.'
+                    ).classes('text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded p-2 w-full')
+                    self.archive_search_root_label = ui.label(
+                        'Archivpfad: Bitte oben eine E-Mail-Klasse auswählen.'
+                    ).classes('text-xs text-slate-600 font-mono break-all')
+
+                    with ui.row().classes('w-full items-center gap-2'):
+                        self.archive_search_input = ui.input(
+                            label='Frage oder Thema im ausgewählten E-Mail-Archiv',
+                            placeholder='z. B. Was wurde zum Nachholtermin vereinbart?',
+                        ).props('dense outlined clearable').classes('flex-grow')
+                        self.archive_search_input.on('keydown.enter', self.perform_archive_search)
+                        ui.button(
+                            'Mit Skill & Ollama recherchieren',
+                            icon='manage_search',
+                            on_click=self.perform_archive_search,
+                        ).props('dense color=primary').classes('text-xs px-4')
+
+                    self.archive_search_results_label = ui.label(
+                        'Noch keine Archivsuche ausgeführt.'
+                    ).classes('font-bold text-sm text-slate-700 mt-2')
+                    self.archive_search_table = ui.table(
+                        columns=[
+                            {'name': 'relevance', 'label': 'Relevanz', 'field': 'relevance', 'sortable': True, 'align': 'right'},
+                            {'name': 'date', 'label': 'Datum', 'field': 'date', 'sortable': True, 'align': 'left'},
+                            {'name': 'from', 'label': 'Von', 'field': 'from', 'sortable': True, 'align': 'left'},
+                            {'name': 'subject', 'label': 'Betreff', 'field': 'subject', 'sortable': True, 'align': 'left'},
+                            {'name': 'reason', 'label': 'Warum relevant', 'field': 'reason', 'align': 'left'},
+                        ],
+                        rows=[],
+                        row_key='path',
+                        pagination={'rowsPerPage': 10},
+                    ).classes('w-full cursor-pointer text-xs')
+                    self.archive_search_table.on(
+                        'rowClick',
+                        lambda event: self.display_email_details(event.args[1], tab=4),
+                    )
+
+            with splitter.after:
+                with ui.column().classes('w-full p-4 h-full overflow-y-auto border-l'):
+                    with ui.row().classes('w-full items-center justify-between pb-2 border-b'):
+                        self.archive_viewer_title = ui.label('Rechercheergebnis').classes(
+                            'text-base font-bold text-slate-800'
+                        )
+                        self.archive_open_folder_btn = ui.button(
+                            'Ordner öffnen',
+                            icon='folder_open',
+                            on_click=self.trigger_open_archive_markdown_folder,
+                        ).props('dense outline color=secondary').classes('text-xs')
+                        self.archive_open_folder_btn.set_visibility(False)
+                    self.archive_viewer_meta = ui.markdown(
+                        'Führe links eine skill-gesteuerte Ollama-Recherche aus.'
+                    ).classes('text-xs text-slate-600')
+                    with ui.card().classes(
+                        'w-full flex-grow p-3 bg-white border border-slate-200 overflow-y-auto'
+                    ):
+                        self.archive_viewer_content = ui.markdown(
+                            '',
+                            extras=['fenced-code-blocks', 'tables', 'code-friendly'],
+                        ).classes('text-sm font-sans')
+
     def _build_tab_appointment(self) -> None:
-        """Baut den Inhalt von Tab 4 (Wochen-Termine & Steckbrief) mit Splitter auf."""
+        """Baut den Inhalt von Tab 5 (Wochen-Termine & Steckbrief) mit Splitter auf."""
         with ui.splitter(value=48).classes('w-full h-[calc(100vh-170px)]') as splitter:
             with splitter.before:
                 with ui.column().classes('w-full p-2 gap-3 h-full overflow-y-auto'):
@@ -1605,6 +1695,26 @@ class EmailClassApp:
         if self.person_sent_table:
             self.person_sent_table.rows = []
             self.person_sent_table.update()
+        if self.archive_search_table:
+            self.archive_search_table.rows = []
+            self.archive_search_table.update()
+        if self.archive_search_root_label:
+            self.archive_search_root_label.set_text(
+                "Archivpfad: Bitte oben eine E-Mail-Klasse auswählen."
+            )
+        if self.archive_search_results_label:
+            self.archive_search_results_label.set_text(
+                "Noch keine Archivsuche ausgeführt."
+            )
+        if self.archive_viewer_title:
+            self.archive_viewer_title.set_text("Rechercheergebnis")
+        if self.archive_viewer_meta:
+            self.archive_viewer_meta.set_content("")
+        if self.archive_viewer_content:
+            self.archive_viewer_content.set_content("")
+        if self.archive_open_folder_btn:
+            self.archive_open_folder_btn.set_visibility(False)
+        self.selected_archive_root = ""
         if self.tab_person_inbox:
             self.tab_person_inbox._props['label'] = '📥 Posteingang'
             self.tab_person_inbox.update()
@@ -1625,6 +1735,35 @@ class EmailClassApp:
             self.tab2_btn_outlook.set_visibility(False)
         if self.tab2_btn_explorer:
             self.tab2_btn_explorer.set_visibility(False)
+
+        # Tab 4 zeigt immer exakt den konfigurierten Archivpfad der Auswahl.
+        class_paths = await run.io_bound(get_class_paths)
+        selected_archive_path = class_paths.get(self.selected_class, "")
+        if self.archive_search_root_label:
+            if selected_archive_path:
+                self.archive_search_root_label.set_text(
+                    f"Archivpfad (exklusive Suchwurzel): {selected_archive_path}"
+                )
+            else:
+                self.archive_search_root_label.set_text(
+                    "Archivpfad: Für diese Klasse ist kein Pfad in classifier_paths.yaml konfiguriert."
+                )
+        if self.archive_search_table:
+            self.archive_search_table.rows = []
+            self.archive_search_table.update()
+        if self.archive_search_results_label:
+            self.archive_search_results_label.set_text(
+                "Noch keine Archivsuche für diese Klasse ausgeführt."
+            )
+        if self.archive_viewer_title:
+            self.archive_viewer_title.set_text("Rechercheergebnis")
+        if self.archive_viewer_meta:
+            self.archive_viewer_meta.set_content("")
+        if self.archive_viewer_content:
+            self.archive_viewer_content.set_content("")
+        if self.archive_open_folder_btn:
+            self.archive_open_folder_btn.set_visibility(False)
+        self.selected_archive_root = ""
 
         status_msg = (
             f"Klasse '{self.selected_class}': {len(addresses)} Personen, "
@@ -1850,7 +1989,119 @@ class EmailClassApp:
         safe_notify(msg, type='info', position='bottom-right')
 
     # -------------------------------------------------------------
-    # TAB 4 METHODEN: Wochen-Termine & Sofort-Steckbrief
+    # TAB 4 METHODEN: Themensuche ausschließlich im E-Mail-Archiv
+    # -------------------------------------------------------------
+    async def perform_archive_search(self) -> None:
+        """Recherchiert mit Skill und Ollama nur im Archiv der ausgewählten Klasse."""
+        query_value = self.archive_search_input.value if self.archive_search_input else ""
+        query = _extract_event_text(query_value).strip()
+        if not self.selected_class:
+            safe_notify("Bitte zuerst oben eine E-Mail-Klasse auswählen.", type='warning')
+            return
+        if not query:
+            safe_notify("Bitte ein Thema für die Archivsuche eingeben.", type='warning')
+            return
+
+        class_paths = await run.io_bound(get_class_paths)
+        configured_path = class_paths.get(self.selected_class)
+        if not configured_path:
+            safe_notify(
+                f"Für die Klasse '{self.selected_class}' ist kein Archivpfad konfiguriert.",
+                type='warning',
+            )
+            return
+
+        archive_root = Path(configured_path)
+        if not archive_root.exists() or not archive_root.is_dir():
+            message = f"Der konfigurierte Archivpfad existiert nicht: {archive_root}"
+            logger.warning(message)
+            if self.status_label:
+                self.status_label.set_text(message)
+            safe_notify(message, type='negative')
+            return
+
+        if self.status_label:
+            self.status_label.set_text(
+                f"Ollama recherchiert mit dem OpenCode-Skill nur in '{archive_root}' ..."
+            )
+        if self.archive_search_results_label:
+            self.archive_search_results_label.set_text(
+                "Skill wird geladen; Ollama prüft Zusammenfassungen und relevante Originalmails ..."
+            )
+        try:
+            research_engine = EmailArchiveOllamaResearch()
+            research_result = await run.io_bound(
+                research_engine.research,
+                archive_root,
+                query,
+            )
+        except Exception as error:
+            logger.error("Skill-gesteuerte Ollama-Archivsuche fehlgeschlagen: %s", error, exc_info=True)
+            message = f"Archiv-Recherche fehlgeschlagen: {error}"
+            if self.status_label:
+                self.status_label.set_text(message)
+            if self.archive_search_results_label:
+                self.archive_search_results_label.set_text(message)
+            safe_notify(message, type='negative')
+            return
+
+        results = research_result.get("emails", [])
+        rows = [
+            {
+                'relevance': result.get('relevance', 0),
+                'date': str(result.get('date', ''))[:16],
+                'from': result.get('from_name') or result.get('from', ''),
+                'subject': result.get('subject', '(Kein Betreff)'),
+                'reason': result.get('reason', ''),
+                'relative_path': result.get('relative_path', ''),
+                'path': result.get('path', ''),
+            }
+            for result in results
+        ]
+        if self.archive_search_table:
+            self.archive_search_table.rows = rows
+            self.archive_search_table.update()
+        if self.archive_search_results_label:
+            self.archive_search_results_label.set_text(
+                f"{len(rows)} relevante Originalmails — Modell: {research_result.get('model', 'Ollama')}"
+            )
+        if self.archive_viewer_title:
+            self.archive_viewer_title.set_text(f"Recherchebericht: {query}")
+        if self.archive_viewer_meta:
+            self.archive_viewer_meta.set_content(
+                f"**Archiv:** `{research_result.get('archive_root', archive_root)}`  \n"
+                f"**OpenCode-Skill:** `{research_result.get('skill_path', '')}`  \n"
+                f"**Lokales Ollama-Modell:** `{research_result.get('model', '')}`  \n"
+                "**Abgrenzung:** keine Trainings-/Testdaten"
+            )
+        if self.archive_viewer_content:
+            self.archive_viewer_content.set_content(
+                research_result.get('report', 'Kein Bericht erzeugt.')
+            )
+        if self.archive_open_folder_btn:
+            self.selected_archive_root = str(archive_root)
+            self.archive_open_folder_btn.set_visibility(True)
+
+        message = (
+            f"Archiv-Themensuche '{query}': {len(rows)} Treffer. "
+            "Trainings- und Testdaten wurden nicht durchsucht."
+        )
+        if self.status_label:
+            self.status_label.set_text(message)
+        safe_notify(message, type='info', position='bottom-right')
+
+    def trigger_open_archive_markdown_folder(self) -> None:
+        """Öffnet den aktuell recherchierten E-Mail-Archivordner."""
+        if not self.selected_archive_root:
+            safe_notify("Kein E-Mail-Archiv ausgewählt.", type='warning')
+            return
+        result = open_in_explorer(self.selected_archive_root)
+        if self.status_label:
+            self.status_label.set_text(result)
+        safe_notify(result, type='info')
+
+    # -------------------------------------------------------------
+    # TAB 5 METHODEN: Wochen-Termine & Sofort-Steckbrief
     # -------------------------------------------------------------
     async def load_appointments(self) -> None:
         """Lädt die Termine aus appointments.md und befüllt die Tabelle."""
@@ -2363,6 +2614,21 @@ class EmailClassApp:
                     self.tab3_btn_outlook.set_visibility(True)
                 if self.tab3_btn_explorer:
                     self.tab3_btn_explorer.set_visibility(True)
+            elif tab == 4:
+                if self.archive_viewer_title:
+                    self.archive_viewer_title.set_text(subject)
+                if self.archive_viewer_meta:
+                    relevance = row_data.get('relevance', '—')
+                    reason = row_data.get('reason', '—')
+                    relative_path = row_data.get('relative_path', Path(path_str).name)
+                    self.archive_viewer_meta.set_content(
+                        f"{meta_md}  \n"
+                        f"**Relativer Archivpfad:** `{relative_path}`  \n"
+                        f"**Ollama-Relevanz:** {relevance}  \n"
+                        f"**Begründung:** {reason}"
+                    )
+                if self.archive_viewer_content:
+                    self.archive_viewer_content.set_content(body)
 
             if self.status_label:
                 self.status_label.set_text(f"E-Mail geladen: {Path(path_str).name}")
@@ -2375,6 +2641,8 @@ class EmailClassApp:
                 self.tab2_viewer_body.set_content(err_text)
             elif tab == 3 and self.tab3_viewer_body:
                 self.tab3_viewer_body.set_content(err_text)
+            elif tab == 4 and self.archive_viewer_content:
+                self.archive_viewer_content.set_content(err_text)
 
     def trigger_open_outlook(self, tab: int) -> None:
         """Öffnet die aktuell ausgewählte E-Mail in Outlook.

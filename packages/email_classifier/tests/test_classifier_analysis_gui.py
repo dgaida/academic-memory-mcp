@@ -84,6 +84,136 @@ def test_gui_chart_options_contain_all_classes() -> None:
     assert len(confusion_options["series"][0]["data"]) == 4
 
 
+def test_move_test_email_to_training_preserves_relative_folder(tmp_path: Path) -> None:
+    """Prüft das Verschieben einer Test-Mail inklusive Inbox-Unterordner."""
+    from scripts.classifier_analysis_gui_nicegui import move_test_email_to_training
+
+    test_path = tmp_path / "test"
+    training_path = tmp_path / "train"
+    source_path = test_path / "Klasse A" / "Inbox" / "mail.msg"
+    source_path.parent.mkdir(parents=True)
+    source_path.write_text("mail", encoding="utf-8")
+
+    destination_path = move_test_email_to_training(
+        source_path,
+        test_path,
+        training_path,
+        "Klasse A",
+    )
+
+    assert destination_path == training_path / "Klasse A" / "Inbox" / "mail.msg"
+    assert destination_path.read_text(encoding="utf-8") == "mail"
+    assert not source_path.exists()
+
+
+def test_move_test_email_to_training_rejects_file_outside_class(tmp_path: Path) -> None:
+    """Prüft, dass keine beliebige Datei außerhalb der Testklasse verschoben wird."""
+    import pytest
+
+    from scripts.classifier_analysis_gui_nicegui import move_test_email_to_training
+
+    source_path = tmp_path / "outside.msg"
+    source_path.write_text("mail", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="liegt nicht in der Testklasse"):
+        move_test_email_to_training(
+            source_path,
+            tmp_path / "test",
+            tmp_path / "train",
+            "Klasse A",
+        )
+
+    assert source_path.exists()
+
+
+def test_move_test_email_to_training_rejects_parent_class(tmp_path: Path) -> None:
+    """Prüft, dass ein Klassenname keine Navigation ins Elternverzeichnis erlaubt."""
+    import pytest
+
+    from scripts.classifier_analysis_gui_nicegui import move_test_email_to_training
+
+    source_path = tmp_path / "mail.msg"
+    source_path.write_text("mail", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Ungültiger Klassenname"):
+        move_test_email_to_training(
+            source_path,
+            tmp_path / "test",
+            tmp_path / "train",
+            "..",
+        )
+
+
+def test_move_email_to_class_preserves_dataset_and_relative_folder(
+    tmp_path: Path,
+) -> None:
+    """Prüft eine Labelkorrektur unter Beibehaltung der Unterstruktur."""
+    from scripts.classifier_analysis_gui_nicegui import move_email_to_class
+
+    dataset_path = tmp_path / "train"
+    source_path = dataset_path / "Alte Klasse" / "SentItems" / "mail.msg"
+    source_path.parent.mkdir(parents=True)
+    source_path.write_text("mail", encoding="utf-8")
+
+    destination_path = move_email_to_class(
+        source_path,
+        dataset_path,
+        "Alte Klasse",
+        "Neue Klasse",
+    )
+
+    assert destination_path == dataset_path / "Neue Klasse" / "SentItems" / "mail.msg"
+    assert destination_path.read_text(encoding="utf-8") == "mail"
+    assert not source_path.exists()
+
+
+def test_move_email_to_class_rejects_same_class(tmp_path: Path) -> None:
+    """Prüft, dass eine Verschiebung in dieselbe Klasse abgelehnt wird."""
+    import pytest
+
+    from scripts.classifier_analysis_gui_nicegui import move_email_to_class
+
+    source_path = tmp_path / "test" / "Klasse A" / "Inbox" / "mail.msg"
+    source_path.parent.mkdir(parents=True)
+    source_path.write_text("mail", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="unterschiedlich"):
+        move_email_to_class(
+            source_path,
+            tmp_path / "test",
+            "Klasse A",
+            "Klasse A",
+        )
+
+    assert source_path.exists()
+
+
+def test_move_email_to_class_does_not_overwrite_target(tmp_path: Path) -> None:
+    """Prüft, dass eine bereits vorhandene Zieldatei nicht überschrieben wird."""
+    import pytest
+
+    from scripts.classifier_analysis_gui_nicegui import move_email_to_class
+
+    dataset_path = tmp_path / "test"
+    source_path = dataset_path / "Klasse A" / "Inbox" / "mail.msg"
+    target_path = dataset_path / "Klasse B" / "Inbox" / "mail.msg"
+    source_path.parent.mkdir(parents=True)
+    target_path.parent.mkdir(parents=True)
+    source_path.write_text("source", encoding="utf-8")
+    target_path.write_text("target", encoding="utf-8")
+
+    with pytest.raises(FileExistsError, match="Zieldatei existiert"):
+        move_email_to_class(
+            source_path,
+            dataset_path,
+            "Klasse A",
+            "Klasse B",
+        )
+
+    assert source_path.read_text(encoding="utf-8") == "source"
+    assert target_path.read_text(encoding="utf-8") == "target"
+
+
 def test_update_early_stopping_tracks_improvements() -> None:
     """Prüft die Gewichtsübernahme und den Zähler für Early Stopping."""
     model = MagicMock()

@@ -405,6 +405,27 @@ class EmailSearchEngine:
         self._class_paths_cache = class_paths
         return self._class_paths_cache
 
+    def _canonicalize_email_class(self, email_class: str) -> str:
+        """Gleicht einen Klassennamen ohne Beachtung der Großschreibung ab.
+
+        Die Schreibweise der Schlüssel aus ``classifier_paths.yaml`` ist
+        maßgeblich. Dadurch werden beispielsweise veraltete Cache-Einträge mit
+        ``Reakkreditierung`` auf ``ReAkkreditierung`` abgebildet.
+
+        Args:
+            email_class (str): Klassenname aus Index, Cache oder Benutzeroberfläche.
+
+        Returns:
+            str: Kanonische konfigurierte Schreibweise oder der unveränderte Name.
+        """
+        if not email_class:
+            return email_class
+        canonical_names = {
+            class_name.casefold(): class_name
+            for class_name in self._get_cached_class_paths()
+        }
+        return canonical_names.get(email_class.casefold(), email_class)
+
     def _get_cached_train_test_paths(self) -> List[Path]:
         """Liest und cacht Pfade aus train_test_folders.yaml.
 
@@ -480,36 +501,23 @@ class EmailSearchEngine:
             List[str]: Liste der Klassennamen.
         """
         self._ensure_index_current()
-        classes = set()
+        configured_classes = set(self._get_cached_class_paths())
+        classes = set(configured_classes)
 
         # 1. Aus den indizierten E-Mails sammeln
         for item in self.index:
-            c = item.get("email_class")
-            if not c:
-                c = self.determine_email_class(Path(item["path"]))
-                item["email_class"] = c
-            if c:
-                classes.add(c)
-
-        # 2. Konfigurierte Klassen aus classifier_paths.yaml ergänzen
-        cp_path = self.config.config_dir / "classifier_paths.yaml"
-        if not cp_path.exists():
-            cp_path = self.config.config_dir / "classifier_paths.yaml.example"
-
-        if cp_path.exists():
-            try:
-                with open(cp_path, "r", encoding="utf-8") as f:
-                    cp_data = yaml.safe_load(f)
-                    if cp_data and "class_paths" in cp_data:
-                        for c_name in cp_data["class_paths"].keys():
-                            classes.add(c_name)
-            except Exception as e:
-                logger.error(f"Fehler beim Lesen von {cp_path} in get_email_classes: {e}")
+            item_class = item.get("email_class")
+            if not item_class:
+                item_class = self.determine_email_class(Path(item["path"]))
+            canonical_class = self._canonicalize_email_class(item_class)
+            item["email_class"] = canonical_class
+            if canonical_class:
+                classes.add(canonical_class)
 
         if not classes:
             classes = {"BachelorThesis", "MasterThesis", "PraxisProjekt", "InformatikProjekt", "WASP", "Other"}
 
-        return sorted(list(classes))
+        return sorted(classes)
 
     def get_addresses_for_class(self, email_class: str) -> List[Dict[str, Any]]:
         """Ermittelt alle ausgetauschten E-Mail-Adressen für eine E-Mail-Klasse.
@@ -529,9 +537,10 @@ class EmailSearchEngine:
             item_class = item.get("email_class")
             if not item_class:
                 item_class = self.determine_email_class(Path(item["path"]))
-                item["email_class"] = item_class
+            item_class = self._canonicalize_email_class(item_class)
+            item["email_class"] = item_class
 
-            if item_class != email_class:
+            if item_class != self._canonicalize_email_class(email_class):
                 continue
 
             # Absender prüfen
@@ -595,9 +604,10 @@ class EmailSearchEngine:
             item_class = item.get("email_class")
             if not item_class:
                 item_class = self.determine_email_class(Path(item["path"]))
-                item["email_class"] = item_class
+            item_class = self._canonicalize_email_class(item_class)
+            item["email_class"] = item_class
 
-            if item_class != email_class:
+            if item_class != self._canonicalize_email_class(email_class):
                 continue
 
             matches = False
@@ -649,7 +659,8 @@ class EmailSearchEngine:
             return [], []
 
         self._ensure_index_current()
-        cached = self._recent_emails_cache.get(email_class, {"inbox": [], "sent": []})
+        canonical_class = self._canonicalize_email_class(email_class)
+        cached = self._recent_emails_cache.get(canonical_class, {"inbox": [], "sent": []})
         return cached["inbox"][:limit], cached["sent"][:limit]
 
     def _build_recent_emails_cache(self, limit: int = 10) -> None:
@@ -676,8 +687,9 @@ class EmailSearchEngine:
             item_class = item.get("email_class")
             if not item_class:
                 item_class = self.determine_email_class(Path(item["path"]))
-                # Klasse im Item-Dict nachträglich setzen (kein Lock nötig, da nur Lesen)
-                item["email_class"] = item_class
+            item_class = self._canonicalize_email_class(item_class)
+            # Klasse im Item-Dict nachträglich setzen (kein Lock nötig, da nur Lesen)
+            item["email_class"] = item_class
 
             bucket = raw.setdefault(item_class, {"inbox": [], "sent": []})
             if item.get("folder") == "SentItems":
@@ -708,7 +720,17 @@ class EmailSearchEngine:
         if self._recent_emails_cache_file.exists():
             try:
                 with open(self._recent_emails_cache_file, "r", encoding="utf-8") as fh:
-                    self._recent_emails_cache = json.load(fh)
+                    loaded_cache = json.load(fh)
+                for class_name, buckets in loaded_cache.items():
+                    canonical_class = self._canonicalize_email_class(class_name)
+                    target = self._recent_emails_cache.setdefault(
+                        canonical_class,
+                        {"inbox": [], "sent": []},
+                    )
+                    for folder_name in ("inbox", "sent"):
+                        for item in buckets.get(folder_name, []):
+                            item["email_class"] = canonical_class
+                            target[folder_name].append(item)
                 total = sum(
                     len(v.get("inbox", [])) + len(v.get("sent", []))
                     for v in self._recent_emails_cache.values()

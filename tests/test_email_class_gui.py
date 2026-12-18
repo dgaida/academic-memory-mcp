@@ -10,6 +10,7 @@ from scripts.email_class_gui import (
     open_in_outlook,
     open_in_explorer,
     on_class_change,
+    on_class_change_recent_mails,
     check_steckbrief_status,
     on_address_select,
     generate_steckbrief_action,
@@ -91,6 +92,40 @@ def test_determine_email_class_and_get_classes(mock_config: MagicMock, tmp_path:
         classes = engine.get_email_classes()
         assert "BachelorThesis" in classes
         assert "MasterThesis" in classes
+
+
+def test_get_email_classes_uses_configured_canonical_case(
+    mock_config: MagicMock,
+) -> None:
+    """Gleicht alte Cache-Schreibweisen mit dem konfigurierten Klassennamen ab.
+
+    Args:
+        mock_config (MagicMock): Gemockte Konfiguration mit temporären Pfaden.
+
+    Returns:
+        None
+    """
+    classifier_paths = mock_config.config_dir / "classifier_paths.yaml"
+    classifier_paths.write_text(
+        "class_paths:\n  ReAkkreditierung: D:/Archiv/ReAkkreditierung\n",
+        encoding="utf-8",
+    )
+    cache_file = mock_config.data_dir / "cache" / "test_cache.json"
+
+    with patch("mcp_university.utils.email_search.get_config", return_value=mock_config):
+        engine = EmailSearchEngine(cache_file=cache_file)
+        engine.index = [
+            {
+                "path": "D:/AlteDaten/Reakkreditierung/mail.msg",
+                "email_class": "Reakkreditierung",
+            }
+        ]
+        with patch.object(engine, "_ensure_index_current"):
+            classes = engine.get_email_classes()
+
+    assert classes.count("ReAkkreditierung") == 1
+    assert "Reakkreditierung" not in classes
+    assert engine.index[0]["email_class"] == "ReAkkreditierung"
 
 
 def test_get_addresses_and_emails_for_class(mock_config: MagicMock, tmp_path: Path) -> None:
@@ -266,10 +301,15 @@ def test_on_class_change(mock_gui_tools: MagicMock) -> None:
     """
     # Test bei leerer Auswahl
     res = on_class_change("")
+    assert len(res) == 9
     assert res[0].empty
     assert "Keine E-Mail-Klasse" in res[8]
-    assert res[9].empty
-    assert res[10].empty
+
+    recent_empty = on_class_change_recent_mails("")
+    assert len(recent_empty) == 3
+    assert recent_empty[0].empty
+    assert recent_empty[1].empty
+    assert "Keine E-Mail-Klasse" in recent_empty[2]
 
     # Test mit gültiger Klasse
     mock_engine = MagicMock()
@@ -285,9 +325,11 @@ def test_on_class_change(mock_gui_tools: MagicMock) -> None:
     res_valid = on_class_change("BachelorThesis")
     addr_df = res_valid[0]
     status_text = res_valid[8]
-    class_inbox_df = res_valid[9]
-    class_sent_df = res_valid[10]
+    recent_valid = on_class_change_recent_mails("BachelorThesis")
+    class_inbox_df = recent_valid[0]
+    class_sent_df = recent_valid[1]
 
+    assert len(res_valid) == 9
     assert len(addr_df) == 1
     assert addr_df.iloc[0]["E-Mail-Adresse"] == "test@example.com"
     assert addr_df.iloc[0]["Anzahl E-Mails"] == 3
@@ -296,6 +338,7 @@ def test_on_class_change(mock_gui_tools: MagicMock) -> None:
     assert class_inbox_df.iloc[0]["Betreff"] == "In Subj"
     assert len(class_sent_df) == 1
     assert class_sent_df.iloc[0]["Betreff"] == "Sent Subj"
+    assert "1 Inbox, 1 SentItems" in recent_valid[2]
 
 
 @patch("scripts.email_class_gui.GUITools")

@@ -54,6 +54,23 @@ The search indexes local email files from configured archive paths:
 
 The search does not read live data directly from Outlook. It works on exported and archived files, so new emails must first be exported or archived.
 
+### Scoped archive topic search in NiceGUI
+
+The additional **“Archive topic search (EMailArchiv only)”** tab deliberately uses a narrower scope than the general quick search:
+
+1. Select an email class at the top.
+2. The interface uses only the associated `class_paths` entry from `config/classifier_paths.yaml`.
+3. Enter a topic such as `make-up exam`, `grading`, or `room reservation`.
+4. The search loads `.opencode/skills/emailarchiv-themenrecherche/SKILL.md` and passes these instructions to the local Ollama model configured in `config/models.yaml` (`gemma4:e4b` in the default configuration).
+5. Ollama evaluates the Markdown summaries in batches, uses them to narrow down relevant folders, and then semantically checks the original `.msg` and `.eml` files in those folders.
+
+The evaluated files include `.emails_summary.md`, `.Inbox_summary.md`, `.SentItems_summary.md`, and hierarchical files such as `.<folder-name>_summary.md`. The result contains an explained research report and a list of relevant original emails with date, subject, relative archive path, and relevance reasoning. Clicking an email displays its complete content.
+
+!!! warning "No training or test data"
+    The archive topic search does not include paths from `config/train_test_folders.yaml`. It searches neither training nor test data folders, even when the same email class exists there. This restriction is shown in the tab, status message, and result view.
+
+The research runs locally through Ollama and follows the multi-stage procedure of an OpenCode agent: read the skill, narrow down the archive hierarchically, inspect original sources, and formulate an evidence-based answer. For large archives, all summaries are processed in multiple model batches instead of silently truncating the context.
+
 ## Cache files
 
 The GUI uses local cache files in `data/cache/` so searches do not have to scan the complete file system every time.
@@ -113,6 +130,7 @@ The NiceGUI interface combines several views:
 - email classes and contacts,  
 - person profiles,  
 - semantic email search,  
+- scoped topic search in the Markdown summaries of the selected email archive,
 - weekly appointments with matching student or person folders.  
 
 It is especially useful before a meeting when you quickly need the prior email history, the class of the case, and the person's profile.
