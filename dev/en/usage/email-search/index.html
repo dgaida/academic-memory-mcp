@@ -1134,6 +1134,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Data sources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#scoped-archive-topic-search-in-nicegui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scoped archive topic search in NiceGUI
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3134,6 +3151,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Data sources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#scoped-archive-topic-search-in-nicegui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scoped archive topic search in NiceGUI
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3332,6 +3366,21 @@
 <li><code>config/train_test_folders.yaml</code>: optional training and test data paths.  </li>
 </ul>
 <p>The search does not read live data directly from Outlook. It works on exported and archived files, so new emails must first be exported or archived.</p>
+<h3 id="scoped-archive-topic-search-in-nicegui">Scoped archive topic search in NiceGUI<a class="headerlink" href="#scoped-archive-topic-search-in-nicegui" title="Permanent link">&para;</a></h3>
+<p>The additional <strong>“Archive topic search (EMailArchiv only)”</strong> tab deliberately uses a narrower scope than the general quick search:</p>
+<ol>
+<li>Select an email class at the top.</li>
+<li>The interface uses only the associated <code>class_paths</code> entry from <code>config/classifier_paths.yaml</code>.</li>
+<li>Enter a topic such as <code>make-up exam</code>, <code>grading</code>, or <code>room reservation</code>.</li>
+<li>The search loads <code>.opencode/skills/emailarchiv-themenrecherche/SKILL.md</code> and passes these instructions to the local Ollama model configured in <code>config/models.yaml</code> (<code>gemma4:e4b</code> in the default configuration).</li>
+<li>Ollama evaluates the Markdown summaries in batches, uses them to narrow down relevant folders, and then semantically checks the original <code>.msg</code> and <code>.eml</code> files in those folders.</li>
+</ol>
+<p>The evaluated files include <code>.emails_summary.md</code>, <code>.Inbox_summary.md</code>, <code>.SentItems_summary.md</code>, and hierarchical files such as <code>.&lt;folder-name&gt;_summary.md</code>. The result contains an explained research report and a list of relevant original emails with date, subject, relative archive path, and relevance reasoning. Clicking an email displays its complete content.</p>
+<div class="admonition warning">
+<p class="admonition-title">No training or test data</p>
+<p>The archive topic search does not include paths from <code>config/train_test_folders.yaml</code>. It searches neither training nor test data folders, even when the same email class exists there. This restriction is shown in the tab, status message, and result view.</p>
+</div>
+<p>The research runs locally through Ollama and follows the multi-stage procedure of an OpenCode agent: read the skill, narrow down the archive hierarchically, inspect original sources, and formulate an evidence-based answer. For large archives, all summaries are processed in multiple model batches instead of silently truncating the context.</p>
 <h2 id="cache-files">Cache files<a class="headerlink" href="#cache-files" title="Permanent link">&para;</a></h2>
 <p>The GUI uses local cache files in <code>data/cache/</code> so searches do not have to scan the complete file system every time.</p>
 <h3 id="datacacheemail_search_cachejson"><code>data/cache/email_search_cache.json</code><a class="headerlink" href="#datacacheemail_search_cachejson" title="Permanent link">&para;</a></h3>
@@ -3380,6 +3429,7 @@
 <li>email classes and contacts,  </li>
 <li>person profiles,  </li>
 <li>semantic email search,  </li>
+<li>scoped topic search in the Markdown summaries of the selected email archive,</li>
 <li>weekly appointments with matching student or person folders.  </li>
 </ul>
 <p>It is especially useful before a meeting when you quickly need the prior email history, the class of the case, and the person's profile.</p>

@@ -3130,12 +3130,12 @@
 <li><code>--mode</code>: <code>tfidf</code>, <code>embedding</code>, or <code>combined</code> (Default: <code>combined</code>).  </li>
 <li><code>--method</code>: <code>xgboost</code>, <code>randomforest</code>, or <code>transformer</code>.  </li>
 <li><code>--model-path</code>: Optional path to save the model.  </li>
-<li><code>--epochs</code>: Number of epochs; defaults to 20 for Ollama embeddings and 3 for Hugging Face transformers.</li>
-<li><code>--learning-rate</code>: Learning rate; defaults to <code>1e-3</code> and <code>2e-5</code>, respectively.</li>
-<li><code>--dropout-rate</code>: Dropout probability from <code>0</code> (inclusive) to <code>1</code> (exclusive).</li>
-<li><code>--early-stopping</code>: Enables early stopping based on validation loss.</li>
-<li><code>--early-stopping-patience</code>: Allowed epochs without improvement (default: 3).</li>
-<li><code>--early-stopping-min-delta</code>: Minimum loss improvement that counts as progress.</li>
+<li><code>--epochs</code>: Number of epochs; defaults to 20 for Ollama embeddings and 3 for Hugging Face transformers.  </li>
+<li><code>--learning-rate</code>: Learning rate; defaults to <code>1e-3</code> and <code>2e-5</code>, respectively.  </li>
+<li><code>--dropout-rate</code>: Dropout probability from <code>0</code> (inclusive) to <code>1</code> (exclusive).  </li>
+<li><code>--early-stopping</code>: Enables early stopping based on validation loss.  </li>
+<li><code>--early-stopping-patience</code>: Allowed epochs without improvement (default: 3).  </li>
+<li><code>--early-stopping-min-delta</code>: Minimum loss improvement that counts as progress.  </li>
 </ul>
 <p>On Windows, <code>train_classifier.bat</code> forwards all additional arguments:</p>
 <div class="language-bat highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>train_classifier.bat --epochs 30 --learning-rate 0.0005 --dropout-rate 0.2 --early-stopping --early-stopping-patience 4
@@ -3151,9 +3151,9 @@
 </code></pre></div></p>
 <p><strong>Result:</strong><br />
 - Console output of the <code>classification_report</code>.<br />
-- Output of the five classes with the lowest F1 score.
+- Output of the five classes with the lowest F1 score.<br />
 - Generation of a heatmap of the confusion matrix as PNG.<br />
-- Storage of metrics in <code>test_metrics.md</code>.</p>
+- Storage of metrics in <code>test_metrics.md</code>.  </p>
 <p>For Ollama embedding models, evaluation uses the same persistent test cache as the NiceGUI analysis. If the cache does not exist yet, running <code>test_classifier.bat</code> creates it. Subsequent tests reuse existing embeddings and calculate only missing or changed texts.</p>
 <h2 id="feature-modeling-feature-extraction">Feature Modeling (Feature Extraction)<a class="headerlink" href="#feature-modeling-feature-extraction" title="Permanent link">&para;</a></h2>
 <p>The <code>EmailClassifier</code> supports three different modes for feature extraction.</p>
