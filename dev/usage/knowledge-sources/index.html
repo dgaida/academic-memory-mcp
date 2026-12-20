@@ -3203,15 +3203,15 @@
 <h2 id="reihenfolge-und-konflikte">Reihenfolge und Konflikte<a class="headerlink" href="#reihenfolge-und-konflikte" title="Permanent link">&para;</a></h2>
 <p>Die technische Abrufreihenfolge lautet:</p>
 <ol>
-<li>OKF,</li>
-<li>Memory-Vektorindex,</li>
-<li>Web-Cache.</li>
+<li>OKF,  </li>
+<li>Memory-Vektorindex,  </li>
+<li>Web-Cache.  </li>
 </ol>
 <p>Alle erfolgreichen Treffer werden kombiniert. Die Abrufreihenfolge ist <strong>kein Autoritätsrang</strong>. Bei widersprüchlichen fachlichen Angaben weist der Prompt folgende Priorität an:</p>
 <ol>
-<li>aktuelle amtliche Webquelle,</li>
-<li>OKF-Artefakt,</li>
-<li>ursprünglicher Memory-Chunk.</li>
+<li>aktuelle amtliche Webquelle,  </li>
+<li>OKF-Artefakt,  </li>
+<li>ursprünglicher Memory-Chunk.  </li>
 </ol>
 <p>Diese Regel setzt voraus, dass in <code>web_sources.yaml</code> tatsächlich eine vertrauenswürdige amtliche Quelle konfiguriert ist. Antwortentwürfe bleiben prüfpflichtig.</p>
 <h2 id="konfiguration">Konfiguration<a class="headerlink" href="#konfiguration" title="Permanent link">&para;</a></h2>
@@ -3255,10 +3255,10 @@
 <p>Der Wert <code>generated_by</code> in OKF-Artefakten dokumentiert das verwendete Modell, nicht zwingend dessen Betriebsort. Ob eine Verarbeitung lokal oder in der Cloud erfolgt, ergibt sich verbindlich aus <code>okf.provider</code>.</p>
 <h2 id="warum-vektorindex-und-okf-behalten">Warum Vektorindex und OKF behalten?<a class="headerlink" href="#warum-vektorindex-und-okf-behalten" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Der Vektorindex bewahrt Detailpassagen und findet semantisch ähnliche Formulierungen.</li>
-<li>OKF verdichtet Wissen in nachvollziehbare Definitionen, Konzepte und Tabellen.</li>
-<li>OKF-Erzeugung kann Informationen auslassen oder durch das Extraktions-LLM fehlerhaft strukturieren.</li>
-<li>Ausschließlich OKF zu verwenden würde deshalb die Abdeckung der Originalquellen reduzieren.</li>
+<li>Der Vektorindex bewahrt Detailpassagen und findet semantisch ähnliche Formulierungen.  </li>
+<li>OKF verdichtet Wissen in nachvollziehbare Definitionen, Konzepte und Tabellen.  </li>
+<li>OKF-Erzeugung kann Informationen auslassen oder durch das Extraktions-LLM fehlerhaft strukturieren.  </li>
+<li>Ausschließlich OKF zu verwenden würde deshalb die Abdeckung der Originalquellen reduzieren.  </li>
 </ul>
 <p>Empfehlung: beide lokalen Quellen verwenden. Für kleine, klar strukturierte Regelwerke kann OKF den wichtigsten Kontext liefern; bei umfangreichen oder heterogenen Dokumenten bleibt der Vektorindex besonders wertvoll.</p>
 <h2 id="watchdog">Watchdog<a class="headerlink" href="#watchdog" title="Permanent link">&para;</a></h2>
