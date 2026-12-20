@@ -1838,6 +1838,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../usage/knowledge-sources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wissensquellen für E-Mail-Antworten
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../usage/memory/" class="md-nav__link">
         
   
@@ -1937,10 +1965,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_8" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_9" >
         
           
-          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
             
   
   
@@ -1958,8 +1986,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_8">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3204,6 +3232,7 @@
 </ul>
 <h2 id="cloud-llms-und-anonymisierung">Cloud-LLMs und Anonymisierung<a class="headerlink" href="#cloud-llms-und-anonymisierung" title="Permanent link">&para;</a></h2>
 <p>Die Standardnutzung ist offline-first. Wenn bewusst ein cloudbasiertes LLM oder ein <code>--use-cloud</code>-Modus verwendet wird, müssen personenbezogene Daten vor der Übergabe anonymisiert werden. Die Projektregeln sehen dafür eine lokale Anonymisierung vor, bevor Inhalte an externe Modelle gehen, und eine lokale De-Anonymisierung vor der Ausführung lokaler Werkzeuge.</p>
+<p>Eine bewusste Ausnahme ist die OKF-Erzeugung: Sie verwendet standardmäßig KI Connect mit <code>openai-gpt-5.6-sol</code> und überträgt dafür vollständige Memory-Dokumentinhalte in die Cloud. Für vertrauliche oder personenbezogene Memory-Inhalte muss <code>okf.provider</code> in <code>config/models.yaml</code> auf <code>ollama</code> umgestellt werden. Details stehen unter <a href="../usage/knowledge-sources/">Wissensquellen für E-Mail-Antworten</a>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Cloud-Nutzung bewusst entscheiden</p>
 <p>Verwenden Sie cloudbasierte Modelle nur, wenn Sie geprüft haben, welche Inhalte übertragen werden, welche rechtlichen Rahmenbedingungen gelten und ob die lokale Anonymisierung für den konkreten Fall ausreichend ist.</p>

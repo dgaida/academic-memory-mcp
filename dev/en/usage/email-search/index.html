@@ -1924,6 +1924,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../knowledge-sources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wissensquellen für E-Mail-Antworten
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../memory/" class="md-nav__link">
         
   
@@ -2023,10 +2051,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_8" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_9" >
         
           
-          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
             
   
   
@@ -2044,8 +2072,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_8">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3369,11 +3397,11 @@
 <h3 id="scoped-archive-topic-search-in-nicegui">Scoped archive topic search in NiceGUI<a class="headerlink" href="#scoped-archive-topic-search-in-nicegui" title="Permanent link">&para;</a></h3>
 <p>The additional <strong>“Archive topic search (EMailArchiv only)”</strong> tab deliberately uses a narrower scope than the general quick search:</p>
 <ol>
-<li>Select an email class at the top.</li>
-<li>The interface uses only the associated <code>class_paths</code> entry from <code>config/classifier_paths.yaml</code>.</li>
-<li>Enter a topic such as <code>make-up exam</code>, <code>grading</code>, or <code>room reservation</code>.</li>
-<li>The search loads <code>.opencode/skills/emailarchiv-themenrecherche/SKILL.md</code> and passes these instructions to the local Ollama model configured in <code>config/models.yaml</code> (<code>gemma4:e4b</code> in the default configuration).</li>
-<li>Ollama evaluates the Markdown summaries in batches, uses them to narrow down relevant folders, and then semantically checks the original <code>.msg</code> and <code>.eml</code> files in those folders.</li>
+<li>Select an email class at the top.  </li>
+<li>The interface uses only the associated <code>class_paths</code> entry from <code>config/classifier_paths.yaml</code>.  </li>
+<li>Enter a topic such as <code>make-up exam</code>, <code>grading</code>, or <code>room reservation</code>.  </li>
+<li>The search loads <code>.opencode/skills/emailarchiv-themenrecherche/SKILL.md</code> and passes these instructions to the local Ollama model configured in <code>config/models.yaml</code> (<code>gemma4:e4b</code> in the default configuration).  </li>
+<li>Ollama evaluates the Markdown summaries in batches, uses them to narrow down relevant folders, and then semantically checks the original <code>.msg</code> and <code>.eml</code> files in those folders.  </li>
 </ol>
 <p>The evaluated files include <code>.emails_summary.md</code>, <code>.Inbox_summary.md</code>, <code>.SentItems_summary.md</code>, and hierarchical files such as <code>.&lt;folder-name&gt;_summary.md</code>. The result contains an explained research report and a list of relevant original emails with date, subject, relative archive path, and relevance reasoning. Clicking an email displays its complete content.</p>
 <div class="admonition warning">
@@ -3429,7 +3457,7 @@
 <li>email classes and contacts,  </li>
 <li>person profiles,  </li>
 <li>semantic email search,  </li>
-<li>scoped topic search in the Markdown summaries of the selected email archive,</li>
+<li>scoped topic search in the Markdown summaries of the selected email archive,  </li>
 <li>weekly appointments with matching student or person folders.  </li>
 </ul>
 <p>It is especially useful before a meeting when you quickly need the prior email history, the class of the case, and the person's profile.</p>

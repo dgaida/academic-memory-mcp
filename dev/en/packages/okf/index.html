@@ -1693,6 +1693,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/knowledge-sources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wissensquellen für E-Mail-Antworten
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/memory/" class="md-nav__link">
         
   
@@ -1792,10 +1820,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_8" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_9" >
         
           
-          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
             
   
   
@@ -1813,8 +1841,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_8">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3522,6 +3550,8 @@ These files are the primary sources and provide provenance for all extracted kno
 - The source Markdown document<br />
 - Extraction instructions  </p>
 <p>and returns structured JSON containing concepts, entities, definitions, tables, and relations, ensuring provenance mapping and strict alignment with the OKF v0.2 specification.</p>
+<p>By default, <code>OKFConfig</code> uses the KI Connect cloud provider with <code>openai-gpt-5.6-sol</code>. The watchdog and manual script read provider, model, and optional endpoint from the <code>okf</code> section in <code>config/models.yaml</code>. Complete Memory document contents are sent to KI Connect. Configure <code>okf.provider: "ollama"</code> with a local model for confidential data. <code>OKF_API_CHOICE</code>, <code>OKF_LLM</code>, and <code>OKF_OLLAMA_HOST</code> can temporarily override the YAML settings.</p>
+<p>See <a href="../../usage/knowledge-sources/">Knowledge sources for email replies</a> for how OKF, vector search, and web sources work together.</p>
 <h3 id="provenance-spec-alignment-v02">Provenance &amp; Spec Alignment (v0.2)<a class="headerlink" href="#provenance-spec-alignment-v02" title="Permanent link">&para;</a></h3>
 <p>Every generated artifact references its source document under <code>sources</code> using the REQUIRED <code>resource</code> attribute with bundle-relative paths (e.g., <code>/documents/examination-guidelines.md</code>).
 The generated <code>index.md</code> is fully compliant with the OKF v0.2 specification, containing only the permitted <code>okf_version: "0.2"</code> in its frontmatter.</p>

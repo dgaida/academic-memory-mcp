@@ -779,6 +779,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#okf-extraktion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OKF-Extraktion
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#embeddings-reranker" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1883,6 +1894,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../usage/knowledge-sources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wissensquellen für E-Mail-Antworten
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../usage/memory/" class="md-nav__link">
         
   
@@ -1982,10 +2021,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_8" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_9" >
         
           
-          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
             
   
   
@@ -2003,8 +2042,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_8">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3131,6 +3170,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#okf-extraktion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OKF-Extraktion
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#embeddings-reranker" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3368,7 +3418,7 @@
 </code></pre></div></p>
 <hr />
 <h2 id="3-modelsyaml">3. models.yaml<a class="headerlink" href="#3-modelsyaml" title="Permanent link">&para;</a></h2>
-<p>Konfiguriert die lokalen KI-Modelle für LLMs (via Ollama), Embeddings, Reranking und Kalender-Verhalten.</p>
+<p>Konfiguriert das lokale Antwort-LLM, das separate OKF-Extraktionsmodell, Embeddings, Reranking und Kalender-Verhalten.</p>
 <h3 id="llm-ollama">LLM (Ollama)<a class="headerlink" href="#llm-ollama" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -3401,6 +3451,37 @@
 </tr>
 </tbody>
 </table>
+<h3 id="okf-extraktion">OKF-Extraktion<a class="headerlink" href="#okf-extraktion" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Beschreibung</th>
+<th>Standard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>okf.provider</code></td>
+<td>Provider der OKF-Wissensextraktion (<code>kiconnect</code> oder beispielsweise <code>ollama</code>)</td>
+<td><code>kiconnect</code></td>
+</tr>
+<tr>
+<td><code>okf.model</code></td>
+<td>Modellkennung beim ausgewählten Provider</td>
+<td><code>openai-gpt-5.6-sol</code></td>
+</tr>
+<tr>
+<td><code>okf.base_url</code></td>
+<td>Optionale Serveradresse, insbesondere für lokales Ollama</td>
+<td><code>null</code></td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Cloud-Verarbeitung</p>
+<p>Die Standardeinstellung überträgt vollständige Memory-Dokumentinhalte an KI Connect. Für private, personenbezogene oder geheime Inhalte muss <code>provider: "ollama"</code> mit einem lokalen Modell konfiguriert werden.</p>
+</div>
 <h3 id="embeddings-reranker">Embeddings &amp; Reranker<a class="headerlink" href="#embeddings-reranker" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -3447,14 +3528,19 @@
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">base_url</span><span class="p">:</span><span class="w"> </span><span class="s">"http://localhost:11434"</span>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">num_ctx</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32768</span>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="nt">embeddings</span><span class="p">:</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="s">"BAAI/bge-m3"</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="nt">reranker</span><span class="p">:</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="s">"BAAI/bge-reranker-v2-m3"</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="nt">calendar</span><span class="p">:</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">  </span><span class="nt">send_invitations_automatically</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="nt">okf</span><span class="p">:</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="s">"kiconnect"</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="s">"openai-gpt-5.6-sol"</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">  </span><span class="nt">base_url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="nt">embeddings</span><span class="p">:</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="s">"BAAI/bge-m3"</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="nt">reranker</span><span class="p">:</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="s">"BAAI/bge-reranker-v2-m3"</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="nt">calendar</span><span class="p">:</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">  </span><span class="nt">send_invitations_automatically</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 </code></pre></div></p>
 <hr />
 <h2 id="4-classifier_pathsyaml">4. classifier_paths.yaml<a class="headerlink" href="#4-classifier_pathsyaml" title="Permanent link">&para;</a></h2>

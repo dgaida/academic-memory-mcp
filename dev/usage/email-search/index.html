@@ -1922,6 +1922,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../knowledge-sources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wissensquellen für E-Mail-Antworten
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../memory/" class="md-nav__link">
         
   
@@ -2021,10 +2049,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_8" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_9" >
         
           
-          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
             
   
   
@@ -2042,8 +2070,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_8">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3367,11 +3395,11 @@
 <h3 id="abgegrenzte-archiv-themensuche-in-nicegui">Abgegrenzte Archiv-Themensuche in NiceGUI<a class="headerlink" href="#abgegrenzte-archiv-themensuche-in-nicegui" title="Permanent link">&para;</a></h3>
 <p>Der zusätzliche Tab <strong>„Archiv-Themensuche (nur EMailArchiv)“</strong> folgt bewusst einer engeren Abgrenzung als die allgemeine Schnellsuche:</p>
 <ol>
-<li>Wählen Sie oben eine E-Mail-Klasse aus.</li>
-<li>Die Oberfläche übernimmt ausschließlich den zugehörigen Pfad aus <code>class_paths</code> in <code>config/classifier_paths.yaml</code>.</li>
-<li>Geben Sie ein Thema ein, zum Beispiel <code>Nachholtermin</code>, <code>Benotung</code> oder <code>Raumreservierung</code>.</li>
-<li>Die Suche lädt <code>.opencode/skills/emailarchiv-themenrecherche/SKILL.md</code> und übergibt diese Arbeitsanweisung an das in <code>config/models.yaml</code> konfigurierte lokale Ollama-Modell (<code>gemma4:e4b</code> in der Standardkonfiguration).</li>
-<li>Ollama bewertet die Markdown-Zusammenfassungen blockweise, grenzt damit relevante Ordner ein und prüft anschließend die dortigen originalen <code>.msg</code>- und <code>.eml</code>-Dateien semantisch.</li>
+<li>Wählen Sie oben eine E-Mail-Klasse aus.  </li>
+<li>Die Oberfläche übernimmt ausschließlich den zugehörigen Pfad aus <code>class_paths</code> in <code>config/classifier_paths.yaml</code>.  </li>
+<li>Geben Sie ein Thema ein, zum Beispiel <code>Nachholtermin</code>, <code>Benotung</code> oder <code>Raumreservierung</code>.  </li>
+<li>Die Suche lädt <code>.opencode/skills/emailarchiv-themenrecherche/SKILL.md</code> und übergibt diese Arbeitsanweisung an das in <code>config/models.yaml</code> konfigurierte lokale Ollama-Modell (<code>gemma4:e4b</code> in der Standardkonfiguration).  </li>
+<li>Ollama bewertet die Markdown-Zusammenfassungen blockweise, grenzt damit relevante Ordner ein und prüft anschließend die dortigen originalen <code>.msg</code>- und <code>.eml</code>-Dateien semantisch.  </li>
 </ol>
 <p>Ausgewertet werden insbesondere <code>.emails_summary.md</code>, <code>.Inbox_summary.md</code>, <code>.SentItems_summary.md</code> und hierarchische Dateien wie <code>.&lt;Ordnername&gt;_summary.md</code>. Das Ergebnis enthält einen begründeten Recherchebericht und eine Liste relevanter Originalmails mit Datum, Betreff, relativem Archivpfad und Relevanzbegründung. Ein Klick auf eine Mail zeigt ihren vollständigen Inhalt.</p>
 <div class="admonition warning">
@@ -3427,7 +3455,7 @@
 <li>E-Mail-Klassen und Kontakte,  </li>
 <li>Personen-Steckbriefe,  </li>
 <li>semantische E-Mail-Suche,  </li>
-<li>abgegrenzte Themensuche in den Markdown-Zusammenfassungen des ausgewählten E-Mail-Archivs,</li>
+<li>abgegrenzte Themensuche in den Markdown-Zusammenfassungen des ausgewählten E-Mail-Archivs,  </li>
 <li>Wochen-Termine mit passendem Studierenden- oder Personenordner.  </li>
 </ul>
 <p>Sie ist besonders nützlich, wenn Sie vor einem Termin schnell den bisherigen E-Mail-Verlauf, die Klasse des Vorgangs und den Steckbrief einer Person sehen möchten.</p>
