@@ -22,7 +22,7 @@ The **MCP University Memory System** is an offline-first, agentic knowledge and 
 - [Privacy & Offline-First](https://dgaida.github.io/academic-memory-mcp/privacy/) — local processing and data handling.  
 - [CLI Reference](https://dgaida.github.io/academic-memory-mcp/reference/cli/) — central `mcp-uni` commands.  
 - [MCP Tools Reference](https://dgaida.github.io/academic-memory-mcp/reference/mcp-tools/) — available local agent tools and side effects.  
-- [Knowledge sources](https://dgaida.github.io/academic-memory-mcp/usage/knowledge-sources/) — Memory vector search, OKF, web sources, source priority, privacy, and watchdog updates.
+- [Knowledge sources](https://dgaida.github.io/academic-memory-mcp/usage/knowledge-sources/) — Memory vector search, OKF, web sources, source priority, privacy, and watchdog updates.  
 
 ## What is this project really about?
 
@@ -36,7 +36,7 @@ This repository solves this problem by creating a **unified local cognitive laye
 
 ## Core Philosophy & Design
 
-1. **Local and Private-First:** Academic correspondence and student records are subject to strict privacy rules. Document indexing, hybrid search, email classification, and reply generation run locally by default. OKF generation uses KI Connect by default, sends Memory document contents to the cloud, and must be changed to Ollama for confidential Memory collections.
+1. **Local and Private-First:** Academic correspondence and student records are subject to strict privacy rules. Document indexing, hybrid search, email classification, and reply generation run locally by default. OKF generation uses KI Connect by default, sends Memory document contents to the cloud, and must be changed to Ollama for confidential Memory collections.  
 2. **Contextual Integration:** Rather than just storing files, the system understands how a document, an email from a student, a thesis project (Bachelor/Master), and a calendar event are connected. It maps these relations inside a local SQLite Metadata Store and Ontology Graph.  
 3. **Agentic Automation:** Integrated directly with the Model Context Protocol (FastMCP), it exposes tools to AI agents. It does not just search—it drafts responses, schedules appointments, and creates student dossiers/summaries.  
 
