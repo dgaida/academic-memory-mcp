@@ -17,9 +17,9 @@ Classifier training and test data is not a factual source for reply text. It onl
 
 The technical retrieval order is OKF, Memory vector index, then web cache. All successful results are combined. Retrieval order is **not** authority order. For conflicting facts, the prompt specifies:
 
-1. current official web source,
-2. OKF artifact,
-3. original Memory chunk.
+1. current official web source,  
+2. OKF artifact,  
+3. original Memory chunk.  
 
 This assumes that `web_sources.yaml` contains a trustworthy official source. Draft replies still require human review.
 
@@ -69,10 +69,10 @@ The watchdog and manual generation script both use this section. `OKF_API_CHOICE
 
 ## Why retain both vector search and OKF?
 
-- Vector search preserves detailed passages and finds semantic paraphrases.
-- OKF condenses knowledge into traceable definitions, concepts, and tables.
-- OKF extraction can omit information or structure it incorrectly.
-- Using only OKF would therefore reduce source coverage.
+- Vector search preserves detailed passages and finds semantic paraphrases.  
+- OKF condenses knowledge into traceable definitions, concepts, and tables.  
+- OKF extraction can omit information or structure it incorrectly.  
+- Using only OKF would therefore reduce source coverage.  
 
 Recommendation: use both local sources. OKF is especially useful for small structured rule sets, while vector search remains valuable for large or heterogeneous collections.
 

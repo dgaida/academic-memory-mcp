@@ -17,15 +17,15 @@ Trainings- und Testdaten des Klassifizierers sind keine fachliche Wissensquelle 
 
 Die technische Abrufreihenfolge lautet:
 
-1. OKF,
-2. Memory-Vektorindex,
-3. Web-Cache.
+1. OKF,  
+2. Memory-Vektorindex,  
+3. Web-Cache.  
 
 Alle erfolgreichen Treffer werden kombiniert. Die Abrufreihenfolge ist **kein Autoritätsrang**. Bei widersprüchlichen fachlichen Angaben weist der Prompt folgende Priorität an:
 
-1. aktuelle amtliche Webquelle,
-2. OKF-Artefakt,
-3. ursprünglicher Memory-Chunk.
+1. aktuelle amtliche Webquelle,  
+2. OKF-Artefakt,  
+3. ursprünglicher Memory-Chunk.  
 
 Diese Regel setzt voraus, dass in `web_sources.yaml` tatsächlich eine vertrauenswürdige amtliche Quelle konfiguriert ist. Antwortentwürfe bleiben prüfpflichtig.
 
@@ -94,10 +94,10 @@ Der Wert `generated_by` in OKF-Artefakten dokumentiert das verwendete Modell, ni
 
 ## Warum Vektorindex und OKF behalten?
 
-- Der Vektorindex bewahrt Detailpassagen und findet semantisch ähnliche Formulierungen.
-- OKF verdichtet Wissen in nachvollziehbare Definitionen, Konzepte und Tabellen.
-- OKF-Erzeugung kann Informationen auslassen oder durch das Extraktions-LLM fehlerhaft strukturieren.
-- Ausschließlich OKF zu verwenden würde deshalb die Abdeckung der Originalquellen reduzieren.
+- Der Vektorindex bewahrt Detailpassagen und findet semantisch ähnliche Formulierungen.  
+- OKF verdichtet Wissen in nachvollziehbare Definitionen, Konzepte und Tabellen.  
+- OKF-Erzeugung kann Informationen auslassen oder durch das Extraktions-LLM fehlerhaft strukturieren.  
+- Ausschließlich OKF zu verwenden würde deshalb die Abdeckung der Originalquellen reduzieren.  
 
 Empfehlung: beide lokalen Quellen verwenden. Für kleine, klar strukturierte Regelwerke kann OKF den wichtigsten Kontext liefern; bei umfangreichen oder heterogenen Dokumenten bleibt der Vektorindex besonders wertvoll.
 
