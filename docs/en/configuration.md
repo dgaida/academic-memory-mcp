@@ -72,7 +72,7 @@ supported_extensions:
 ---
 
 ## 3. models.yaml
-Configures the local AI models used for LLMs (via Ollama), embeddings, reranking, and calendar behavior.
+Configures the local reply LLM, the separate OKF extraction model, embeddings, reranking, and calendar behavior.
 
 ### LLM (Ollama)
 | Option | Description | Default |
@@ -81,6 +81,17 @@ Configures the local AI models used for LLMs (via Ollama), embeddings, reranking
 | `temperature` | Creativity of the model (0 = deterministic) | `0` |
 | `base_url` | URL to the local Ollama server | `http://localhost:11434` |
 | `num_ctx` | Context window size | `32768` |
+
+### OKF extraction
+
+| Option | Description | Default |
+|---|---|---|
+| `okf.provider` | Provider for OKF knowledge extraction (`kiconnect` or, for example, `ollama`) | `kiconnect` |
+| `okf.model` | Model identifier for the selected provider | `openai-gpt-5.6-sol` |
+| `okf.base_url` | Optional endpoint, particularly for local Ollama | `null` |
+
+!!! warning "Cloud processing"
+    The default sends complete Memory document contents to KI Connect. Configure `provider: "ollama"` with a local model for private, personal, or secret content.
 
 ### Embeddings & Reranker
 | Option | Description | Default |
@@ -100,6 +111,11 @@ llm:
   temperature: 0
   base_url: "http://localhost:11434"
   num_ctx: 32768
+
+okf:
+  provider: "kiconnect"
+  model: "openai-gpt-5.6-sol"
+  base_url: null
 
 embeddings:
   model: "BAAI/bge-m3"

@@ -80,6 +80,18 @@ class LLMConfig(BaseModel):
             return self.fallback_base_url
         return self.base_url
 
+
+class OKFLLMConfig(BaseModel):
+    """Konfiguration des Modells für die OKF-Wissensextraktion."""
+
+    provider: str = "kiconnect"
+    model: str = "openai-gpt-5.6-sol"
+    base_url: str | None = None
+    temperature: float = 1.0
+    max_tokens: int = 8192
+    invalid_response_retries: int = 1
+
+
 class EmbeddingConfig(BaseModel):
     """Konfiguration für das Embedding-Modell."""
     model: str = "BAAI/bge-m3"
@@ -165,6 +177,7 @@ class Config:
         self.calendar = CalendarConfig(**models_data.get("calendar", {}))
         self.llm = LLMConfig(**models_data.get("llm", {}))
         self._resolve_llm_fallback()
+        self.okf = OKFLLMConfig(**models_data.get("okf", {}))
         self.embeddings = EmbeddingConfig(**models_data.get("embeddings", {}))
         self.reranker = RerankerConfig(**models_data.get("reranker", {}))
 

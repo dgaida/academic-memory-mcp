@@ -72,7 +72,7 @@ supported_extensions:
 ---
 
 ## 3. models.yaml
-Konfiguriert die lokalen KI-Modelle für LLMs (via Ollama), Embeddings, Reranking und Kalender-Verhalten.
+Konfiguriert das lokale Antwort-LLM, das separate OKF-Extraktionsmodell, Embeddings, Reranking und Kalender-Verhalten.
 
 ### LLM (Ollama)
 | Option | Beschreibung | Standard |
@@ -81,6 +81,17 @@ Konfiguriert die lokalen KI-Modelle für LLMs (via Ollama), Embeddings, Rerankin
 | `temperature` | Kreativität des Modells (0 = deterministisch) | `0` |
 | `base_url` | URL zum lokalen Ollama-Server | `http://localhost:11434` |
 | `num_ctx` | Kontextfenster-Größe | `32768` |
+
+### OKF-Extraktion
+
+| Option | Beschreibung | Standard |
+|---|---|---|
+| `okf.provider` | Provider der OKF-Wissensextraktion (`kiconnect` oder beispielsweise `ollama`) | `kiconnect` |
+| `okf.model` | Modellkennung beim ausgewählten Provider | `openai-gpt-5.6-sol` |
+| `okf.base_url` | Optionale Serveradresse, insbesondere für lokales Ollama | `null` |
+
+!!! warning "Cloud-Verarbeitung"
+    Die Standardeinstellung überträgt vollständige Memory-Dokumentinhalte an KI Connect. Für private, personenbezogene oder geheime Inhalte muss `provider: "ollama"` mit einem lokalen Modell konfiguriert werden.
 
 ### Embeddings & Reranker
 | Option | Beschreibung | Standard |
@@ -100,6 +111,11 @@ llm:
   temperature: 0
   base_url: "http://localhost:11434"
   num_ctx: 32768
+
+okf:
+  provider: "kiconnect"
+  model: "openai-gpt-5.6-sol"
+  base_url: null
 
 embeddings:
   model: "BAAI/bge-m3"

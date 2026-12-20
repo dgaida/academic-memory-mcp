@@ -79,6 +79,61 @@ def test_get_memory_context_exception(mock_controller_deps, tmp_path):
     res = controller._get_memory_context("content", "Exam")
     assert res == ""
 
+
+def test_get_okf_context_uses_relevant_pav_artifact(mock_controller_deps, tmp_path):
+    """Testet Retrieval aus einem PAV-OKF für Erst- und Zweitprüfer."""
+    controller, _ = mock_controller_deps
+    memory_path = tmp_path / "PAV" / "Memory"
+    okf_path = tmp_path / "PAV" / "okf"
+    definitions_path = okf_path / "definitions"
+    memory_path.mkdir(parents=True)
+    definitions_path.mkdir(parents=True)
+    (okf_path / "index.md").write_text('---\nokf_version: "0.2"\n---\n', encoding="utf-8")
+    (definitions_path / "pruefer.md").write_text(
+        "Der Erstprüfer betreut und bewertet die Arbeit. Der Zweitprüfer erstellt eine unabhängige zweite Bewertung.",
+        encoding="utf-8",
+    )
+    controller.memory_paths["PAV_Divers"] = str(memory_path)
+
+    context = controller._get_okf_context(
+        "Was ist der Unterschied zwischen Erst- und Zweitprüfer?",
+        "PAV_Divers",
+    )
+
+    assert "STRUKTURIERTES WISSEN AUS OKF" in context
+    assert "Erstprüfer" in context
+    assert "Zweitprüfer" in context
+
+
+def test_generate_reply_combines_okf_memory_and_web_sources(mock_controller_deps, tmp_path):
+    """Testet, dass die finale Antwort alle drei Wissensquellen erhält."""
+    controller, _ = mock_controller_deps
+    mail_path = tmp_path / "question.msg"
+    mail_path.write_text("mail", encoding="utf-8")
+    controller.agent.chat.side_effect = [
+        "NO_APPOINTMENT_RELEVANCE",
+        "ANHANG: NEIN\nBETREFF: Prüfende\nTEXT:\nDer Erstprüfer betreut, der Zweitprüfer bewertet unabhängig.",
+    ]
+    with patch.object(controller.mail_parser, "parse", return_value="Was ist der Unterschied zwischen Erst- und Zweitprüfer?"), \
+         patch.object(controller.mail_parser, "extract_latest_message", side_effect=lambda content: content), \
+         patch.object(controller, "_get_okf_context", return_value="OKF-PAV"), \
+         patch.object(controller, "_get_memory_context", return_value="MEMORY-VEKTOR"), \
+         patch.object(controller.web_crawler_manager, "is_configured", return_value=True), \
+         patch.object(controller.web_crawler_manager, "get_relevant_context", return_value="WEB-HOCHSCHULGESETZ"):
+        subject, reply, _ = controller.generate_reply(
+            mail_path,
+            action_idx=0,
+            email_class="PAV_Divers",
+        )
+
+    final_prompt = controller.agent.chat.call_args_list[-1].kwargs["messages"][0]["content"]
+    assert "OKF-PAV" in final_prompt
+    assert "MEMORY-VEKTOR" in final_prompt
+    assert "WEB-HOCHSCHULGESETZ" in final_prompt
+    assert "amtliche Web-Quelle vor OKF-Artefakt vor ursprünglichem Memory-Chunk" in final_prompt
+    assert subject == "Prüfende"
+    assert "unabhängig" in reply
+
 def test_get_similarity_info_error_path(mock_controller_deps, tmp_path):
     """Test function docstring."""
     controller, _ = mock_controller_deps

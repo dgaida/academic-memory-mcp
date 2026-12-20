@@ -2,6 +2,8 @@
 
 Um E-Mails fachlich korrekt zu klassifizieren und kontextbezogen zu beantworten, nutzt das System einen mehrstufigen RAG-Prozess. Dieser Prozess stellt sicher, dass das LLM Zugriff auf spezifisches Wissen (wie Prüfungsordnungen oder Modulbeschreibungen) hat, das in den Vektordatenbanken der jeweiligen E-Mail-Klassen gespeichert ist.
 
+Zusätzlich können strukturierte OKF-Bundles und Webquellen genutzt werden. Die vollständige Gegenüberstellung, Konfiguration und Prioritätsregel beschreibt [Wissensquellen für E-Mail-Antworten](knowledge-sources.md).
+
 ## Ablauf des Prozesses
 
 Der Prozess in `EmailController` läuft in drei Hauptschritten ab:

@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 from okf.config import OKFConfig
 from okf.pipeline import run_okf_pipeline
+from mcp_university.config import get_config
 
 def main():
     """Main execution entrypoint for generating OKF bundles from PDFs.
@@ -24,11 +25,18 @@ def main():
     if not pdf_dir:
         pdf_dir = str(Path(okf_dir) / ".." / "Memory")
 
+    application_config = get_config()
     config = OKFConfig(
         okf_dir=okf_dir,
         pdf_dir=pdf_dir,
-        spec_file="config/SPEC.md",
-        secrets_file="config/secrets.env"
+        spec_file=os.getenv("OKF_SPEC_FILE", "config/SPEC.md"),
+        secrets_file=os.getenv("OKF_SECRETS_FILE", "config/secrets.env"),
+        api_choice=os.getenv("OKF_API_CHOICE", application_config.okf.provider),
+        llm=os.getenv("OKF_LLM", application_config.okf.model),
+        ollama_host=os.getenv("OKF_OLLAMA_HOST", application_config.okf.base_url),
+        temperature=application_config.okf.temperature,
+        max_tokens=application_config.okf.max_tokens,
+        invalid_response_retries=application_config.okf.invalid_response_retries,
     )
 
     print("Running OKF generation pipeline...")

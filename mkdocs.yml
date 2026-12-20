@@ -134,6 +134,7 @@ nav:
       - Nutzung (Expert): usage/index.md
       - Indexierung im Detail: usage/indexing-details.md
       - RAG Prozess: usage/rag-process.md
+      - Wissensquellen für E-Mail-Antworten: usage/knowledge-sources.md
       - Memory Update: usage/memory.md
       - Personenprofile: usage/profiles.md
       - Ontology & Aliase: usage/ontology-learning.md

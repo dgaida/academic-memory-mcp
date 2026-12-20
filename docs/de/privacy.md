@@ -44,6 +44,8 @@ Je nach Konfiguration werden Daten an folgenden Orten gespeichert:
 
 Die Standardnutzung ist offline-first. Wenn bewusst ein cloudbasiertes LLM oder ein `--use-cloud`-Modus verwendet wird, müssen personenbezogene Daten vor der Übergabe anonymisiert werden. Die Projektregeln sehen dafür eine lokale Anonymisierung vor, bevor Inhalte an externe Modelle gehen, und eine lokale De-Anonymisierung vor der Ausführung lokaler Werkzeuge.
 
+Eine bewusste Ausnahme ist die OKF-Erzeugung: Sie verwendet standardmäßig KI Connect mit `openai-gpt-5.6-sol` und überträgt dafür vollständige Memory-Dokumentinhalte in die Cloud. Für vertrauliche oder personenbezogene Memory-Inhalte muss `okf.provider` in `config/models.yaml` auf `ollama` umgestellt werden. Details stehen unter [Wissensquellen für E-Mail-Antworten](usage/knowledge-sources.md).
+
 !!! warning "Cloud-Nutzung bewusst entscheiden"
     Verwenden Sie cloudbasierte Modelle nur, wenn Sie geprüft haben, welche Inhalte übertragen werden, welche rechtlichen Rahmenbedingungen gelten und ob die lokale Anonymisierung für den konkreten Fall ausreichend ist.
 

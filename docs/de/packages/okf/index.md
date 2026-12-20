@@ -141,6 +141,10 @@ Der Extraktionsprozess nutzt das `llm_client` Package. Das LLM erhält:
 
 und liefert strukturiertes JSON zurück, das Konzepte, Entitäten, Definitionen, Tabellen und Beziehungen enthält, um das Provenance-Mapping und die strikte Ausrichtung an der OKF v0.2-Spezifikation sicherzustellen.
 
+Standardmäßig nutzt `OKFConfig` den Cloud-Provider KI Connect mit `openai-gpt-5.6-sol`. Der integrierte Watchdog und das manuelle Skript lesen Provider, Modell und optionale Serveradresse aus dem Abschnitt `okf` in `config/models.yaml`. Dabei werden vollständige Memory-Dokumentinhalte an KI Connect übertragen. Für vertrauliche Daten ist `okf.provider: "ollama"` mit einem lokalen Modell zu konfigurieren. Über `OKF_API_CHOICE`, `OKF_LLM` und `OKF_OLLAMA_HOST` können die YAML-Werte temporär überschrieben werden.
+
+Eine Übersicht zum Zusammenspiel von OKF, Vektorsuche und Webquellen steht unter [Wissensquellen für E-Mail-Antworten](../../usage/knowledge-sources.md).
+
 ### Provenance & Ausrichtung an der Spezifikation (v0.2)
 Jedes generierte Artefakt verweist unter `sources` mit dem ERFORDERLICHEN Attribut `resource` und einem Bundle-relativen Pfad auf sein Quelldokument (z. B. `/documents/examination-guidelines.md`).
 Die generierte Datei `index.md` ist vollständig konform mit der OKF v0.2-Spezifikation und enthält nur die zulässige Zeile `okf_version: "0.2"` in ihrem Frontmatter.

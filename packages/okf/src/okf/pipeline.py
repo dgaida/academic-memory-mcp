@@ -47,8 +47,9 @@ def run_okf_pipeline(config: OKFConfig) -> None:
                 for table in knowledge.get("tables", []):
                     write_table(table, md_file.name, config.table_dir, generated_by=generated_by, config=config)
 
-            except Exception as e:
-                print(f"ERROR processing knowledge from {md_file.name}: {e}")
+            except Exception as exc:
+                print(f"ERROR processing knowledge from {md_file.name}: {exc}")
+                raise RuntimeError(f"OKF extraction failed for document: {md_file.name}") from exc
 
     # Step 4: Create index
     create_index(

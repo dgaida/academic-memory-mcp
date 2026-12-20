@@ -3,6 +3,7 @@
 import logging
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
+from rank_bm25 import BM25Okapi
 import re
 import shutil
 import yaml
@@ -192,6 +193,70 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
         except Exception as e:
             logger.error(f"Fehler bei der Retrieval-Context-Generierung: {e}")
             return ""
+
+    def _get_okf_context(self, mail_content: str, email_class: str, max_results: int = 5) -> str:
+        """Liest relevante Artefakte aus dem OKF-Bundle einer E-Mail-Klasse.
+
+        Args:
+            mail_content: Inhalt der eingehenden E-Mail.
+            email_class: Klassifizierte Themenklasse.
+            max_results: Maximale Zahl zurückgegebener OKF-Artefakte.
+
+        Returns:
+            str: Formatierter OKF-Kontext oder eine leere Zeichenkette.
+        """
+        configured_path = self.memory_paths.get(email_class)
+        if not configured_path:
+            return ""
+        knowledge_path = Path(configured_path)
+        okf_path = knowledge_path if knowledge_path.name.lower() == "okf" else knowledge_path.parent / "okf"
+        if not (okf_path / "index.md").exists():
+            logger.debug(f"Kein OKF-Bundle für Klasse {email_class} gefunden: {okf_path}")
+            return ""
+
+        artifact_files = []
+        for directory_name in ("definitions", "concepts", "tables", "entities", "documents"):
+            artifact_files.extend(sorted((okf_path / directory_name).rglob("*.md")))
+        artifacts = []
+        for artifact_file in artifact_files:
+            try:
+                content = artifact_file.read_text(encoding="utf-8").strip()
+            except OSError as exc:
+                logger.warning(f"OKF-Artefakt konnte nicht gelesen werden: {artifact_file}: {exc}")
+                continue
+            if content:
+                artifacts.append((artifact_file, content))
+        if not artifacts:
+            return ""
+
+        def tokenize(text: str) -> List[str]:
+            """Zerlegt Text in einfache Suchbegriffe.
+
+            Args:
+                text: Zu zerlegender Text.
+
+            Returns:
+                List[str]: Normalisierte Suchbegriffe.
+            """
+            return [word.lower() for word in re.findall(r"\b\w+\b", text) if len(word) > 1]
+
+        query_tokens = tokenize(mail_content)
+        if query_tokens:
+            scores = BM25Okapi([tokenize(content) for _, content in artifacts]).get_scores(query_tokens)
+            ranked_indices = sorted(range(len(scores)), key=lambda index: scores[index], reverse=True)
+            selected_indices = [index for index in ranked_indices if scores[index] > 0][:max_results]
+            if not selected_indices:
+                selected_indices = ranked_indices[:1]
+        else:
+            selected_indices = list(range(min(max_results, len(artifacts))))
+
+        context = f"\n\n--- STRUKTURIERTES WISSEN AUS OKF: {okf_path} ---\n"
+        for index in selected_indices:
+            artifact_file, content = artifacts[index]
+            relative_path = artifact_file.relative_to(okf_path).as_posix()
+            context += f"\n**OKF-Quelle:** `{relative_path}`\n{content}\n"
+        context += "-------------------------------------------------\n"
+        return context
 
     def classify_action(
         self, mail_path: Path, additional_context: str = "", email_class: str = None
@@ -1029,8 +1094,12 @@ E-MAIL: {mail_content}
             except Exception:
                 logger.debug("NO_REPLY-Prüfung fehlgeschlagen.", exc_info=True)
 
-        # Retrieval memory logic
+        # Source order: structured OKF, semantic Memory index, official web cache.
+        # All available contexts are combined; the prompt below defines authority on conflicts.
         if email_class:
+            okf_context = self._get_okf_context(mail_content, email_class)
+            if okf_context:
+                additional_context += okf_context
             retrieved_context = self._get_memory_context(mail_content, email_class)
             if retrieved_context:
                 additional_context += retrieved_context
@@ -1090,6 +1159,7 @@ AKTUELLE E-MAIL:
 
 WICHTIGE ANWEISUNGEN:
 - Beziehe dich bei der Formulierung der Antwort zwingend auf den bisherigen Konversationskontext aus der obigen Ordner-Zusammenfassung, um den roten Faden der Kommunikation beizubehalten.
+- Nutze alle verfügbaren Wissensquellen. Bei Widersprüchen gilt: aktuelle amtliche Web-Quelle vor OKF-Artefakt vor ursprünglichem Memory-Chunk. Weise auf verbleibende Unsicherheiten hin und erfinde keine Regelungen.
 {instructions_instruction}- Formatiere die Antwort im folgenden Format:
 ANHANG: [JA/NEIN]
 BETREFF: [Passender Betreff]

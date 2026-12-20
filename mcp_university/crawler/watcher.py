@@ -2,8 +2,10 @@
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from threading import Lock
@@ -18,6 +20,170 @@ from watchdog.observers import Observer
 from .crawler import Crawler
 
 logger = logging.getLogger(__name__)
+
+
+class MemoryOKFPathLoader:
+    """Lädt eindeutige Memory-Quellen und zugehörige OKF-Ziele."""
+
+    def __init__(self, config: Any, paths_config: Optional[Path] = None) -> None:
+        """Initialisiert den Loader.
+
+        Args:
+            config: Anwendungskonfiguration mit ``config_dir``.
+            paths_config: Optionaler Pfad zu ``classifier_memory_paths.yaml``.
+
+        Returns:
+            None
+        """
+        self.config = config
+        self.paths_config = paths_config or config.config_dir / "classifier_memory_paths.yaml"
+
+    def load(self) -> dict[Path, Path]:
+        """Lädt bestehende Memory-Ordner und leitet benachbarte OKF-Ziele ab.
+
+        Ein bereits konfigurierter ``okf``-Pfad wird auf seinen parallelen
+        ``Memory``-Ordner zurückgeführt. Für einen Memory-Pfad ist das Ziel
+        immer ``<Elternordner>/okf``.
+
+        Returns:
+            dict[Path, Path]: Zuordnung von Memory-Quellen zu OKF-Zielen.
+        """
+        if not self.paths_config.exists():
+            logger.warning(f"Keine Memory-Konfiguration gefunden: {self.paths_config}")
+            return {}
+        try:
+            raw_config = yaml.safe_load(self.paths_config.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError) as exc:
+            logger.error(f"Memory-Konfiguration konnte nicht geladen werden: {exc}")
+            return {}
+
+        bundles: dict[Path, Path] = {}
+        for raw_path in raw_config.get("class_paths", {}).values():
+            if not raw_path:
+                continue
+            configured_path = Path(str(raw_path)).expanduser()
+            if configured_path.name.lower() == "okf":
+                memory_path = configured_path.parent / "Memory"
+                okf_path = configured_path
+            else:
+                memory_path = configured_path
+                okf_path = configured_path.parent / "okf"
+            if memory_path.exists() and memory_path.is_dir():
+                bundles[memory_path.resolve()] = okf_path.resolve()
+            else:
+                logger.warning(f"Memory-Pfad existiert nicht oder ist kein Ordner: {memory_path}")
+        return dict(sorted(bundles.items(), key=lambda item: str(item[0]).lower()))
+
+
+class OKFUpdateQueue:
+    """Bündelt Memory-Änderungen und erzeugt betroffene OKF-Bundles neu."""
+
+    def __init__(
+        self,
+        crawler: Crawler,
+        bundles: dict[Path, Path],
+        debounce_seconds: float = 5.0,
+    ) -> None:
+        """Initialisiert die OKF-Warteschlange.
+
+        Args:
+            crawler: Crawler mit zentraler Modellkonfiguration.
+            bundles: Zuordnung von Memory-Quellen zu OKF-Zielen.
+            debounce_seconds: Ruhezeit vor einer Neuerzeugung.
+
+        Returns:
+            None
+        """
+        self.crawler = crawler
+        self.bundles = {source.resolve(): target.resolve() for source, target in bundles.items()}
+        self.debounce_seconds = debounce_seconds
+        self._pending: dict[Path, float] = {}
+        self._lock = Lock()
+
+    def enqueue_path(self, changed_path: Path) -> None:
+        """Merkt das Bundle eines geänderten Memory-Pfads vor.
+
+        Args:
+            changed_path: Geänderte Datei oder geänderter Ordner.
+
+        Returns:
+            None
+        """
+        path_key = str(changed_path.resolve() if changed_path.exists() else changed_path.absolute()).lower()
+        for memory_path in self.bundles:
+            memory_key = str(memory_path).lower()
+            if path_key == memory_key or path_key.startswith(memory_key + os.sep):
+                with self._lock:
+                    self._pending[memory_path] = time.time()
+                logger.info(f"OKF-Neuerzeugung vorgemerkt: {self.bundles[memory_path]}")
+                return
+
+    def process_due(self, force: bool = False) -> None:
+        """Erzeugt fällige OKF-Bundles mit dem konfigurierten OKF-Modell neu.
+
+        Args:
+            force: Ignoriert die Debounce-Zeit.
+
+        Returns:
+            None
+        """
+        now = time.time()
+        with self._lock:
+            due_sources = [
+                source
+                for source, changed_at in self._pending.items()
+                if force or now - changed_at >= self.debounce_seconds
+            ]
+        for memory_path in due_sources:
+            try:
+                self._rebuild(memory_path, self.bundles[memory_path])
+                with self._lock:
+                    self._pending.pop(memory_path, None)
+            except Exception as exc:
+                logger.exception(f"OKF-Neuerzeugung für {memory_path} fehlgeschlagen: {exc}")
+
+    def _rebuild(self, memory_path: Path, okf_path: Path) -> None:
+        """Entfernt generierte Artefakte und baut ein Bundle vollständig neu.
+
+        Args:
+            memory_path: Quellordner mit PDF-Dokumenten.
+            okf_path: Zielordner des OKF-Bundles.
+
+        Returns:
+            None
+        """
+        from okf.config import OKFConfig
+        from okf.pipeline import run_okf_pipeline
+
+        logger.info(f"Erzeuge OKF-Bundle neu: {memory_path} -> {okf_path}")
+        okf_path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="okf-build-", dir=okf_path.parent) as temporary_directory:
+            temporary_okf_path = Path(temporary_directory)
+            okf_config = OKFConfig(
+                okf_dir=temporary_okf_path,
+                pdf_dir=memory_path,
+                spec_file=self.crawler.config.config_dir / "SPEC.md",
+                secrets_file=self.crawler.config.config_dir / "secrets.env",
+                api_choice=self.crawler.config.okf.provider,
+                llm=self.crawler.config.okf.model,
+                ollama_host=self.crawler.config.okf.base_url,
+                temperature=self.crawler.config.okf.temperature,
+                max_tokens=self.crawler.config.okf.max_tokens,
+                invalid_response_retries=self.crawler.config.okf.invalid_response_retries,
+            )
+            run_okf_pipeline(okf_config)
+            okf_path.mkdir(parents=True, exist_ok=True)
+            for directory_name in ("documents", "concepts", "entities", "definitions", "tables"):
+                generated_directory = okf_path / directory_name
+                if generated_directory.exists():
+                    shutil.rmtree(generated_directory)
+                temporary_generated_directory = temporary_okf_path / directory_name
+                if temporary_generated_directory.exists():
+                    shutil.move(str(temporary_generated_directory), str(generated_directory))
+            temporary_index = temporary_okf_path / "index.md"
+            if temporary_index.exists():
+                shutil.copy2(temporary_index, okf_path / "index.md")
+        logger.info(f"OKF-Bundle aktualisiert: {okf_path}")
 
 
 class ClassifierPathLoader:
@@ -298,15 +464,25 @@ class RecursiveSummaryQueue:
 class IndexingHandler(FileSystemEventHandler):
     """Watchdog-Handler, der Dateiänderungen in die rekursive Zusammenfassungsqueue stellt."""
 
-    def __init__(self, crawler: Crawler, summary_queue: RecursiveSummaryQueue) -> None:
+    def __init__(
+        self,
+        crawler: Crawler,
+        summary_queue: RecursiveSummaryQueue,
+        okf_queue: Optional[OKFUpdateQueue] = None,
+    ) -> None:
         """Initialisiert den Handler.
 
         Args:
             crawler (Crawler): Crawler mit Konfiguration und unterstützten Dateitypen.
             summary_queue (RecursiveSummaryQueue): Queue für rekursive Root-Aktualisierungen.
+            okf_queue (Optional[OKFUpdateQueue]): Queue für OKF-Neuerzeugungen.
+
+        Returns:
+            None
         """
         self.crawler = crawler
         self.summary_queue = summary_queue
+        self.okf_queue = okf_queue
 
     def on_modified(self, event: FileSystemEvent) -> None:
         """Behandelt geänderte Dateien.
@@ -351,7 +527,10 @@ class IndexingHandler(FileSystemEventHandler):
             allow_missing (bool): True für Lösch-/Move-Events, deren Quellpfad nicht mehr existiert.
         """
         if event.is_directory:
-            self.summary_queue.enqueue_path(Path(event.src_path))
+            directory_path = Path(event.src_path)
+            self.summary_queue.enqueue_path(directory_path)
+            if self.okf_queue:
+                self.okf_queue.enqueue_path(directory_path)
             return
         self._handle_path(Path(event.src_path), allow_missing=allow_missing)
 
@@ -372,6 +551,8 @@ class IndexingHandler(FileSystemEventHandler):
             return
         logger.info(f"Dateiänderung erkannt, rekursive Zusammenfassung wird vorgemerkt: {path}")
         self.summary_queue.enqueue_path(path)
+        if self.okf_queue and path.suffix.lower() == ".pdf":
+            self.okf_queue.enqueue_path(path)
 
 
 class Watcher:
@@ -396,15 +577,23 @@ class Watcher:
         """
         self.crawler = crawler
         self.watch_roots = watch_roots or ClassifierPathLoader(crawler.config).load()
+        self.okf_bundles = MemoryOKFPathLoader(crawler.config).load()
         self.observer = Observer()
         self.queue = RecursiveSummaryQueue(crawler, self.watch_roots, queue_path, debounce_seconds)
+        self.okf_queue = OKFUpdateQueue(crawler, self.okf_bundles, debounce_seconds)
         self.poll_interval_seconds = poll_interval_seconds
 
     def start(self) -> None:
         """Startet die rekursive Überwachung und Queue-Verarbeitung."""
-        handler = IndexingHandler(self.crawler, self.queue)
+        handler = IndexingHandler(self.crawler, self.queue, self.okf_queue)
         scheduled_roots = 0
-        for folder in self.watch_roots:
+        all_roots = set(self.watch_roots) | set(self.okf_bundles)
+        existing_okf_count = sum(1 for path in set(self.okf_bundles.values()) if (path / "index.md").exists())
+        print(
+            f"Watchdog startet: {len(all_roots)} Ordner, "
+            f"{len(self.okf_bundles)} Memory-Ordner, {existing_okf_count} vorhandene OKF-Bundles."
+        )
+        for folder in sorted(all_roots, key=lambda item: str(item).lower()):
             path = Path(folder)
             if path.exists() and path.is_dir():
                 self.observer.schedule(handler, str(path), recursive=True)
@@ -424,6 +613,7 @@ class Watcher:
                 now = time.time()
                 if now >= next_queue_check:
                     self.queue.process_due()
+                    self.okf_queue.process_due()
                     next_queue_check = now + self.poll_interval_seconds
                 time.sleep(1)
         except KeyboardInterrupt:
@@ -511,15 +701,24 @@ def _write_watchdog_startup_script(project_dir: Path, debug: bool = False) -> Pa
     """
     cfg = crawler_config_from_project(project_dir)
     startup_script = cfg.data_dir / "cache" / "start_mcp_university_watchdog.cmd"
-    startup_log = cfg.log_path / "watchdog-autostart.log"
     cfg.log_path.mkdir(parents=True, exist_ok=True)
     startup_script.parent.mkdir(parents=True, exist_ok=True)
 
     debug_flag = " --debug" if debug else ""
     startup_script.write_text(
         "@echo off\n"
+        "chcp 65001 > nul\n"
+        "set PYTHONUTF8=1\n"
+        "title MCP University Watchdog\n"
         f"cd /d \"{project_dir}\"\n"
-        f"\"{sys.executable}\" -m mcp_university.cli.main watch{debug_flag} >> \"{startup_log}\" 2>&1\n",
+        "echo MCP-University-Watchdog wird gestartet ...\n"
+        "echo Laufende Meldungen stehen auch in data\\logs\\mcp-university.log.\n"
+        f"\"{sys.executable}\" -u -m mcp_university.cli.main watch{debug_flag}\n"
+        "set WATCHDOG_EXIT_CODE=%ERRORLEVEL%\n"
+        "echo.\n"
+        "echo Watchdog beendet. Fehlercode: %WATCHDOG_EXIT_CODE%\n"
+        "pause\n"
+        "exit /b %WATCHDOG_EXIT_CODE%\n",
         encoding="utf-8",
     )
     return startup_script

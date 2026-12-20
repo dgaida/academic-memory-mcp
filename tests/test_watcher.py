@@ -1,7 +1,7 @@
 """Tests für den rekursiven classifier_paths-Watchdog."""
 import json
 import subprocess
-from pathlib import Path
+from pathlib import Path  # noqa: F401
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -10,6 +10,8 @@ import yaml
 from mcp_university.crawler.watcher import (
     ClassifierPathLoader,
     IndexingHandler,
+    MemoryOKFPathLoader,
+    OKFUpdateQueue,
     RecursiveSummaryQueue,
     Watcher,
     enforce_primary_ollama_config,
@@ -33,6 +35,12 @@ def mock_crawler(tmp_path):
     crawler.config.config_dir = tmp_path / "config"
     crawler.config.llm.base_url = "http://localhost:11434"
     crawler.config.llm.connection_timeout = 0.01
+    crawler.config.okf.provider = "kiconnect"
+    crawler.config.okf.model = "openai-gpt-5.6-sol"
+    crawler.config.okf.base_url = None
+    crawler.config.okf.temperature = 1.0
+    crawler.config.okf.max_tokens = 8192
+    crawler.config.okf.invalid_response_retries = 1
     return crawler
 
 
@@ -64,6 +72,71 @@ def test_classifier_path_loader_loads_existing_unique_paths(tmp_path):
     loaded_paths = ClassifierPathLoader(config).load()
 
     assert loaded_paths == sorted([first_root.resolve(), second_root.resolve()], key=lambda item: str(item).lower())
+
+
+def test_memory_okf_path_loader_maps_memory_and_existing_okf_paths(tmp_path):
+    """Testet die Ableitung eines OKF-Ziels pro eindeutigem Memory-Ordner."""
+    first_memory = tmp_path / "module" / "Memory"
+    second_memory = tmp_path / "pav" / "Memory"
+    first_memory.mkdir(parents=True)
+    second_memory.mkdir(parents=True)
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "classifier_memory_paths.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "class_paths": {
+                    "Module": str(first_memory),
+                    "PAV_A": str(second_memory.parent / "okf"),
+                    "PAV_B": str(second_memory.parent / "okf"),
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    config = MagicMock()
+    config.config_dir = config_dir
+
+    bundles = MemoryOKFPathLoader(config).load()
+
+    assert bundles == {
+        first_memory.resolve(): (first_memory.parent / "okf").resolve(),
+        second_memory.resolve(): (second_memory.parent / "okf").resolve(),
+    }
+
+
+def test_okf_update_queue_rebuilds_changed_memory_bundle(mock_crawler, tmp_path):
+    """Testet, dass eine PDF-Änderung genau das betroffene OKF-Bundle neu erzeugt."""
+    memory_path = tmp_path / "subject" / "Memory"
+    okf_path = tmp_path / "subject" / "okf"
+    memory_path.mkdir(parents=True)
+    changed_pdf = memory_path / "rules.pdf"
+    changed_pdf.write_bytes(b"pdf")
+    queue = OKFUpdateQueue(mock_crawler, {memory_path: okf_path}, debounce_seconds=0)
+    queue.enqueue_path(changed_pdf)
+
+    with patch.object(queue, "_rebuild") as rebuild:
+        queue.process_due(force=True)
+
+    rebuild.assert_called_once_with(memory_path.resolve(), okf_path.resolve())
+
+
+def test_okf_rebuild_uses_dedicated_models_yaml_configuration(mock_crawler, tmp_path):
+    """Testet, dass der Watchdog Provider und Modell der OKF-Konfiguration nutzt."""
+    memory_path = tmp_path / "subject" / "Memory"
+    okf_path = tmp_path / "subject" / "okf"
+    memory_path.mkdir(parents=True)
+    queue = OKFUpdateQueue(mock_crawler, {memory_path: okf_path}, debounce_seconds=0)
+
+    with patch("okf.config.OKFConfig") as okf_config_class, patch("okf.pipeline.run_okf_pipeline"):
+        queue._rebuild(memory_path, okf_path)
+
+    assert okf_config_class.call_args.kwargs["api_choice"] == "kiconnect"
+    assert okf_config_class.call_args.kwargs["llm"] == "openai-gpt-5.6-sol"
+    assert okf_config_class.call_args.kwargs["ollama_host"] is None
+    assert okf_config_class.call_args.kwargs["temperature"] == 1.0
+    assert okf_config_class.call_args.kwargs["max_tokens"] == 8192
+    assert okf_config_class.call_args.kwargs["invalid_response_retries"] == 1
 
 
 def test_indexing_handler_on_modified_enqueues_supported_file(mock_crawler, tmp_path):
@@ -110,6 +183,23 @@ def test_indexing_handler_on_deleted_allows_missing_supported_file(mock_crawler,
     handler.on_deleted(event)
 
     summary_queue.enqueue_path.assert_called_once_with(missing_file)
+
+
+def test_indexing_handler_directory_event_enqueues_okf_update(mock_crawler, tmp_path):
+    """Testet, dass Ordneränderungen einschließlich Löschungen OKF vormerken."""
+    memory_path = tmp_path / "Memory"
+    memory_path.mkdir()
+    summary_queue = MagicMock()
+    okf_queue = MagicMock()
+    handler = IndexingHandler(mock_crawler, summary_queue, okf_queue)
+    event = MagicMock()
+    event.is_directory = True
+    event.src_path = str(memory_path)
+
+    handler.on_deleted(event)
+
+    summary_queue.enqueue_path.assert_called_once_with(memory_path)
+    okf_queue.enqueue_path.assert_called_once_with(memory_path)
 
 
 def test_recursive_summary_queue_processes_when_ollama_available(mock_crawler, tmp_path):
@@ -222,3 +312,8 @@ def test_install_windows_startup_task_falls_back_to_user_startup_folder(tmp_path
     assert startup_entry.exists()
     assert startup_entry.name == "MCP University Watchdog.cmd"
     assert "start_mcp_university_watchdog.cmd" in startup_entry.read_text(encoding="utf-8")
+    startup_script = config.data_dir / "cache" / "start_mcp_university_watchdog.cmd"
+    startup_content = startup_script.read_text(encoding="utf-8")
+    assert "python.exe\" -u -m mcp_university.cli.main watch --debug" in startup_content
+    assert "watchdog-autostart.log" not in startup_content
+    assert "pause" in startup_content

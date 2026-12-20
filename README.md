@@ -22,6 +22,7 @@ The **MCP University Memory System** is an offline-first, agentic knowledge and 
 - [Privacy & Offline-First](https://dgaida.github.io/academic-memory-mcp/privacy/) — local processing and data handling.  
 - [CLI Reference](https://dgaida.github.io/academic-memory-mcp/reference/cli/) — central `mcp-uni` commands.  
 - [MCP Tools Reference](https://dgaida.github.io/academic-memory-mcp/reference/mcp-tools/) — available local agent tools and side effects.  
+- [Knowledge sources](https://dgaida.github.io/academic-memory-mcp/usage/knowledge-sources/) — Memory vector search, OKF, web sources, source priority, privacy, and watchdog updates.
 
 ## What is this project really about?
 
@@ -29,13 +30,13 @@ The **MCP University Memory System** is an offline-first, agentic knowledge and 
 
 Professors and academic researchers are flooded with emails, thesis submissions, meeting requests, and document organization. Traditional tools manage these as separate silos, leaving academics to manually connect the dots between emails, course responsibilities, active student theses, and calendar appointments.
 
-This repository solves this problem by creating a **unified local cognitive layer**. It operates completely locally to guarantee privacy and confidentiality for student information (PII). By combining intelligent local document parsing, vector database storage, semantic classification, and local Large Language Models (LLMs) via the **Model Context Protocol (FastMCP)**, it acts as an intelligent, context-aware co-pilot tailored to an academic workstation.
+This repository solves this problem by creating a **unified local cognitive layer**. Core parsing, indexing, classification, retrieval, and email drafting are local-first. OKF extraction is a documented exception: the default configuration uses GPT-5.6 Sol through the KI Connect cloud service and can be switched to local Ollama in `config/models.yaml`. By combining document parsing, vector database storage, semantic classification, and Large Language Models via the **Model Context Protocol (FastMCP)**, it acts as an intelligent, context-aware co-pilot tailored to an academic workstation.
 
 ---
 
 ## Core Philosophy & Design
 
-1. **Local and Private-First:** Academic correspondence and student records are subject to strict privacy rules. All document indexing, hybrid search, email classification, and LLM processing (via Ollama) occur strictly on your local machine.  
+1. **Local and Private-First:** Academic correspondence and student records are subject to strict privacy rules. Document indexing, hybrid search, email classification, and reply generation run locally by default. OKF generation uses KI Connect by default, sends Memory document contents to the cloud, and must be changed to Ollama for confidential Memory collections.
 2. **Contextual Integration:** Rather than just storing files, the system understands how a document, an email from a student, a thesis project (Bachelor/Master), and a calendar event are connected. It maps these relations inside a local SQLite Metadata Store and Ontology Graph.  
 3. **Agentic Automation:** Integrated directly with the Model Context Protocol (FastMCP), it exposes tools to AI agents. It does not just search—it drafts responses, schedules appointments, and creates student dossiers/summaries.  
 

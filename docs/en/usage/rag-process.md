@@ -2,6 +2,8 @@
 
 To professionally classify and contextually answer emails, the system uses a multi-stage RAG process. This process ensures that the LLM has access to specific knowledge (such as examination regulations or module descriptions) stored in the vector databases of the respective email classes.
 
+Structured OKF bundles and web sources can also be used. See [Knowledge sources for email replies](knowledge-sources.md) for the complete comparison, configuration, and authority rules.
+
 ## Process Flow
 
 The process in `EmailController` follows three main steps:

@@ -18,10 +18,30 @@ class OKFConfig:
         pdf_dir: Path | str | None = None,
         spec_file: Path | str | None = None,
         secrets_file: Path | str | None = None,
-        api_choice: str = "kiconnect",
-        llm: str = "openai-gpt-oss-120b"
-    ):
-        """Initialize configuration, defaulting to environment variables or standard paths."""
+        api_choice: str | None = None,
+        llm: str | None = None,
+        ollama_host: str | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        invalid_response_retries: int | None = None,
+    ) -> None:
+        """Initialize the OKF configuration.
+
+        Args:
+            okf_dir: Target directory of the generated OKF bundle.
+            pdf_dir: Source directory containing the Memory PDFs.
+            spec_file: Path to the OKF specification.
+            secrets_file: Optional environment/secrets file.
+            api_choice: LLM provider. Defaults to ``OKF_API_CHOICE`` or KI Connect.
+            llm: Model name. Defaults to ``OKF_LLM`` or GPT-5.6 Sol.
+            ollama_host: Ollama endpoint. Defaults to ``OKF_OLLAMA_HOST`` when set.
+            temperature: Sampling temperature for OKF extraction.
+            max_tokens: Maximum completion budget, including reasoning tokens.
+            invalid_response_retries: Retries for empty or malformed JSON responses.
+
+        Returns:
+            None
+        """
         self.okf_dir = Path(okf_dir or os.getenv("OKF_DIR", DEFAULT_OKF_DIR)).resolve()
         self.pdf_dir = Path(pdf_dir or os.getenv("PDF_DIR", DEFAULT_PDF_DIR)).resolve()
         self.spec_file = Path(spec_file or os.getenv("OKF_SPEC_FILE", DEFAULT_SPEC_FILE)).resolve()
@@ -40,13 +60,34 @@ class OKFConfig:
             load_dotenv()
 
         # LLM Client setup
-        self.api_choice = api_choice
-        self.llm = llm
+        self.api_choice = api_choice or os.getenv("OKF_API_CHOICE", "kiconnect")
+        self.llm = llm or os.getenv("OKF_LLM", "openai-gpt-5.6-sol")
+        self.ollama_host = ollama_host or os.getenv("OKF_OLLAMA_HOST")
+        self.temperature = float(
+            temperature if temperature is not None else os.getenv("OKF_TEMPERATURE", "1")
+        )
+        self.max_tokens = int(max_tokens if max_tokens is not None else os.getenv("OKF_MAX_TOKENS", "8192"))
+        self.invalid_response_retries = int(
+            invalid_response_retries
+            if invalid_response_retries is not None
+            else os.getenv("OKF_INVALID_RESPONSE_RETRIES", "1")
+        )
         self._client = None
 
     @property
     def client(self) -> LLMClient:
-        """Get or initialize the LLM Client."""
+        """Get or initialize the LLM client.
+
+        Returns:
+            LLMClient: Configured client for knowledge extraction.
+        """
         if self._client is None:
-            self._client = LLMClient(api_choice=self.api_choice, llm=self.llm)
+            self._client = LLMClient(
+                api_choice=self.api_choice,
+                llm=self.llm,
+                ollama_host=self.ollama_host,
+                temperature=self.temperature,
+                max_tokens=self.max_tokens,
+                secrets_path=str(self.secrets_file),
+            )
         return self._client

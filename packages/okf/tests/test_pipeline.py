@@ -1,12 +1,24 @@
 import tempfile
 from pathlib import Path
 from unittest.mock import patch, MagicMock
+
+import pytest
+
 from okf.config import OKFConfig
 from okf.pipeline import run_okf_pipeline
 
 @patch("okf.pipeline.parse_pdfs_with_liteparse")
 @patch("okf.pipeline.extract_knowledge")
 def test_run_okf_pipeline(mock_extract_knowledge, mock_parse_pdfs):
+    """Verify that the pipeline writes all extracted artifact types.
+
+    Args:
+        mock_extract_knowledge: Mocked knowledge extraction call.
+        mock_parse_pdfs: Mocked PDF parsing call.
+
+    Returns:
+        None
+    """
     with tempfile.TemporaryDirectory() as tmpdir:
         okf_dir = Path(tmpdir) / "okf"
         pdf_dir = Path(tmpdir) / "Memory"
@@ -63,3 +75,26 @@ def test_run_okf_pipeline(mock_extract_knowledge, mock_parse_pdfs):
         assert (okf_dir / "definitions" / "term-c.md").exists()
         assert (okf_dir / "tables" / "table-d.md").exists()
         assert (okf_dir / "index.md").exists()
+
+
+@patch("okf.pipeline.parse_pdfs_with_liteparse")
+@patch("okf.pipeline.extract_knowledge", side_effect=TimeoutError("provider unavailable"))
+def test_run_okf_pipeline_raises_when_extraction_fails(mock_extract_knowledge, mock_parse_pdfs):
+    """Verify that extraction failures prevent publishing a partial OKF bundle.
+
+    Args:
+        mock_extract_knowledge: Mocked knowledge extraction call.
+        mock_parse_pdfs: Mocked PDF parsing call.
+
+    Returns:
+        None
+    """
+    with tempfile.TemporaryDirectory() as tmpdir:
+        okf_dir = Path(tmpdir) / "okf"
+        document_dir = okf_dir / "documents"
+        document_dir.mkdir(parents=True)
+        (document_dir / "source.md").write_text("source", encoding="utf-8")
+        config = OKFConfig(okf_dir=okf_dir, pdf_dir=Path(tmpdir) / "Memory")
+
+        with pytest.raises(RuntimeError, match="OKF extraction failed for document: source.md"):
+            run_okf_pipeline(config)

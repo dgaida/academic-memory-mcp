@@ -115,6 +115,12 @@ def setup_logging(debug: bool) -> None:
     logger.addHandler(console_handler)
     logger.addHandler(file_handler)
 
+    # HTTP-Clients protokollieren auf DEBUG vollständige Request-Bodies. Diese
+    # können bei der OKF-Erzeugung komplette Dokumentinhalte enthalten und
+    # dürfen daher auch im Debug-Modus nicht in den Logdateien landen.
+    for noisy_logger_name in ("openai", "httpx", "httpcore"):
+        logging.getLogger(noisy_logger_name).setLevel(logging.WARNING)
+
 @app.command()
 def index(
     debug: bool = typer.Option(False, "--debug", "-d", help="Debug-Logging aktivieren"),

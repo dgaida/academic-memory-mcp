@@ -105,6 +105,58 @@ def test_config_uses_primary_ollama_when_reachable(tmp_path):
     assert config.llm.base_url == "http://192.168.0.132:11434"
 
 
+def test_config_loads_cloud_okf_model(tmp_path):
+    """Test that the dedicated OKF provider and model are loaded from models.yaml."""
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    (cfg_dir / "user.yaml").write_text("name: 'Test'\nemail: 'test@example.com'", encoding="utf-8")
+    (cfg_dir / "folders.yaml").write_text("folders: []", encoding="utf-8")
+    (cfg_dir / "ontology.yaml").write_text("node_types: []\nedge_types: []", encoding="utf-8")
+    (cfg_dir / "models.yaml").write_text(
+        "llm:\n"
+        "  model: 'gemma4:e4b'\n"
+        "okf:\n"
+        "  provider: 'kiconnect'\n"
+        "  model: 'openai-gpt-5.6-sol'\n",
+        encoding="utf-8",
+    )
+
+    with patch("mcp_university.config.load_dotenv"):
+        config = Config(config_dir=cfg_dir)
+
+    assert config.okf.provider == "kiconnect"
+    assert config.okf.model == "openai-gpt-5.6-sol"
+    assert config.okf.base_url is None
+    assert config.okf.temperature == 1.0
+    assert config.okf.max_tokens == 8192
+    assert config.okf.invalid_response_retries == 1
+
+
+def test_config_supports_local_okf_model(tmp_path):
+    """Test that OKF extraction can be switched to a local Ollama model."""
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    (cfg_dir / "user.yaml").write_text("name: 'Test'\nemail: 'test@example.com'", encoding="utf-8")
+    (cfg_dir / "folders.yaml").write_text("folders: []", encoding="utf-8")
+    (cfg_dir / "ontology.yaml").write_text("node_types: []\nedge_types: []", encoding="utf-8")
+    (cfg_dir / "models.yaml").write_text(
+        "llm:\n"
+        "  model: 'gemma4:e4b'\n"
+        "okf:\n"
+        "  provider: 'ollama'\n"
+        "  model: 'gemma4:e2b'\n"
+        "  base_url: 'http://localhost:11434'\n",
+        encoding="utf-8",
+    )
+
+    with patch("mcp_university.config.load_dotenv"):
+        config = Config(config_dir=cfg_dir)
+
+    assert config.okf.provider == "ollama"
+    assert config.okf.model == "gemma4:e2b"
+    assert config.okf.base_url == "http://localhost:11434"
+
+
 def test_config_uses_local_ollama_fallback_when_primary_unreachable(tmp_path):
     """Test that local Ollama settings are used when the primary URL is unreachable."""
     cfg_dir = tmp_path / "config"

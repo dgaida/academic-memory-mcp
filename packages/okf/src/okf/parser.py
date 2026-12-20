@@ -1,4 +1,5 @@
 import subprocess
+import os
 from pathlib import Path
 
 def parse_pdfs_with_liteparse(pdf_root: Path, document_dir: Path) -> None:
@@ -31,7 +32,7 @@ def parse_pdfs_with_liteparse(pdf_root: Path, document_dir: Path) -> None:
         try:
             subprocess.run(
                 [
-                    "lit",
+                    "lit.cmd" if os.name == "nt" else "lit",
                     "parse",
                     str(pdf_file),
                     "--format",

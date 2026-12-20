@@ -1,3 +1,4 @@
+import os
 import tempfile
 from pathlib import Path
 from unittest.mock import patch, MagicMock
@@ -42,7 +43,7 @@ def test_parse_pdfs_with_liteparse_with_pdfs(mock_run):
 
         mock_run.assert_called_once()
         args = mock_run.call_args[0][0]
-        assert args[0] == "lit"
+        assert args[0] == ("lit.cmd" if os.name == "nt" else "lit")
         assert args[1] == "parse"
         assert args[2] == str(pdf_file)
         assert args[4] == "markdown"

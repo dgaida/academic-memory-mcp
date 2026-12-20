@@ -1,6 +1,46 @@
 import json
+import logging
 from pathlib import Path
 from okf.config import OKFConfig
+
+logger = logging.getLogger(__name__)
+
+
+def _parse_json_response(response: str | None) -> dict:
+    """Parse a JSON object from a model response.
+
+    Args:
+        response: Raw text returned by the model.
+
+    Returns:
+        Parsed JSON object.
+
+    Raises:
+        ValueError: If the response is empty or does not contain a JSON object.
+    """
+    if not response or not response.strip():
+        raise ValueError("KI Connect returned an empty response")
+
+    response_text = response.strip().lstrip("\ufeff")
+    if response_text.startswith("```"):
+        first_newline = response_text.find("\n")
+        last_fence = response_text.rfind("```")
+        if first_newline >= 0 and last_fence > first_newline:
+            response_text = response_text[first_newline + 1:last_fence].strip()
+
+    object_start = response_text.find("{")
+    if object_start < 0:
+        raise ValueError("KI Connect response does not contain a JSON object")
+
+    try:
+        parsed_response, _ = json.JSONDecoder().raw_decode(response_text[object_start:])
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"KI Connect returned malformed JSON at line {exc.lineno}, column {exc.colno}"
+        ) from exc
+    if not isinstance(parsed_response, dict):
+        raise ValueError("KI Connect JSON response is not an object")
+    return parsed_response
 
 def load_spec(spec_file: Path) -> str:
     """Load the OKF specification from a file.
@@ -31,8 +71,30 @@ def ask_llm(config: OKFConfig, system_prompt: str, user_prompt: str) -> dict:
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt}
     ]
-    response = config.client.chat_completion(messages)
-    return json.loads(response)
+    attempts = config.invalid_response_retries + 1
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        response = config.client.chat_completion(messages)
+        try:
+            return _parse_json_response(response)
+        except ValueError as exc:
+            last_error = exc
+            if attempt >= attempts:
+                break
+            logger.warning(
+                "Invalid OKF response from %s (attempt %s/%s): %s. Retrying once.",
+                config.llm,
+                attempt,
+                attempts,
+                exc,
+            )
+            messages.append(
+                {
+                    "role": "user",
+                    "content": "Your previous response was empty or invalid. Return the requested JSON object only.",
+                }
+            )
+    raise ValueError(f"No valid OKF JSON response after {attempts} attempt(s): {last_error}") from last_error
 
 def extract_knowledge(markdown: str, filename: str, spec: str, config: OKFConfig) -> dict:
     """Analyze a source document and extract structured OKF knowledge artifacts.
