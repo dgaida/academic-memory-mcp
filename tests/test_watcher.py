@@ -37,6 +37,7 @@ def mock_crawler(tmp_path):
     crawler.config.llm.connection_timeout = 0.01
     crawler.config.okf.provider = "kiconnect"
     crawler.config.okf.model = "openai-gpt-5.6-sol"
+    crawler.config.okf.fallback_model = "gemma4:31b-it"
     crawler.config.okf.base_url = None
     crawler.config.okf.temperature = 1.0
     crawler.config.okf.max_tokens = 8192
@@ -133,6 +134,7 @@ def test_okf_rebuild_uses_dedicated_models_yaml_configuration(mock_crawler, tmp_
 
     assert okf_config_class.call_args.kwargs["api_choice"] == "kiconnect"
     assert okf_config_class.call_args.kwargs["llm"] == "openai-gpt-5.6-sol"
+    assert okf_config_class.call_args.kwargs["fallback_model"] == "gemma4:31b-it"
     assert okf_config_class.call_args.kwargs["ollama_host"] is None
     assert okf_config_class.call_args.kwargs["temperature"] == 1.0
     assert okf_config_class.call_args.kwargs["max_tokens"] == 8192

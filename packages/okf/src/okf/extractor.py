@@ -6,6 +6,22 @@ from okf.config import OKFConfig
 logger = logging.getLogger(__name__)
 
 
+def _is_quota_error(error: Exception) -> bool:
+    """Determine whether an LLM error indicates exhausted provider quota.
+
+    Args:
+        error: Exception raised by the LLM client.
+
+    Returns:
+        bool: True for quota or rate-limit errors.
+    """
+    error_text = str(error).lower()
+    return any(
+        marker in error_text
+        for marker in ("user_quota_exceeded", "quota", "rate_limit_error", "status code: 429")
+    )
+
+
 def _parse_json_response(response: str | None) -> dict:
     """Parse a JSON object from a model response.
 
@@ -74,7 +90,18 @@ def ask_llm(config: OKFConfig, system_prompt: str, user_prompt: str) -> dict:
     attempts = config.invalid_response_retries + 1
     last_error = None
     for attempt in range(1, attempts + 1):
-        response = config.client.chat_completion(messages)
+        try:
+            response = config.client.chat_completion(messages)
+        except Exception as exc:
+            if _is_quota_error(exc) and config.switch_to_fallback_model():
+                logger.warning(
+                    "KI-Connect-Kontingent für das primäre OKF-Modell erschöpft. "
+                    "Wechsle für die restliche Pipeline auf %s.",
+                    config.llm,
+                )
+                response = config.client.chat_completion(messages)
+            else:
+                raise
         try:
             return _parse_json_response(response)
         except ValueError as exc:

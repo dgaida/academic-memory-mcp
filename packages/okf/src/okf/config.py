@@ -20,6 +20,7 @@ class OKFConfig:
         secrets_file: Path | str | None = None,
         api_choice: str | None = None,
         llm: str | None = None,
+        fallback_model: str | None = None,
         ollama_host: str | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
@@ -34,6 +35,7 @@ class OKFConfig:
             secrets_file: Optional environment/secrets file.
             api_choice: LLM provider. Defaults to ``OKF_API_CHOICE`` or KI Connect.
             llm: Model name. Defaults to ``OKF_LLM`` or GPT-5.6 Sol.
+            fallback_model: Same-provider model used after a quota error.
             ollama_host: Ollama endpoint. Defaults to ``OKF_OLLAMA_HOST`` when set.
             temperature: Sampling temperature for OKF extraction.
             max_tokens: Maximum completion budget, including reasoning tokens.
@@ -62,6 +64,7 @@ class OKFConfig:
         # LLM Client setup
         self.api_choice = api_choice or os.getenv("OKF_API_CHOICE", "kiconnect")
         self.llm = llm or os.getenv("OKF_LLM", "openai-gpt-5.6-sol")
+        self.fallback_model = fallback_model or os.getenv("OKF_FALLBACK_MODEL", "gemma4:31b-it")
         self.ollama_host = ollama_host or os.getenv("OKF_OLLAMA_HOST")
         self.temperature = float(
             temperature if temperature is not None else os.getenv("OKF_TEMPERATURE", "1")
@@ -73,6 +76,18 @@ class OKFConfig:
             else os.getenv("OKF_INVALID_RESPONSE_RETRIES", "1")
         )
         self._client = None
+
+    def switch_to_fallback_model(self) -> bool:
+        """Switch the OKF client to its configured fallback model.
+
+        Returns:
+            bool: True when a different fallback model was configured.
+        """
+        if not self.fallback_model or self.fallback_model == self.llm:
+            return False
+        self.llm = self.fallback_model
+        self._client = None
+        return True
 
     @property
     def client(self) -> LLMClient:

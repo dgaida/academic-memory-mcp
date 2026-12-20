@@ -33,6 +33,7 @@ def main():
         secrets_file=os.getenv("OKF_SECRETS_FILE", "config/secrets.env"),
         api_choice=os.getenv("OKF_API_CHOICE", application_config.okf.provider),
         llm=os.getenv("OKF_LLM", application_config.okf.model),
+        fallback_model=os.getenv("OKF_FALLBACK_MODEL", application_config.okf.fallback_model),
         ollama_host=os.getenv("OKF_OLLAMA_HOST", application_config.okf.base_url),
         temperature=application_config.okf.temperature,
         max_tokens=application_config.okf.max_tokens,

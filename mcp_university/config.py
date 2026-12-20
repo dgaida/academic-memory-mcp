@@ -86,6 +86,7 @@ class OKFLLMConfig(BaseModel):
 
     provider: str = "kiconnect"
     model: str = "openai-gpt-5.6-sol"
+    fallback_model: str | None = "gemma4:31b-it"
     base_url: str | None = None
     temperature: float = 1.0
     max_tokens: int = 8192

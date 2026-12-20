@@ -166,6 +166,7 @@ class OKFUpdateQueue:
                 secrets_file=self.crawler.config.config_dir / "secrets.env",
                 api_choice=self.crawler.config.okf.provider,
                 llm=self.crawler.config.okf.model,
+                fallback_model=self.crawler.config.okf.fallback_model,
                 ollama_host=self.crawler.config.okf.base_url,
                 temperature=self.crawler.config.okf.temperature,
                 max_tokens=self.crawler.config.okf.max_tokens,

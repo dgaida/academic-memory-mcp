@@ -41,3 +41,25 @@ def test_ask_llm_retries_empty_response_once() -> None:
 
     assert result == {"concepts": []}
     assert config.client.chat_completion.call_count == 2
+
+
+def test_ask_llm_switches_model_on_quota_error() -> None:
+    """Verify that a quota error activates the same-provider fallback model.
+
+    Returns:
+        None
+    """
+    config = MagicMock()
+    config.llm = "openai-gpt-5.6-sol"
+    config.fallback_model = "gemma4:31b-it"
+    config.invalid_response_retries = 0
+    config.client.chat_completion.side_effect = [
+        RuntimeError("RateLimitError: user_quota_exceeded"),
+        '{"concepts": []}',
+    ]
+    config.switch_to_fallback_model.side_effect = [True]
+
+    result = ask_llm(config, "system", "user")
+
+    assert result == {"concepts": []}
+    assert config.switch_to_fallback_model.called

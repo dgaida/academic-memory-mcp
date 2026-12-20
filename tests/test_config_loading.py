@@ -126,6 +126,7 @@ def test_config_loads_cloud_okf_model(tmp_path):
 
     assert config.okf.provider == "kiconnect"
     assert config.okf.model == "openai-gpt-5.6-sol"
+    assert config.okf.fallback_model == "gemma4:31b-it"
     assert config.okf.base_url is None
     assert config.okf.temperature == 1.0
     assert config.okf.max_tokens == 8192

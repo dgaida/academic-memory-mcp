@@ -14,6 +14,7 @@ llm:
 okf:
   provider: "kiconnect"
   model: "openai-gpt-5.6-sol"
+  fallback_model: "gemma4:31b-it"
   base_url: null
   # GPT-5.x on KI Connect only accepts temperature 1. The larger completion
   # budget leaves enough room for reasoning plus the requested JSON result.
