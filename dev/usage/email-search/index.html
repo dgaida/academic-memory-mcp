@@ -1232,6 +1232,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="NiceGUI-Erweiterung">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#projekt-und-abschlussarbeiten-bewerten" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Projekt- und Abschlussarbeiten bewerten
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3277,6 +3294,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="NiceGUI-Erweiterung">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#projekt-und-abschlussarbeiten-bewerten" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Projekt- und Abschlussarbeiten bewerten
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3457,8 +3491,23 @@
 <li>semantische E-Mail-Suche,  </li>
 <li>abgegrenzte Themensuche in den Markdown-Zusammenfassungen des ausgewählten E-Mail-Archivs,  </li>
 <li>Wochen-Termine mit passendem Studierenden- oder Personenordner.  </li>
+<li>Projekt- und Abschlussarbeiten mit editierbarer Bewertungskonfiguration.</li>
 </ul>
 <p>Sie ist besonders nützlich, wenn Sie vor einem Termin schnell den bisherigen E-Mail-Verlauf, die Klasse des Vorgangs und den Steckbrief einer Person sehen möchten.</p>
+<h3 id="projekt-und-abschlussarbeiten-bewerten">Projekt- und Abschlussarbeiten bewerten<a class="headerlink" href="#projekt-und-abschlussarbeiten-bewerten" title="Permanent link">&para;</a></h3>
+<p>Der Tab <strong>„Projekt- und Abschlussarbeiten bewerten“</strong> bindet den
+<a href="https://dgaida.github.io/colloquium-protocol-creator/"><code>colloquium-protocol-creator</code></a>
+direkt in die NiceGUI-Oberfläche ein:</p>
+<ol>
+<li>Das Klassenmenü enthält ausschließlich Einträge aus <code>config/classifier_paths.yaml</code>, deren Zielpfad unter <code>BachelorMasterThesen</code> liegt.</li>
+<li>Nach der Auswahl prüft die Oberfläche ausschließlich Studierendenordner auf Rekursionstiefe 2 (<code>Klasse/Semester/Studierende</code>). Angezeigt werden Studierendenordner, die direkt mindestens eine <code>.pdf</code>- oder <code>.docx</code>-Datei, aber noch keine <code>bewertung_*.tex</code>-Datei enthalten. Tiefere Unterordner werden weder geprüft noch angezeigt.</li>
+<li>Ein Klick auf einen Ordner zeigt dessen Dateien; ein weiterer Klick öffnet eine Datei mit der Standardanwendung.</li>
+<li>Vorhandene <code>config_*.json</code>-Dateien werden als einzelne Eingabefelder dargestellt. Änderungen werden unmittelbar in der JSON-Datei gespeichert.</li>
+<li>Fehlt die Konfiguration, erzeugt die GUI sie aus dem klassenabhängigen Original-Template im Ordner <code>config_templates</code> der installierten <code>colloquium-protocol-creator</code>-Abhängigkeit. Für Abschlussarbeiten wird das Campus-Kolloquiums-Template, für <code>WASP</code> das WASP1-Template und für andere Projektklassen das allgemeine Projekt-Template verwendet.</li>
+<li><code>pdf.filename</code> ist ein Dropdown mit allen PDF- und DOCX-Dateien (PDF zuerst). <code>project.mark</code> und der unterstützte Alias <code>project.grade</code> sind Dropdowns mit den zulässigen Noten von <code>1.0</code> bis <code>5.0</code>. JSON-Felder mit einem booleschen Wert werden als Dropdown mit <code>True</code> und <code>False</code> dargestellt und als echte JSON-Booleans gespeichert.</li>
+<li><strong>„Bewertung erstellen“</strong> startet die installierte Generator-Pipeline in einem separaten, explizit auf UTF-8 konfigurierten Python-Prozess. Dadurch funktionieren auch Unicode-Statusausgaben unter Windows und die GUI bleibt bei einem Generatorfehler aktiv.</li>
+</ol>
+<p>Die Abhängigkeit wird über <code>pyproject.toml</code> aus dem getaggten GitHub-Release installiert. Die GUI verwendet unmittelbar die dort gepflegten Templates, sodass keine abweichenden Kopien im Academic-Memory-Projekt entstehen.</p>
 <h2 id="typische-suchbeispiele">Typische Suchbeispiele<a class="headerlink" href="#typische-suchbeispiele" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

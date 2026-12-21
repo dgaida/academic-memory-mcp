@@ -1513,7 +1513,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Parameter:">
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#learning-rate-scheduler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Learning-Rate-Scheduler
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Learning-Rate-Scheduler">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3063,7 +3074,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Parameter:">
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#learning-rate-scheduler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Learning-Rate-Scheduler
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Learning-Rate-Scheduler">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3158,14 +3180,52 @@
 <li><code>--model-path</code>: Optionaler Pfad zum Speichern des Modells.  </li>
 <li><code>--epochs</code>: Anzahl der Epochen; Standard sind 20 für Ollama-Embeddings und 3 für Hugging-Face-Transformer.  </li>
 <li><code>--learning-rate</code>: Lernrate; Standard sind <code>1e-3</code> beziehungsweise <code>2e-5</code>.  </li>
+<li><code>--lr-scheduler</code>: Learning-Rate-Scheduler für das Transformer-Training: <code>none</code>, <code>step</code>, <code>cosine</code> oder <code>plateau</code> (Standard: <code>none</code>).</li>
 <li><code>--dropout-rate</code>: Dropout-Wahrscheinlichkeit zwischen <code>0</code> (inklusive) und <code>1</code> (exklusive).  </li>
 <li><code>--early-stopping</code>: Aktiviert Early Stopping anhand des Validierungsverlusts.  </li>
 <li><code>--early-stopping-patience</code>: Erlaubte Epochen ohne Verbesserung (Standard: 3).  </li>
 <li><code>--early-stopping-min-delta</code>: Minimale Verlustverbesserung, die als Fortschritt zählt.  </li>
 </ul>
 <p>Unter Windows reicht <code>train_classifier.bat</code> alle zusätzlichen Argumente weiter:</p>
-<div class="language-bat highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>train_classifier.bat --epochs 30 --learning-rate 0.0005 --dropout-rate 0.2 --early-stopping --early-stopping-patience 4
+<div class="language-bat highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>train_classifier.bat --epochs 30 --learning-rate 0.0005 --lr-scheduler cosine --dropout-rate 0.2 --early-stopping --early-stopping-patience 4
 </code></pre></div>
+<p>Die Batch-Datei bleibt lokal und wird nicht versioniert. Dieselbe Scheduler-Auswahl steht beim direkten Python-Aufruf zur Verfügung:</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.train<span class="w"> </span>/pfad/zu/trainingsdaten<span class="w"> </span>--method<span class="w"> </span>transformer<span class="w"> </span>--epochs<span class="w"> </span><span class="m">30</span><span class="w"> </span>--learning-rate<span class="w"> </span><span class="m">0</span>.0005<span class="w"> </span>--lr-scheduler<span class="w"> </span>cosine
+</code></pre></div>
+<h3 id="learning-rate-scheduler">Learning-Rate-Scheduler<a class="headerlink" href="#learning-rate-scheduler" title="Permanent link">&para;</a></h3>
+<p>Scheduler passen die Lernrate nach jeder Epoche automatisch an. Sie werden sowohl beim Transformer-Fine-Tuning als auch beim Training des Klassifikationskopfs auf Ollama-Embeddings angewendet. Die jeweils neue Lernrate wird protokolliert.</p>
+<table>
+<thead>
+<tr>
+<th>Wert</th>
+<th>Verhalten</th>
+<th>Geeignet für</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>none</code></td>
+<td>Behält die konfigurierte Lernrate über alle Epochen bei.</td>
+<td>Rückwärtskompatibles Standardverhalten und kurze Vergleichsläufe.</td>
+</tr>
+<tr>
+<td><code>step</code></td>
+<td>Senkt die Lernrate nach jeweils ungefähr einem Drittel der geplanten Epochen um den Faktor <code>0.1</code>.</td>
+<td>Training mit klaren, stufenweisen Verfeinerungsphasen.</td>
+</tr>
+<tr>
+<td><code>cosine</code></td>
+<td>Verringert die Lernrate über die gesamte Trainingsdauer gemäß einer Kosinuskurve.</td>
+<td>Gleichmäßiges Fine-Tuning mit vorher bekannter Epochenzahl.</td>
+</tr>
+<tr>
+<td><code>plateau</code></td>
+<td>Halbiert die Lernrate, wenn sich der Validierungsverlust eine Epoche lang nicht verbessert.</td>
+<td>Läufe, bei denen die Anpassung vom tatsächlichen Validierungsverlauf abhängen soll.</td>
+</tr>
+</tbody>
+</table>
+<p><code>plateau</code> wertet den mittleren Validierungsverlust aus; <code>step</code> und <code>cosine</code> werden einmal am Ende jeder Epoche aktualisiert. Die Scheduler sind nur für <code>--method transformer</code> relevant. Für <code>xgboost</code> und <code>randomforest</code> bleibt das bestehende Training unverändert.</p>
 <h4 id="wichtiger-hinweis-zum-transformer-modell">Wichtiger Hinweis zum Transformer-Modell:<a class="headerlink" href="#wichtiger-hinweis-zum-transformer-modell" title="Permanent link">&para;</a></h4>
 <p>Neben den klassischen Machine-Learning-Methoden (<code>xgboost</code>, <code>randomforest</code>) wird auch die Methode <code>transformer</code> unterstützt, die eine PyTorch-basierte feingetunte Transformer-Architektur trainiert. Details zu Aufbau, Datenfluss und Funktionsweise dieses Deep-Learning-Klassifikators finden Sie in der Dokumentation zur <a href="../nn_architecture/">Neuronalen Netzarchitektur</a>.</p>
 <p>Das Training erstellt automatisch Diagramme zur Confusion Matrix und zum Trainingsverlauf (bei Transformer).</p>
@@ -3173,7 +3233,7 @@
 <h2 id="modell-evaluieren-evaluatepy">Modell evaluieren (<code>evaluate.py</code>)<a class="headerlink" href="#modell-evaluieren-evaluatepy" title="Permanent link">&para;</a></h2>
 <p>Berechnet detaillierte Metriken (Accuracy, Precision, Recall, F1) für ein existierendes Modell auf einem Testdatensatz.</p>
 <p><strong>Befehl:</strong>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.evaluate<span class="w"> </span>/pfad/zu/testdaten<span class="w"> </span>--mode<span class="w"> </span>combined
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.evaluate<span class="w"> </span>/pfad/zu/testdaten<span class="w"> </span>--mode<span class="w"> </span>combined
 </code></pre></div></p>
 <p><strong>Ergebnis:</strong><br />
 - Konsolenausgabe des <code>classification_report</code>.<br />
