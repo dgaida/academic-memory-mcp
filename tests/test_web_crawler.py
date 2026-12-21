@@ -3,7 +3,6 @@
 from typing import Generator
 import pytest
 from unittest.mock import MagicMock, patch
-import json
 import numpy as np
 from pathlib import Path
 
@@ -43,6 +42,35 @@ def test_initialization_and_configuration(temp_config_and_cache: tuple[Path, Pat
     assert manager.is_configured("BA_DL_ML_KI")
     assert not manager.is_configured("Unknown_Class")
     assert manager.get_url("BA_DL_ML_KI") == "https://dgaida.github.io/wpf_dlml_th_public/"
+
+
+def test_multiple_classes_share_following_web_source(tmp_path: Path) -> None:
+    """Testet die kompakte Zuordnung mehrerer Klassen zu einer Web-Quelle.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None
+    """
+    config_path = tmp_path / "web_sources.yaml"
+    config_path.write_text(
+        "PAV_Divers:\n"
+        "PAV_Prüfungsplanung:\n"
+        "PAV_Prüfungsanmeldung:\n"
+        "  url: https://recht.nrw.de/taxonomy/term/31126\n"
+        "  name: Hochschulgesetz NRW\n",
+        encoding="utf-8",
+    )
+
+    manager = WebCrawlerManager(
+        config_path=str(config_path),
+        cache_base_dir=tmp_path / "cache",
+    )
+
+    for class_name in ("PAV_Divers", "PAV_Prüfungsplanung", "PAV_Prüfungsanmeldung"):
+        assert manager.is_configured(class_name)
+        assert manager.get_url(class_name) == "https://recht.nrw.de/taxonomy/term/31126"
 
 
 def test_cache_loading_and_saving(temp_config_and_cache: tuple[Path, Path]) -> None:

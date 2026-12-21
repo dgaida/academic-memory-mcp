@@ -1,7 +1,6 @@
 """Tests for OKF v0.2 email compliance check and attested computation tool."""
 
 from pathlib import Path
-from datetime import datetime, timedelta
 import yaml
 import pytest
 from unittest.mock import MagicMock, patch
@@ -193,6 +192,48 @@ def test_controller_adds_okf_bundle_path_and_skill(mock_controller_deps: tuple, 
         # Clean up temporary mock file if we created it
         if not okf_skill_existed and okf_skill.exists():
             okf_skill.unlink()
+
+
+def test_controller_adds_okf_skill_for_every_okf_class(
+    mock_controller_deps: tuple,
+    tmp_path: Path,
+) -> None:
+    """Testet den OKF-Prüfskill auch für Klassen außerhalb von PO-Wechsel.
+
+    Args:
+        mock_controller_deps: Gemockte Controller-Abhängigkeiten.
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None
+    """
+    controller, _ = mock_controller_deps
+    okf_path = tmp_path / "okf"
+    okf_path.mkdir()
+    (okf_path / "index.md").write_text("---\nokf_version: '0.2'\n---\n", encoding="utf-8")
+    controller.memory_paths["PAV_Prüfungsplanung"] = str(okf_path)
+    mail_path = tmp_path / "planning.msg"
+    mail_path.write_text("mail", encoding="utf-8")
+
+    with patch.object(controller.mail_parser, "parse", return_value="CaMS-Frage"), \
+         patch.object(controller.mail_parser, "extract_latest_message", return_value="CaMS-Frage"), \
+         patch.object(controller, "_get_okf_context", return_value="OKF-Kontext"), \
+         patch.object(controller, "_get_memory_context", return_value=""), \
+         patch.object(controller.web_crawler_manager, "is_configured", return_value=False), \
+         patch.object(controller, "_generate_retrieval_queries", return_value=["CaMS-Frage"]), \
+         patch.object(controller.agent, "chat", side_effect=[
+             "NO_APPOINTMENT_RELEVANCE",
+             "ANHANG: NEIN\nBETREFF: CaMS\nTEXT:\nAntwort",
+         ]) as mock_chat:
+        controller.generate_reply(
+            mail_path=mail_path,
+            email_class="PAV_Prüfungsplanung",
+            action_idx=0,
+        )
+
+    step2_prompt = mock_chat.call_args_list[1].kwargs["messages"][0]["content"]
+    assert f"OKF_BUNDLE_PATH: {okf_path}" in step2_prompt
+    assert "okf-email-compliance" in step2_prompt
 
 
 def test_execute_okf_computation_success(temp_okf_bundle: Path) -> None:

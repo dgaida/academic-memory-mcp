@@ -7,8 +7,10 @@ Hintergrund-Tasks zur Aktualisierung sowie optionalen nativen Windows-Desktop-Mo
 
 import os
 import html
+import json
 import platform
 import subprocess
+import sys
 import logging
 import argparse
 import re
@@ -16,7 +18,7 @@ import urllib.parse
 import yaml
 import asyncio
 from pathlib import Path
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Tuple
 from datetime import datetime, timedelta
 
 from fastapi.responses import HTMLResponse
@@ -76,6 +78,21 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger("email_class_gui_nicegui")
+
+THESIS_ROOT_FOLDER_NAME = "BachelorMasterThesen"
+SUPPORTED_DOCUMENT_SUFFIXES = {".pdf", ".docx"}
+GRADING_MARKS = ["1.0", "1.3", "1.7", "2.0", "2.3", "2.7", "3.0", "3.3", "3.7", "4.0", "5.0"]
+THESIS_TEMPLATE_BY_CLASS = {
+    "BachelorThesis": "config_colloquium_campus.json",
+    "BA_Kolloquium": "config_colloquium_campus.json",
+    "MasterThesis": "config_colloquium_campus.json",
+    "Promotionen": "config_colloquium_campus.json",
+    "WASP": "config_wasp1_template.json",
+    "GuidedProject": "config_project_template.json",
+    "InformatikProjekt": "config_project_template.json",
+    "PraxisProjekt": "config_project_template.json",
+    "Praxissemester": "config_project_template.json",
+}
 
 
 class GUITools:
@@ -450,6 +467,257 @@ def get_class_paths() -> Dict[str, str]:
     return {}
 
 
+def get_thesis_class_paths(class_paths: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """Filtert Klassen, deren Zielpfad unter ``BachelorMasterThesen`` liegt.
+
+    Args:
+        class_paths (Optional[Dict[str, str]]): Optional bereits geladene Klassenpfade.
+
+    Returns:
+        Dict[str, str]: Alphabetisch sortierte Zuordnung der relevanten Klassenpfade.
+    """
+    configured_paths = class_paths if class_paths is not None else get_class_paths()
+    result: Dict[str, str] = {}
+    for class_name, raw_path in configured_paths.items():
+        path = Path(raw_path)
+        if THESIS_ROOT_FOLDER_NAME.lower() in {part.lower() for part in path.parts}:
+            result[class_name] = str(path)
+    return dict(sorted(result.items(), key=lambda item: item[0].lower()))
+
+
+def find_ungraded_work_folders(class_folder: Path) -> List[Path]:
+    """Findet Studierendenordner auf Ebene zwei mit noch unbewerteten Dokumenten.
+
+    Erwartet direkt unter dem Klassenordner Semesterordner und direkt darunter
+    Studierendenordner. Nur Dateien unmittelbar im Studierendenordner werden
+    berücksichtigt; tiefere Verzeichnisse werden weder geprüft noch angezeigt.
+
+    Args:
+        class_folder (Path): Wurzelordner einer E-Mail-Klasse.
+
+    Returns:
+        List[Path]: Sortierte Ordner mit PDF/DOCX und ohne ``bewertung_*.tex``.
+    """
+    if not class_folder.exists() or not class_folder.is_dir():
+        return []
+    candidates: List[Path] = []
+    try:
+        semester_folders = [path for path in class_folder.iterdir() if path.is_dir()]
+    except OSError as exc:
+        logger.warning("Klassenordner konnte nicht gelesen werden: %s (%s)", class_folder, exc)
+        return []
+    for semester_folder in semester_folders:
+        try:
+            student_folders = [path for path in semester_folder.iterdir() if path.is_dir()]
+        except OSError as exc:
+            logger.warning("Semesterordner konnte nicht gelesen werden: %s (%s)", semester_folder, exc)
+            continue
+        for student_folder in student_folders:
+            try:
+                files = [path for path in student_folder.iterdir() if path.is_file()]
+            except OSError as exc:
+                logger.warning("Studierendenordner konnte nicht geprüft werden: %s (%s)", student_folder, exc)
+                continue
+            has_document = any(
+                path.suffix.lower() in SUPPORTED_DOCUMENT_SUFFIXES for path in files
+            )
+            has_grading = any(
+                path.suffix.lower() == ".tex" and path.name.lower().startswith("bewertung_")
+                for path in files
+            )
+            if has_document and not has_grading:
+                candidates.append(student_folder)
+    return sorted(candidates, key=lambda path: str(path).lower())
+
+
+def get_work_documents(folder: Path) -> List[Path]:
+    """Liefert direkt im Ordner liegende PDF- und DOCX-Dateien.
+
+    Args:
+        folder (Path): Zu prüfender Arbeitsordner.
+
+    Returns:
+        List[Path]: PDFs zuerst, danach DOCX-Dateien, jeweils alphabetisch.
+    """
+    if not folder.exists():
+        return []
+    documents = [
+        path for path in folder.iterdir()
+        if path.is_file() and path.suffix.lower() in SUPPORTED_DOCUMENT_SUFFIXES
+    ]
+    return sorted(documents, key=lambda path: (path.suffix.lower() != ".pdf", path.name.lower()))
+
+
+def find_grading_config(folder: Path) -> Optional[Path]:
+    """Findet die erste Generator-Konfiguration in einem Arbeitsordner.
+
+    Args:
+        folder (Path): Arbeitsordner.
+
+    Returns:
+        Optional[Path]: Erste ``config_*.json``/``config*.json`` oder ``None``.
+    """
+    config_files = sorted(folder.glob("config_*.json")) or sorted(folder.glob("config*.json"))
+    return config_files[0] if config_files else None
+
+
+def find_grading_template(template_name: str) -> Path:
+    """Löst ein Template aus ``config_templates`` der Generator-Abhängigkeit auf.
+
+    Args:
+        template_name (str): Dateiname des gesuchten JSON-Templates.
+
+    Returns:
+        Path: Pfad zum Original-Template der installierten Abhängigkeit.
+
+    Raises:
+        FileNotFoundError: Wenn weder Installation noch Entwicklungscheckout das Template enthält.
+    """
+    candidates: List[Path] = []
+    try:
+        import academic_doc_generator
+
+        package_path = Path(academic_doc_generator.__file__).resolve().parent
+        candidates.extend([
+            package_path / "config_templates" / template_name,
+            package_path.parent / "config_templates" / template_name,
+            package_path.parent.parent / "config_templates" / template_name,
+        ])
+    except (ImportError, ModuleNotFoundError, TypeError):
+        logger.debug("academic_doc_generator ist noch nicht importierbar.", exc_info=True)
+
+    try:
+        from importlib.metadata import PackageNotFoundError, distribution
+
+        distribution_root = Path(
+            distribution("colloquium-protocol-creator").locate_file("")
+        ).resolve()
+        candidates.extend([
+            distribution_root / "config_templates" / template_name,
+            distribution_root.parent / "config_templates" / template_name,
+        ])
+    except (ImportError, ModuleNotFoundError, PackageNotFoundError, TypeError):
+        logger.debug("Paketmetadaten des Generators sind nicht verfügbar.", exc_info=True)
+
+    candidates.append(
+        Path(__file__).resolve().parents[2]
+        / "BachelorMasterThesen"
+        / "ThesisGradingCreator"
+        / "config_templates"
+        / template_name
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(
+        f"Original-Template des colloquium-protocol-creator nicht gefunden: {template_name}"
+    )
+
+
+def create_grading_config(
+    folder: Path,
+    email_class: str,
+    template_directory: Optional[Path] = None,
+) -> Path:
+    """Erstellt aus dem klassenabhängigen Paket-Template eine Konfiguration.
+
+    Args:
+        folder (Path): Zielordner der Arbeit.
+        email_class (str): Ausgewählte E-Mail-Klasse.
+        template_directory (Optional[Path]): Optionaler expliziter ``config_templates``-Ordner.
+
+    Returns:
+        Path: Pfad zur erstellten JSON-Datei.
+
+    Raises:
+        FileNotFoundError: Wenn das benötigte Paket-Template nicht verfügbar ist.
+    """
+    template_name = THESIS_TEMPLATE_BY_CLASS.get(email_class, "config_project_template.json")
+    template_path = (
+        template_directory / template_name
+        if template_directory is not None
+        else find_grading_template(template_name)
+    )
+    if not template_path.is_file():
+        raise FileNotFoundError(f"Konfigurations-Template nicht gefunden: {template_path}")
+    config_data = json.loads(template_path.read_text(encoding="utf-8"))
+
+    documents = get_work_documents(folder)
+    if documents:
+        config_data.setdefault("pdf", {})["filename"] = documents[0].name
+    target_path = folder / f"config_{email_class.lower()}.json"
+    target_path.write_text(
+        json.dumps(config_data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    logger.info("Bewertungskonfiguration aus %s erstellt: %s", template_name, target_path)
+    return target_path
+
+
+def flatten_config_fields(data: Dict[str, Any], prefix: str = "") -> List[Tuple[str, Any]]:
+    """Reduziert eine verschachtelte JSON-Konfiguration auf editierbare Blattfelder.
+
+    Args:
+        data (Dict[str, Any]): Verschachtelte Konfiguration.
+        prefix (str): Interner Präfix für rekursive Aufrufe.
+
+    Returns:
+        List[Tuple[str, Any]]: Paare aus Punktpfad und Blattwert.
+    """
+    fields: List[Tuple[str, Any]] = []
+    for key, value in data.items():
+        field_path = f"{prefix}.{key}" if prefix else key
+        if isinstance(value, dict):
+            fields.extend(flatten_config_fields(value, field_path))
+        else:
+            fields.append((field_path, value))
+    return fields
+
+
+def update_config_field(config_path: Path, field_path: str, value: Any) -> None:
+    """Aktualisiert ein Blattfeld und speichert die JSON-Datei atomar.
+
+    Args:
+        config_path (Path): Zu ändernde Konfigurationsdatei.
+        field_path (str): Punktgetrennter Pfad zum Blattfeld.
+        value (Any): Neuer Feldwert.
+    """
+    config_data = json.loads(config_path.read_text(encoding="utf-8"))
+    keys = field_path.split(".")
+    target = config_data
+    for key in keys[:-1]:
+        target = target[key]
+    old_value = target.get(keys[-1])
+    if isinstance(old_value, bool):
+        normalized = str(value).strip().lower()
+        value = normalized in {"true", "1", "yes", "ja", "on"}
+    elif old_value is None and (value is None or str(value).strip() == ""):
+        value = None
+    target[keys[-1]] = value
+    temporary_path = config_path.with_suffix(".json.tmp")
+    temporary_path.write_text(
+        json.dumps(config_data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    temporary_path.replace(config_path)
+
+
+def get_grading_subprocess_environment() -> Dict[str, str]:
+    """Erzeugt eine UTF-8-Prozessumgebung für den Dokumentgenerator.
+
+    Der Generator schreibt Unicode-Statuszeichen wie ``✓`` und ``❌``. Ohne
+    explizite UTF-8-Konfiguration verwendet ein Windows-Unterprozess häufig
+    CP1252 und bricht bereits bei diesen Statusausgaben ab.
+
+    Returns:
+        Dict[str, str]: Kopie der aktuellen Umgebung mit erzwungener UTF-8-Ein-/Ausgabe.
+    """
+    environment = os.environ.copy()
+    environment["PYTHONIOENCODING"] = "utf-8"
+    environment["PYTHONUTF8"] = "1"
+    return environment
+
+
 def _has_participant_email_files(folder_path: Path, email: Optional[str], lastname: Optional[str]) -> bool:
     """Prüft, ob ein Ordner E-Mails zum angegebenen Teilnehmer enthält.
 
@@ -591,6 +859,57 @@ def get_class_from_title(
         return ollama_class
 
     return "Other"
+
+
+def resolve_appointment_class_and_student_folder(
+    predicted_class: str,
+    class_paths: Dict[str, str],
+    lastname: Optional[str],
+) -> Tuple[str, Optional[Path], Optional[Path]]:
+    """Gleicht Terminklasse und Studentenordner konsistent miteinander ab.
+
+    Zuerst wird im Pfad der vorhergesagten Klasse gesucht. Falls dort kein
+    passender Studentenordner existiert, werden die übrigen Klassenpfade
+    durchsucht. Ein dort gefundener Ordner bestimmt zugleich die tatsächlich
+    anzuzeigende und für die E-Mail-Suche zu verwendende Klasse.
+
+    Args:
+        predicted_class (str): Aus dem Terminbetreff vorhergesagte E-Mail-Klasse.
+        class_paths (Dict[str, str]): Konfigurierte Zuordnung von Klassen zu Archivpfaden.
+        lastname (Optional[str]): Nachname des ausgewählten Termin-Teilnehmers.
+
+    Returns:
+        Tuple[str, Optional[Path], Optional[Path]]: Abgeglichene Klasse,
+            Klassenordner und gefundener Studentenordner.
+    """
+    predicted_class_dir = (
+        Path(class_paths[predicted_class]) if predicted_class in class_paths else None
+    )
+    if not lastname or lastname == "Unknown":
+        return predicted_class, predicted_class_dir, None
+
+    if predicted_class_dir and predicted_class_dir.exists():
+        student_dir = find_student_folder(predicted_class_dir, lastname)
+        if student_dir:
+            return predicted_class, predicted_class_dir, student_dir
+
+    for class_name, class_path in class_paths.items():
+        if class_name == predicted_class:
+            continue
+        class_dir = Path(class_path)
+        if not class_dir.exists():
+            continue
+        student_dir = find_student_folder(class_dir, lastname)
+        if student_dir:
+            logger.info(
+                "Terminklasse anhand des Studentenordners korrigiert: %s -> %s (%s)",
+                predicted_class,
+                class_name,
+                student_dir,
+            )
+            return class_name, class_dir, student_dir
+
+    return predicted_class, predicted_class_dir, None
 
 
 def parse_appointment_participants(participant_text: str) -> List[Dict[str, str]]:
@@ -1096,6 +1415,17 @@ class EmailClassApp:
         self.app_sent_table: Optional[ui.table] = None
         self.app_file_status: Optional[ui.label] = None
 
+        # Tab 6 Komponenten (Projekt- und Abschlussarbeiten bewerten)
+        self.grading_class_select: Optional[ui.select] = None
+        self.grading_folders_table: Optional[ui.table] = None
+        self.grading_files_table: Optional[ui.table] = None
+        self.grading_config_container: Optional[ui.column] = None
+        self.grading_status_label: Optional[ui.label] = None
+        self.grading_create_button: Optional[ui.button] = None
+        self.selected_grading_class: str = ""
+        self.selected_grading_folder: Optional[Path] = None
+        self.selected_grading_config: Optional[Path] = None
+
     def build_ui(self) -> None:
         """Erstellt die vollständige Benutzeroberfläche in NiceGUI."""
         ui.colors(primary='#1976D2', secondary='#26A69A', accent='#9C27B0')
@@ -1140,13 +1470,14 @@ class EmailClassApp:
                     on_click=request_shutdown
                 ).props('flat color=red-2').classes('text-white')
 
-        # Tabs Navigation mit 5 Reitern
+        # Tabs Navigation mit 6 Reitern
         with ui.tabs().classes('w-full border-b bg-slate-50') as tabs:
             tab_recent = ui.tab('🕒 Letzte Mails der Klasse', icon='schedule')
             tab_address = ui.tab('👥 Nach E-Mail-Adresse & Steckbrief', icon='people')
             tab_search = ui.tab('🔍 E-Mail Schnellsuche', icon='search')
             tab_archive_search = ui.tab('🗂️ Archiv-Themensuche (nur EMailArchiv)', icon='topic')
             tab_appointment = ui.tab('📅 Wochen-Termine & Steckbrief', icon='event')
+            tab_grading = ui.tab('📝 Projekt- und Abschlussarbeiten bewerten', icon='rate_review')
 
         with ui.tab_panels(tabs, value=tab_recent).classes('w-full h-full p-4'):
             # TAB 1: Letzte Mails
@@ -1168,6 +1499,10 @@ class EmailClassApp:
             # TAB 5: Termine & Steckbrief
             with ui.tab_panel(tab_appointment):
                 self._build_tab_appointment()
+
+            # TAB 6: Projekt- und Abschlussarbeiten bewerten
+            with ui.tab_panel(tab_grading):
+                self._build_tab_grading()
 
         # Footer mit Statuszeile
         with ui.footer().classes('bg-slate-100 text-slate-700 text-xs px-4 py-1.5 border-t justify-between items-center'):
@@ -1620,6 +1955,264 @@ class EmailClassApp:
                             'Wähle links einen Termin aus.',
                             extras=['fenced-code-blocks', 'tables', 'code-friendly'],
                         ).classes('text-sm text-slate-700 mt-2 min-h-[340px]')
+
+    def _build_tab_grading(self) -> None:
+        """Baut Tab 6 zur Konfiguration und Erzeugung von Bewertungen auf."""
+        thesis_class_paths = get_thesis_class_paths()
+        with ui.splitter(value=40).classes('w-full h-[calc(100vh-170px)]') as splitter:
+            with splitter.before:
+                with ui.column().classes('w-full p-2 gap-3 h-full overflow-y-auto'):
+                    ui.label('📝 Noch nicht bewertete Arbeiten').classes(
+                        'font-bold text-sm text-slate-700'
+                    )
+                    self.grading_class_select = ui.select(
+                        options=list(thesis_class_paths.keys()),
+                        label='E-Mail-Klasse',
+                        with_input=True,
+                        on_change=self.on_grading_class_selected,
+                    ).props('dense outlined clearable').classes('w-full')
+                    self.grading_folders_table = ui.table(
+                        columns=[
+                            {'name': 'name', 'label': 'Ordner', 'field': 'name', 'sortable': True},
+                            {'name': 'relative_path', 'label': 'Relativer Pfad', 'field': 'relative_path', 'sortable': True},
+                        ],
+                        rows=[],
+                        row_key='path',
+                        pagination={'rowsPerPage': 12},
+                    ).classes('w-full cursor-pointer text-xs')
+                    self.grading_folders_table.on(
+                        'rowClick', lambda event: self.on_grading_folder_selected(event.args[1])
+                    )
+                    self.grading_status_label = ui.label(
+                        'Wähle eine E-Mail-Klasse und anschließend einen Ordner aus.'
+                    ).classes('text-xs text-slate-500')
+
+            with splitter.after:
+                with ui.column().classes('w-full p-4 gap-3 h-full overflow-y-auto border-l'):
+                    with ui.row().classes('w-full items-center justify-between'):
+                        ui.label('📁 Ordnerinhalt und Bewertungskonfiguration').classes(
+                            'font-bold text-sm text-slate-700'
+                        )
+                        self.grading_create_button = ui.button(
+                            'Bewertung erstellen',
+                            icon='auto_awesome',
+                            on_click=self.create_grading,
+                        ).props('color=primary').classes('text-xs')
+                        self.grading_create_button.set_enabled(False)
+                    self.grading_files_table = ui.table(
+                        columns=[
+                            {'name': 'name', 'label': 'Datei', 'field': 'name', 'sortable': True},
+                            {'name': 'type', 'label': 'Typ', 'field': 'type', 'sortable': True},
+                            {'name': 'size', 'label': 'Größe', 'field': 'size', 'sortable': True},
+                        ],
+                        rows=[],
+                        row_key='path',
+                        pagination={'rowsPerPage': 8},
+                    ).classes('w-full cursor-pointer text-xs')
+                    self.grading_files_table.on(
+                        'rowClick', lambda event: self.open_grading_file(event.args[1])
+                    )
+                    ui.label('Konfiguration (Änderungen werden sofort gespeichert)').classes(
+                        'font-bold text-sm text-slate-700 mt-2'
+                    )
+                    self.grading_config_container = ui.column().classes('w-full gap-2')
+
+    async def on_grading_class_selected(self, event: Any) -> None:
+        """Listet offene Arbeitsordner für die ausgewählte E-Mail-Klasse auf.
+
+        Args:
+            event (Any): NiceGUI-Auswahlereignis.
+        """
+        self.selected_grading_class = _extract_event_text(event).strip()
+        self.selected_grading_folder = None
+        self.selected_grading_config = None
+        thesis_paths = get_thesis_class_paths()
+        class_path = thesis_paths.get(self.selected_grading_class)
+        folders = await run.io_bound(find_ungraded_work_folders, Path(class_path)) if class_path else []
+        if self.grading_folders_table:
+            root = Path(class_path) if class_path else None
+            self.grading_folders_table.rows = [
+                {
+                    'name': folder.name,
+                    'relative_path': str(folder.relative_to(root)) if root else str(folder),
+                    'path': str(folder),
+                }
+                for folder in folders
+            ]
+            self.grading_folders_table.update()
+        if self.grading_files_table:
+            self.grading_files_table.rows = []
+            self.grading_files_table.update()
+        if self.grading_config_container:
+            self.grading_config_container.clear()
+        if self.grading_create_button:
+            self.grading_create_button.set_enabled(False)
+        message = f"{len(folders)} offene Arbeitsordner gefunden."
+        if self.grading_status_label:
+            self.grading_status_label.set_text(message)
+
+    async def on_grading_folder_selected(self, row_data: Dict[str, Any]) -> None:
+        """Zeigt Dateien und eine editierbare Generator-Konfiguration an.
+
+        Args:
+            row_data (Dict[str, Any]): Tabellenzeile des ausgewählten Ordners.
+        """
+        folder = Path(row_data.get('path', ''))
+        if not folder.exists():
+            safe_notify("Der ausgewählte Ordner existiert nicht mehr.", type='negative')
+            return
+        self.selected_grading_folder = folder
+        config_path = find_grading_config(folder)
+        try:
+            if config_path is None:
+                config_path = await run.io_bound(
+                    create_grading_config, folder, self.selected_grading_class
+                )
+            config_data = await run.io_bound(
+                lambda: json.loads(config_path.read_text(encoding="utf-8"))
+            )
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            logger.error("Bewertungskonfiguration konnte nicht geladen werden: %s", exc)
+            safe_notify(str(exc), type='negative')
+            return
+        self.selected_grading_config = config_path
+        files = sorted(
+            folder.iterdir(),
+            key=lambda path: (path.is_file(), path.name.lower()),
+        )
+        if self.grading_files_table:
+            self.grading_files_table.rows = [
+                {
+                    'name': path.name,
+                    'type': 'Ordner' if path.is_dir() else (path.suffix.lower() or 'Datei'),
+                    'size': '' if path.is_dir() else f"{path.stat().st_size / 1024:.1f} KB",
+                    'path': str(path),
+                }
+                for path in files
+            ]
+            self.grading_files_table.update()
+        self._render_grading_config(config_data)
+        if self.grading_create_button:
+            self.grading_create_button.set_enabled(True)
+        if self.grading_status_label:
+            self.grading_status_label.set_text(f"Ausgewählt: {folder}")
+
+    def _render_grading_config(self, config_data: Dict[str, Any]) -> None:
+        """Erzeugt Eingabeelemente für sämtliche Blattfelder der JSON-Konfiguration.
+
+        Args:
+            config_data (Dict[str, Any]): Geladene Generator-Konfiguration.
+        """
+        if not self.grading_config_container or not self.selected_grading_config:
+            return
+        self.grading_config_container.clear()
+        documents = [path.name for path in get_work_documents(self.selected_grading_folder or Path())]
+        with self.grading_config_container:
+            for field_path, value in flatten_config_fields(config_data):
+                if isinstance(value, bool):
+                    element = ui.select(
+                        options=[True, False],
+                        value=value,
+                        label=field_path,
+                    ).props('dense outlined').classes('w-full')
+                elif field_path == "pdf.filename":
+                    selected = str(value) if value in documents else (documents[0] if documents else None)
+                    element = ui.select(
+                        options=documents,
+                        value=selected,
+                        label=field_path,
+                    ).props('dense outlined').classes('w-full')
+                elif field_path in {"project.mark", "project.grade", "mark", "grade"}:
+                    element = ui.select(
+                        options=GRADING_MARKS,
+                        value=str(value) if value is not None else None,
+                        label=field_path,
+                    ).props('dense outlined clearable').classes('w-full')
+                else:
+                    display_value = "" if value is None else str(value)
+                    element = ui.input(value=display_value, label=field_path).props(
+                        'dense outlined'
+                    ).classes('w-full')
+                element.on(
+                    'change',
+                    lambda event, path=field_path: self.save_grading_config_field(
+                        path, _extract_event_text(event)
+                    ),
+                )
+
+    def save_grading_config_field(self, field_path: str, value: Any) -> None:
+        """Speichert ein in der GUI geändertes Konfigurationsfeld.
+
+        Args:
+            field_path (str): Punktpfad des Feldes.
+            value (Any): Neuer GUI-Wert.
+        """
+        if not self.selected_grading_config:
+            return
+        try:
+            update_config_field(self.selected_grading_config, field_path, value)
+            if self.grading_status_label:
+                self.grading_status_label.set_text(f"Gespeichert: {field_path}")
+        except (OSError, KeyError, ValueError, json.JSONDecodeError) as exc:
+            logger.error("Konfigurationsfeld %s konnte nicht gespeichert werden: %s", field_path, exc)
+            safe_notify(f"Speichern fehlgeschlagen: {exc}", type='negative')
+
+    def open_grading_file(self, row_data: Dict[str, Any]) -> None:
+        """Öffnet eine Datei aus dem ausgewählten Arbeitsordner.
+
+        Args:
+            row_data (Dict[str, Any]): Tabellenzeile mit Dateipfad.
+        """
+        path = row_data.get('path', '')
+        result = open_in_explorer(path) if Path(path).is_dir() else open_file(path)
+        if self.grading_status_label:
+            self.grading_status_label.set_text(result)
+
+    async def create_grading(self) -> None:
+        """Führt den installierten Academic-Document-Generator für den Ordner aus."""
+        if not self.selected_grading_folder:
+            safe_notify("Bitte zuerst einen Arbeitsordner auswählen.", type='warning')
+            return
+        if self.grading_create_button:
+            self.grading_create_button.set_enabled(False)
+        if self.grading_status_label:
+            self.grading_status_label.set_text("Bewertung wird erstellt …")
+        command = [
+            sys.executable,
+            "-X",
+            "utf8",
+            "-c",
+            "from academic_doc_generator import cli; import sys; cli.run_from_config(sys.argv[1])",
+            str(self.selected_grading_folder),
+        ]
+        try:
+            result = await run.io_bound(
+                subprocess.run,
+                command,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+                env=get_grading_subprocess_environment(),
+            )
+            output_parts = [part.strip() for part in (result.stdout, result.stderr) if part and part.strip()]
+            output = "\n".join(output_parts) or "Keine Ausgabe."
+            if result.returncode != 0:
+                logger.error("Bewertung fehlgeschlagen (%s): %s", result.returncode, output)
+                safe_notify("Bewertung konnte nicht erstellt werden.", type='negative')
+            else:
+                logger.info("Bewertung erfolgreich erstellt: %s", output)
+                safe_notify("Bewertung erfolgreich erstellt.", type='positive')
+            if self.grading_status_label:
+                self.grading_status_label.set_text(output[-1000:])
+            await self.on_grading_folder_selected({'path': str(self.selected_grading_folder)})
+        except OSError as exc:
+            logger.error("Generator konnte nicht gestartet werden: %s", exc)
+            safe_notify(f"Generator konnte nicht gestartet werden: {exc}", type='negative')
+        finally:
+            if self.grading_create_button:
+                self.grading_create_button.set_enabled(self.selected_grading_folder is not None)
 
     async def on_class_selected(self, event: Any) -> None:
         """Reagiert auf die Auswahl einer E-Mail-Klasse und befüllt Tabellen nicht-blockierend.
@@ -2238,9 +2831,20 @@ class EmailClassApp:
 
         # 2. E-MAIL-KLASSE, KLASSENORDNER, STUDENTENORDNER & SUMMARY
         class_paths = await run.io_bound(get_class_paths)
-        cls = await run.io_bound(get_class_from_title, subject, class_paths, email, lastname)
+        predicted_class = await run.io_bound(
+            get_class_from_title,
+            subject,
+            class_paths,
+            email,
+            lastname,
+        )
+        cls, self.app_class_dir, student_dir = await run.io_bound(
+            resolve_appointment_class_and_student_folder,
+            predicted_class,
+            class_paths,
+            lastname,
+        )
         self.app_class_name = cls
-        self.app_class_dir = Path(class_paths[cls]) if cls in class_paths else None
 
         if self.app_class_folder_label:
             if self.app_class_dir and self.app_class_dir.exists():
@@ -2252,16 +2856,6 @@ class EmailClassApp:
         if self.app_class_structure_markdown:
             structure_markdown = await run.io_bound(build_class_folder_structure_markdown, self.app_class_dir)
             self.app_class_structure_markdown.set_content(structure_markdown)
-
-        student_dir: Optional[Path] = None
-        if self.app_class_dir and self.app_class_dir.exists() and lastname:
-            student_dir = await run.io_bound(find_student_folder, self.app_class_dir, lastname)
-
-        if not student_dir and lastname:
-            for bp_str in class_paths.values():
-                student_dir = await run.io_bound(find_student_folder, Path(bp_str), lastname)
-                if student_dir:
-                    break
 
         self.app_student_dir = student_dir
         self._display_appointment_student_folder(student_dir)

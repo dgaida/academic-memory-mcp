@@ -11,7 +11,7 @@ import extract_msg
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional
+from typing import Any, Dict, List, Tuple, Optional
 
 from mcp_university.config import get_config
 from mcp_university.summarizer.engine import Summarizer
@@ -125,8 +125,154 @@ class EmailController(ReportMixin):
         from mcp_university.crawler.web_crawler import WebCrawlerManager
         self.web_crawler_manager = WebCrawlerManager()
 
-    def _get_memory_context(self, mail_content: str, email_class: str) -> str:
-        """Generiert Suchanfragen aus der E-Mail und holt relevante Chunks aus der Vektordatenbank."""
+    def _generate_retrieval_queries(self, mail_content: str, email_class: str) -> List[str]:
+        """Erzeugt gemeinsame Suchfragen für alle Wissensquellen.
+
+        Args:
+            mail_content: Inhalt der eingehenden E-Mail.
+            email_class: Klassifizierte Themenklasse.
+
+        Returns:
+            List[str]: Bis zu drei Suchfragen; bei einem Fehler der Mailtext als Fallback.
+        """
+        logger.info(f"Generiere gemeinsame Suchanfragen für Klasse {email_class}...")
+        prompt = f"""Basierend auf der folgenden E-Mail, erstelle 3 präzise Fragen, die helfen würden, die Anfrage zu beantworten.
+Nutze dabei Informationen aus der Mail. Die Fragen werden an alle konfigurierten Wissensquellen gestellt.
+
+E-MAIL:
+{mail_content}
+
+ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
+        try:
+            response = self.summarizer.client.chat(
+                system_prompt="Du erstellst präzise Suchanfragen für lokale Wissensquellen.",
+                messages=[{"role": "user", "content": prompt}],
+            )
+            questions_text = response.get("message", {}).get("content", "")
+            questions = [
+                question.strip()
+                for question in questions_text.strip().split("\n")
+                if question.strip()
+            ][:3]
+            if questions:
+                logger.info(f"Gemeinsame Suchanfragen: {questions}")
+                return questions
+            logger.warning("Keine Suchanfragen generiert; verwende den E-Mail-Inhalt als Suchanfrage.")
+        except Exception as exc:
+            logger.error(f"Fehler bei der Suchanfragen-Generierung: {exc}")
+        return [mail_content]
+
+    @staticmethod
+    def _query_text(mail_content: str, queries: Optional[List[str]]) -> str:
+        """Verbindet Suchfragen zu einem Retrieval-Text.
+
+        Args:
+            mail_content: E-Mail-Inhalt als Fallback.
+            queries: Optional bereits erzeugte Suchfragen.
+
+        Returns:
+            str: Zusammengeführter Suchtext.
+        """
+        return "\n".join(queries) if queries else mail_content
+
+    def _resolve_okf_path(self, email_class: str) -> Optional[Path]:
+        """Ermittelt das einer E-Mail-Klasse zugeordnete OKF-Bundle.
+
+        Args:
+            email_class: Klassifizierte Themenklasse.
+
+        Returns:
+            Optional[Path]: Konfigurierter oder benachbarter OKF-Pfad.
+        """
+        configured_path = self.memory_paths.get(email_class)
+        if not configured_path:
+            return None
+        knowledge_path = Path(configured_path)
+        return (
+            knowledge_path
+            if knowledge_path.name.lower() == "okf"
+            else knowledge_path.parent / "okf"
+        )
+
+    @staticmethod
+    def _parse_okf_artifact(content: str) -> Tuple[Dict[str, Any], str]:
+        """Liest YAML-Frontmatter und Inhalt eines OKF-Artefakts.
+
+        Args:
+            content: Vollständiger Markdown-Inhalt.
+
+        Returns:
+            Tuple[Dict[str, Any], str]: Metadaten und Markdown-Body.
+        """
+        if not content.startswith("---"):
+            return {}, content
+        parts = content.split("---", 2)
+        if len(parts) != 3:
+            return {}, content
+        try:
+            metadata = yaml.safe_load(parts[1]) or {}
+        except yaml.YAMLError as exc:
+            logger.warning(f"Ungültiges OKF-Frontmatter: {exc}")
+            return {}, content
+        return metadata if isinstance(metadata, dict) else {}, parts[2].strip()
+
+    @staticmethod
+    def _okf_trust_tier(metadata: Dict[str, Any]) -> str:
+        """Leitet die Vertrauensstufe aus den OKF-Metadaten ab.
+
+        Args:
+            metadata: YAML-Frontmatter eines OKF-Artefakts.
+
+        Returns:
+            str: ``human-reviewed``, ``machine-confirmed`` oder ``unverified``.
+        """
+        verified = metadata.get("verified")
+        if not verified:
+            return "unverified"
+        serialized_verified = str(verified).lower()
+        if "human:" in serialized_verified:
+            return "human-reviewed"
+        return "machine-confirmed"
+
+    @staticmethod
+    def _okf_freshness(metadata: Dict[str, Any]) -> Tuple[str, bool]:
+        """Prüft das optionale Ablaufdatum eines OKF-Artefakts.
+
+        Args:
+            metadata: YAML-Frontmatter eines OKF-Artefakts.
+
+        Returns:
+            Tuple[str, bool]: Lesbarer Aktualitätsstatus und Verwendbarkeitsflag.
+        """
+        stale_after = metadata.get("stale_after")
+        if not stale_after:
+            return "kein stale_after", True
+        try:
+            stale_date = datetime.fromisoformat(str(stale_after).replace("Z", "+00:00")).date()
+        except ValueError:
+            logger.warning(f"Ungültiges stale_after in OKF-Artefakt: {stale_after}")
+            return f"ungültiges stale_after={stale_after}", False
+        today = datetime.now(ZoneInfo("Europe/Berlin")).date()
+        if today >= stale_date:
+            return f"veraltet seit {stale_date.isoformat()}", False
+        return f"gültig bis {stale_date.isoformat()}", True
+
+    def _get_memory_context(
+        self,
+        mail_content: str,
+        email_class: str,
+        queries: Optional[List[str]] = None,
+    ) -> str:
+        """Holt relevante Chunks aus der hybriden lokalen Vektordatenbank.
+
+        Args:
+            mail_content: Inhalt der eingehenden E-Mail.
+            email_class: Klassifizierte Themenklasse.
+            queries: Gemeinsame Suchfragen; werden bei direktem Aufruf selbst erzeugt.
+
+        Returns:
+            str: Formatierter Retrieval-Kontext oder eine leere Zeichenkette.
+        """
         if email_class not in self.class_to_memory_index:
             logger.debug(
                 f"Keine Vektordatenbank für Klasse {email_class} konfiguriert."
@@ -136,39 +282,29 @@ class EmailController(ReportMixin):
         index_name = self.class_to_memory_index[email_class]
         index_dir = self.config.data_dir / "memory" / index_name
         if not index_dir.exists():
-            logger.debug(f"Vektordatenbank-Verzeichnis {index_dir} existiert nicht.")
+            logger.info(f"Vektordatenbank für Klasse {email_class} nicht gefunden: {index_dir}")
             return ""
 
-        logger.info(f"Generiere Suchanfragen für Klasse {email_class}...")
-
-        prompt = f"""Basierend auf der folgenden E-Mail eines Studierenden, erstelle 3 präzise Fragen, die helfen würden, die Anfrage zu beantworten.
-Nutze dabei Informationen aus der Mail. Die Fragen sollen dazu dienen, in einer Wissensdatenbank nach passenden Antworten zu suchen.
-
-E-MAIL:
-{mail_content}
-
-ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
-
         try:
-            response = self.summarizer.client.chat(
-                system_prompt="Du bist ein hilfreicher Assistent, der Suchanfragen für eine Wissensdatenbank erstellt.",
-                messages=[{"role": "user", "content": prompt}],
+            retrieval_queries = queries or self._generate_retrieval_queries(mail_content, email_class)
+            logger.info(
+                f"Durchsuche Vektordatenbank für Klasse {email_class}: "
+                f"Index={index_name}, Pfad={index_dir}, Anfragen={len(retrieval_queries)}"
             )
-            questions_text = response.get("message", {}).get("content", "")
-            questions = [
-                q.strip() for q in questions_text.strip().split("\n") if q.strip()
-            ][:3]
-
-            if not questions:
-                logger.warning("Keine Suchanfragen generiert.")
-                return ""
-
-            logger.info(f"Suchanfragen: {questions}")
-
             index = SearchIndex(location=index_dir)
             all_results = []
-            for query in questions:
+            for query in retrieval_queries:
                 results = index.search(query, top_k=3)
+                logger.info(
+                    f"Vektordatenbank-Anfrage lieferte {len(results)} Treffer: {query!r}"
+                )
+                for result_number, result in enumerate(results, start=1):
+                    result_path = result.get("path") or result.get("filename") or "unbekannte Quelle"
+                    preview = re.sub(r"\s+", " ", result.get("content", "")).strip()[:300]
+                    logger.info(
+                        f"Vektortreffer {result_number}/{len(results)}: "
+                        f"Score={float(result.get('score', 0)):.4f}, Quelle={result_path}, Text={preview}"
+                    )
                 all_results.extend(results)
 
             # Top 3 eindeutige Chunks basierend auf Score
@@ -183,7 +319,13 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
                     break
 
             if not unique_chunks:
+                logger.info(f"Keine verwertbaren Vektortreffer für Klasse {email_class}.")
                 return ""
+
+            logger.info(
+                f"Vektordatenbank-Kontext für Klasse {email_class}: "
+                f"{len(unique_chunks)} eindeutige Chunks ausgewählt."
+            )
 
             context = "\n\n--- RELEVANTE INFORMATIONEN AUS DER DATENBANK ---\n"
             context += "\n\n".join(unique_chunks)
@@ -194,67 +336,230 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
             logger.error(f"Fehler bei der Retrieval-Context-Generierung: {e}")
             return ""
 
-    def _get_okf_context(self, mail_content: str, email_class: str, max_results: int = 5) -> str:
+    def _get_okf_context(
+        self,
+        mail_content: str,
+        email_class: str,
+        max_results: int = 5,
+        queries: Optional[List[str]] = None,
+    ) -> str:
         """Liest relevante Artefakte aus dem OKF-Bundle einer E-Mail-Klasse.
 
         Args:
             mail_content: Inhalt der eingehenden E-Mail.
             email_class: Klassifizierte Themenklasse.
             max_results: Maximale Zahl zurückgegebener OKF-Artefakte.
+            queries: Gemeinsame Suchfragen für das OKF-Ranking.
 
         Returns:
             str: Formatierter OKF-Kontext oder eine leere Zeichenkette.
         """
-        configured_path = self.memory_paths.get(email_class)
-        if not configured_path:
+        okf_path = self._resolve_okf_path(email_class)
+        if okf_path is None:
             return ""
-        knowledge_path = Path(configured_path)
-        okf_path = knowledge_path if knowledge_path.name.lower() == "okf" else knowledge_path.parent / "okf"
         if not (okf_path / "index.md").exists():
-            logger.debug(f"Kein OKF-Bundle für Klasse {email_class} gefunden: {okf_path}")
+            logger.info(f"Kein OKF-Bundle für Klasse {email_class} gefunden: {okf_path}")
             return ""
 
-        artifact_files = []
-        for directory_name in ("definitions", "concepts", "tables", "entities", "documents"):
-            artifact_files.extend(sorted((okf_path / directory_name).rglob("*.md")))
+        logger.info(f"Durchsuche OKF-Bundle für Klasse {email_class}: Pfad={okf_path}")
+        index_content = (okf_path / "index.md").read_text(encoding="utf-8")
+        indexed_paths = [
+            okf_path / relative_path
+            for relative_path in re.findall(r"\]\(([^)]+\.md)\)", index_content)
+        ]
+        indexed_paths = [path for path in indexed_paths if path.exists()]
+        used_directory_fallback = not indexed_paths
+        if not indexed_paths:
+            logger.warning(
+                f"OKF-Index {okf_path / 'index.md'} enthält keine auflösbaren Links; "
+                "verwende Verzeichnisscan als Fallback."
+            )
+            for directory_name in ("concepts", "definitions", "tables", "entities", "documents"):
+                indexed_paths.extend(sorted((okf_path / directory_name).rglob("*.md")))
+
+        catalog_entries = []
+        for artifact_file in indexed_paths:
+            relative_path = artifact_file.relative_to(okf_path).as_posix()
+            artifact_type = relative_path.split("/", 1)[0]
+            index_line = next(
+                (line for line in index_content.splitlines() if f"({relative_path})" in line),
+                artifact_file.stem,
+            )
+            if used_directory_fallback:
+                try:
+                    index_line += " " + artifact_file.read_text(encoding="utf-8")
+                except OSError as exc:
+                    logger.warning(
+                        f"OKF-Artefakt für Fallback-Katalog nicht lesbar: {artifact_file}: {exc}"
+                    )
+            catalog_entries.append((artifact_file, artifact_type, index_line))
+
+        type_counts = {
+            artifact_type: sum(1 for _, entry_type, _ in catalog_entries if entry_type == artifact_type)
+            for artifact_type in ("concepts", "definitions", "tables", "entities", "documents")
+        }
+        logger.info(
+            f"OKF-Katalog aus index.md: {type_counts}. "
+            "Strategie=strukturierte Artefakte zuerst; documents nur als Fallback."
+        )
+
+        stopwords = {
+            "aber", "als", "am", "auch", "auf", "aus", "bei", "dass", "das", "der", "die",
+            "ein", "eine", "einer", "es", "für", "ich", "im", "in", "ist", "kann", "können",
+            "meine", "mit", "müssen", "nicht", "oder", "sich", "sind", "und", "von", "was",
+            "welche", "welcher", "welches", "werden", "wird", "wie", "zu", "zwischen",
+        }
+
+        def tokenize(text: str) -> List[str]:
+            """Zerlegt Text in normalisierte, informative Suchbegriffe.
+
+            Args:
+                text: Zu zerlegender Text.
+
+            Returns:
+                List[str]: Normalisierte Begriffe ohne häufige Stoppwörter.
+            """
+            return [
+                word.lower()
+                for word in re.findall(r"\b\w+\b", text)
+                if len(word) > 1 and word.lower() not in stopwords
+            ]
+
+        query_tokens = tokenize(self._query_text(mail_content, queries))
+
+        def rank_catalog(allowed_types: Tuple[str, ...], limit: int) -> List[Tuple[Path, float]]:
+            """Rangiert Einträge eines OKF-Katalogbereichs.
+
+            Args:
+                allowed_types: Zugelassene OKF-Verzeichnistypen.
+                limit: Maximale Zahl vorselektierter Dateien.
+
+            Returns:
+                List[Tuple[Path, float]]: Dateipfade mit Katalogscore.
+            """
+            candidates = [entry for entry in catalog_entries if entry[1] in allowed_types]
+            if not candidates:
+                return []
+            if not query_tokens:
+                return [(path, 0.0) for path, _, _ in candidates[:limit]]
+            tokenized_candidates = [
+                tokenize(catalog_text)
+                for _, _, catalog_text in candidates
+            ]
+            scores = BM25Okapi(tokenized_candidates).get_scores(query_tokens)
+            query_token_set = set(query_tokens)
+            overlap_scores = [
+                len(query_token_set.intersection(candidate_tokens))
+                for candidate_tokens in tokenized_candidates
+            ]
+            combined_scores = [
+                max(float(scores[index]), 0.0) + float(overlap_scores[index])
+                for index in range(len(candidates))
+            ]
+            ranked = sorted(
+                range(len(combined_scores)),
+                key=lambda index: combined_scores[index],
+                reverse=True,
+            )
+            positive = [index for index in ranked if combined_scores[index] > 0]
+            return [
+                (candidates[index][0], combined_scores[index])
+                for index in positive[:limit]
+            ]
+
+        structured_candidates = rank_catalog(
+            ("concepts", "definitions", "tables", "entities"),
+            max(max_results * 3, 10),
+        )
+        candidate_origin = "strukturierte OKF-Artefakte"
+        if not structured_candidates:
+            structured_candidates = rank_catalog(("documents",), max_results)
+            candidate_origin = "Originaldokument-Fallback"
+        logger.info(
+            f"OKF Progressive Disclosure: index.md geprüft, "
+            f"{len(structured_candidates)} Kandidaten aus '{candidate_origin}' werden gezielt geladen."
+        )
+
         artifacts = []
-        for artifact_file in artifact_files:
+        for artifact_file, catalog_score in structured_candidates:
             try:
                 content = artifact_file.read_text(encoding="utf-8").strip()
             except OSError as exc:
                 logger.warning(f"OKF-Artefakt konnte nicht gelesen werden: {artifact_file}: {exc}")
                 continue
             if content:
-                artifacts.append((artifact_file, content))
+                metadata, body = self._parse_okf_artifact(content)
+                status = str(metadata.get("status", "stable")).lower()
+                freshness, is_fresh = self._okf_freshness(metadata)
+                trust_tier = self._okf_trust_tier(metadata)
+                usable = status not in {"deprecated", "draft"} and is_fresh
+                relative_path = artifact_file.relative_to(okf_path).as_posix()
+                logger.info(
+                    f"OKF-Prüfkette: Quelle={relative_path}, Typ={metadata.get('type', artifact_file.parent.name)}, "
+                    f"Status={status}, Aktualität={freshness}, Trust={trust_tier}, "
+                    f"Provenienz={'vorhanden' if metadata.get('sources') else 'fehlt'}, "
+                    f"Verwendbar={'ja' if usable else 'nein'}"
+                )
+                if usable:
+                    artifacts.append((artifact_file, content, body, metadata, catalog_score, freshness, trust_tier))
         if not artifacts:
+            logger.info(f"OKF-Bundle enthält keine verwendbaren relevanten Artefakte: {okf_path}")
             return ""
 
-        def tokenize(text: str) -> List[str]:
-            """Zerlegt Text in einfache Suchbegriffe.
-
-            Args:
-                text: Zu zerlegender Text.
-
-            Returns:
-                List[str]: Normalisierte Suchbegriffe.
-            """
-            return [word.lower() for word in re.findall(r"\b\w+\b", text) if len(word) > 1]
-
-        query_tokens = tokenize(mail_content)
+        selected_scores: Dict[int, float] = {}
         if query_tokens:
-            scores = BM25Okapi([tokenize(content) for _, content in artifacts]).get_scores(query_tokens)
-            ranked_indices = sorted(range(len(scores)), key=lambda index: scores[index], reverse=True)
-            selected_indices = [index for index in ranked_indices if scores[index] > 0][:max_results]
+            scores = BM25Okapi([tokenize(body) for _, _, body, _, _, _, _ in artifacts]).get_scores(
+                query_tokens
+            )
+            combined_scores = {
+                index: float(scores[index]) + artifacts[index][4]
+                for index in range(len(scores))
+            }
+            ranked_indices = sorted(
+                range(len(scores)),
+                key=lambda index: combined_scores[index],
+                reverse=True,
+            )
+            selected_indices = [
+                index
+                for index in ranked_indices
+                if scores[index] > 0 or artifacts[index][4] > 0
+            ][:max_results]
             if not selected_indices:
                 selected_indices = ranked_indices[:1]
+            selected_scores = {index: combined_scores[index] for index in selected_indices}
         else:
             selected_indices = list(range(min(max_results, len(artifacts))))
 
+        logger.info(
+            f"OKF-Suche für Klasse {email_class}: {len(artifacts)} Artefakte geprüft, "
+            f"{len(selected_indices)} Treffer ausgewählt."
+        )
         context = f"\n\n--- STRUKTURIERTES WISSEN AUS OKF: {okf_path} ---\n"
-        for index in selected_indices:
-            artifact_file, content = artifacts[index]
+        for result_number, index in enumerate(selected_indices, start=1):
+            artifact_file, content, _, metadata, _, freshness, trust_tier = artifacts[index]
             relative_path = artifact_file.relative_to(okf_path).as_posix()
-            context += f"\n**OKF-Quelle:** `{relative_path}`\n{content}\n"
+            preview = re.sub(r"\s+", " ", content).strip()[:300]
+            sources = metadata.get("sources") or []
+            source_resources = [
+                str(source.get("resource"))
+                for source in sources
+                if isinstance(source, dict) and source.get("resource")
+            ]
+            logger.info(
+                f"OKF-Treffer {result_number}/{len(selected_indices)}: "
+                f"Score={selected_scores.get(index, artifacts[index][4]):.4f}, "
+                f"Typ={metadata.get('type', artifact_file.parent.name)}, Quelle={relative_path}, "
+                f"Status={metadata.get('status', 'stable')}, Aktualität={freshness}, "
+                f"Trust={trust_tier}, Provenienz={source_resources or 'fehlt'}, Text={preview}"
+            )
+            context += (
+                f"\n**OKF-Quelle:** `{relative_path}`\n"
+                f"**OKF-Prüfung:** Status={metadata.get('status', 'stable')}; "
+                f"Aktualität={freshness}; Trust={trust_tier}; "
+                f"Provenienz={', '.join(source_resources) if source_resources else 'nicht angegeben'}\n"
+                f"{content}\n"
+            )
         context += "-------------------------------------------------\n"
         return context
 
@@ -880,8 +1185,10 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
         if action_idx == 1:  # 2) Nur archivieren
             return "NO_REPLY_NEEDED", "Archivieren", False
 
-        if email_class == "PAV_PO-Wechsel":
-            okf_bundle_path = self.memory_paths.get("PAV_PO-Wechsel") or str(self.config.okf_bundle_dir)
+        okf_bundle_path = self._resolve_okf_path(email_class) if email_class else None
+        if email_class == "PAV_PO-Wechsel" and okf_bundle_path is None:
+            okf_bundle_path = self.config.okf_bundle_dir
+        if okf_bundle_path:
             additional_context += f"\n\nOKF_BUNDLE_PATH: {okf_bundle_path}\n"
 
         if self.debug:
@@ -1096,18 +1403,37 @@ E-MAIL: {mail_content}
 
         # Source order: structured OKF, semantic Memory index, official web cache.
         # All available contexts are combined; the prompt below defines authority on conflicts.
+        retrieval_queries = None
         if email_class:
-            okf_context = self._get_okf_context(mail_content, email_class)
+            has_memory_source = email_class in self.class_to_memory_index
+            has_okf_source = bool(self.memory_paths.get(email_class))
+            has_web_source = self.web_crawler_manager.is_configured(email_class)
+            if has_memory_source or has_okf_source or has_web_source:
+                retrieval_queries = self._generate_retrieval_queries(mail_content, email_class)
+
+            okf_context = self._get_okf_context(
+                mail_content,
+                email_class,
+                queries=retrieval_queries,
+            )
             if okf_context:
                 additional_context += okf_context
-            retrieved_context = self._get_memory_context(mail_content, email_class)
+            retrieved_context = self._get_memory_context(
+                mail_content,
+                email_class,
+                queries=retrieval_queries,
+            )
             if retrieved_context:
                 additional_context += retrieved_context
 
         # Web crawler source logic (crawled pages and PDFs)
         if email_class and self.web_crawler_manager.is_configured(email_class):
             logger.info(f"Klasse {email_class} hat eine konfigurierte Web-Quelle. Rufe relevante Abschnitte ab...")
-            web_context = self.web_crawler_manager.get_relevant_context(email_class, mail_content)
+            web_context = self.web_crawler_manager.get_relevant_context(
+                email_class,
+                mail_content,
+                queries=retrieval_queries,
+            )
             if web_context:
                 additional_context += web_context
 
@@ -1118,7 +1444,7 @@ E-MAIL: {mail_content}
             if skill_path and skill_path.exists()
             else ""
         )
-        if email_class == "PAV_PO-Wechsel":
+        if okf_bundle_path:
             okf_skill_path = Path("skills/SKILL_okfv02.md")
             if not okf_skill_path.exists():
                 okf_skill_path = (
@@ -1128,6 +1454,9 @@ E-MAIL: {mail_content}
                 )
             if okf_skill_path.exists():
                 skill_content += "\n\n" + okf_skill_path.read_text(encoding="utf-8")
+                logger.info(
+                    f"OKF-E-Mail-Prüfskill für Klasse {email_class} geladen: {okf_skill_path}"
+                )
 
         instructions_text = ""
         instructions_instruction = ""

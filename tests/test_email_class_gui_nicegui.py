@@ -14,10 +14,18 @@ from scripts.email_class_gui_nicegui import (
     open_in_explorer,
     format_steckbrief_markdown,
     resolve_folder_path,
+    resolve_appointment_class_and_student_folder,
     open_folder_endpoint,
     EmailClassApp,
     GUITools,
     _extract_event_text,
+    create_grading_config,
+    find_ungraded_work_folders,
+    flatten_config_fields,
+    get_thesis_class_paths,
+    get_work_documents,
+    get_grading_subprocess_environment,
+    update_config_field,
 )
 from mcp_university.utils.email_archive_markdown_search import (
     EmailArchiveMarkdownSearch,
@@ -97,6 +105,105 @@ def test_extract_email_and_lastname() -> None:
     assert extract_email(text2) is None
 
 
+def test_thesis_class_filter_and_ungraded_folder_detection(tmp_path: Path) -> None:
+    """Testet Klassenfilter sowie Dokument- und Bewertungsdatei-Erkennung.
+
+    Args:
+        tmp_path (Path): Temporärer Verzeichnisbaum.
+    """
+    thesis_root = tmp_path / "BachelorMasterThesen"
+    class_folder = thesis_root / "BachelorThesen"
+    open_folder = class_folder / "2026_SoSe" / "Mustermann"
+    graded_folder = class_folder / "2026_SoSe" / "Musterfrau"
+    open_folder.mkdir(parents=True)
+    graded_folder.mkdir(parents=True)
+    deep_folder = open_folder / "Anlagen"
+    deep_only_folder = class_folder / "2026_SoSe" / "Tief" / "Unterordner"
+    deep_folder.mkdir()
+    deep_only_folder.mkdir(parents=True)
+    (open_folder / "Arbeit.docx").write_text("Test", encoding="utf-8")
+    (open_folder / "Arbeit.pdf").write_bytes(b"PDF")
+    (deep_folder / "bewertung_ignorieren.tex").write_text("Test", encoding="utf-8")
+    (deep_only_folder / "Arbeit.pdf").write_bytes(b"PDF")
+    (graded_folder / "Arbeit.pdf").write_bytes(b"PDF")
+    (graded_folder / "bewertung_musterfrau.tex").write_text("Test", encoding="utf-8")
+
+    filtered = get_thesis_class_paths({
+        "BachelorThesis": str(class_folder),
+        "Campus": str(tmp_path / "Campus"),
+    })
+
+    assert filtered == {"BachelorThesis": str(class_folder)}
+    assert find_ungraded_work_folders(class_folder) == [open_folder]
+    assert [path.name for path in get_work_documents(open_folder)] == ["Arbeit.pdf", "Arbeit.docx"]
+
+
+def test_grading_config_creation_and_updates(tmp_path: Path) -> None:
+    """Testet Template-Erstellung, Feldauflistung und persistente Änderungen.
+
+    Args:
+        tmp_path (Path): Temporärer Arbeitsordner.
+    """
+    (tmp_path / "Projekt.docx").write_text("Test", encoding="utf-8")
+    (tmp_path / "Projekt.pdf").write_bytes(b"PDF")
+    template_directory = tmp_path / "config_templates"
+    template_directory.mkdir()
+    (template_directory / "config_project_template.json").write_text(
+        """{
+  "task": "project",
+  "pdf": {"filename": "Template.pdf"},
+  "project": {"mark": null},
+  "output": {"compile_pdf": true}
+}
+""",
+        encoding="utf-8",
+    )
+
+    config_path = create_grading_config(
+        tmp_path,
+        "PraxisProjekt",
+        template_directory=template_directory,
+    )
+    config_data = __import__("json").loads(config_path.read_text(encoding="utf-8"))
+
+    assert config_data["pdf"]["filename"] == "Projekt.pdf"
+    assert ("project.mark", None) in flatten_config_fields(config_data)
+
+    update_config_field(config_path, "project.mark", "1.3")
+    update_config_field(config_path, "output.compile_pdf", "false")
+    changed_data = __import__("json").loads(config_path.read_text(encoding="utf-8"))
+    assert changed_data["project"]["mark"] == "1.3"
+    assert changed_data["output"]["compile_pdf"] is False
+
+
+def test_grading_subprocess_environment_forces_utf8() -> None:
+    """Testet die UTF-8-Konfiguration für Unicode-Ausgaben des Generators."""
+    environment = get_grading_subprocess_environment()
+
+    assert environment["PYTHONIOENCODING"] == "utf-8"
+    assert environment["PYTHONUTF8"] == "1"
+
+
+def test_boolean_config_field_accepts_dropdown_values(tmp_path: Path) -> None:
+    """Testet das Speichern boolescher Dropdown-Werte als JSON-Booleans.
+
+    Args:
+        tmp_path (Path): Temporärer Konfigurationsordner.
+    """
+    config_path = tmp_path / "config_project.json"
+    config_path.write_text(
+        '{"output": {"compile_pdf": true, "create_feedback_mail": false}}',
+        encoding="utf-8",
+    )
+
+    update_config_field(config_path, "output.compile_pdf", False)
+    update_config_field(config_path, "output.create_feedback_mail", True)
+    changed_data = __import__("json").loads(config_path.read_text(encoding="utf-8"))
+
+    assert changed_data["output"]["compile_pdf"] is False
+    assert changed_data["output"]["create_feedback_mail"] is True
+
+
 def test_get_class_from_title() -> None:
     """Testet die Bestimmung der E-Mail-Klasse anhand des Titels."""
     class_paths = {
@@ -110,6 +217,35 @@ def test_get_class_from_title() -> None:
 
     with patch.object(GUITools, "classifier", return_value=None):
         assert get_class_from_title("Allgemeines Treffen", class_paths) == "Other"
+
+
+def test_student_folder_corrects_appointment_class(tmp_path: Path) -> None:
+    """Testet, dass ein gefundener Studentenordner auch die Terminklasse korrigiert.
+
+    Args:
+        tmp_path (Path): Temporärer Basisordner für die Klassenarchive.
+    """
+    bachelor_dir = tmp_path / "BachelorThesen"
+    master_dir = tmp_path / "MasterThesen"
+    student_dir = master_dir / "2026_27_WS" / "Mueller"
+    bachelor_dir.mkdir()
+    student_dir.mkdir(parents=True)
+    class_paths = {
+        "BachelorThesis": str(bachelor_dir),
+        "MasterThesis": str(master_dir),
+    }
+
+    email_class, class_dir, resolved_student_dir = (
+        resolve_appointment_class_and_student_folder(
+            "Other",
+            class_paths,
+            "Mueller",
+        )
+    )
+
+    assert email_class == "MasterThesis"
+    assert class_dir == master_dir
+    assert resolved_student_dir == student_dir
 
 
 def test_extract_event_text_supports_nicegui_event_shapes() -> None:

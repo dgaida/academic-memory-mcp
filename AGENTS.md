@@ -73,6 +73,7 @@ MCP University is an offline-first system for managing academic data (students, 
 
 ### Documentation Skill  
 - **MANDATORY:** Always use the [MkDocs Documentation Ecosystem Skill](https://github.com/dgaida/auto-version-action/blob/main/skills/SKILL_docs.md) when updating documentation, `README.md`, or MkDocs configurations.  
+- **GitHub Pages:** Jede größere oder wesentliche Codeänderung beziehungsweise Funktionserweiterung MUSS im selben Änderungssatz in der zugehörigen GitHub-Pages-Dokumentation unter `docs/de/` und vollständig äquivalent unter `docs/en/` nachgezogen werden. Dies umfasst insbesondere neue CLI-Optionen, Konfigurationen, Workflows und geändertes Laufzeitverhalten.
 - **Structure:** Bilingual setup using `mkdocs-static-i18n` with `docs_structure: folder`.  
 - **Paths:** Always use relative paths in Markdown (e.g., `../assets/...`).  
 

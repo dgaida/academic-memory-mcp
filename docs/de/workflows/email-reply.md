@@ -58,6 +58,28 @@ Je nach Klassifikation und Nutzerentscheidung entstehen:
 - aktualisierte Personenprofile.  
 - ggf. Kalender- oder Aufgabenaktionen.  
 
+## Wissensquellen und Retrieval-Protokoll
+
+Für eine klassifizierte E-Mail erzeugt der Controller bis zu drei gemeinsame Suchfragen. Er stellt dieselben Fragen an alle für die Klasse verfügbaren Quellen und führt deren Treffer im Antwortkontext zusammen:
+
+1. strukturierte Artefakte aus dem zugeordneten OKF-Bundle,
+2. semantische und lexikalische Treffer aus dem lokalen Memory-Index (Qdrant und BM25),
+3. Abschnitte aus dem Cache einer konfigurierten amtlichen Webquelle.
+
+Ein in `classifier_memory_paths.yaml` direkt eingetragener `okf`-Ordner aktiviert die OKF-Suche. Ein vorhandener lokaler Index unter `data/memory/<Indexname>` wird zusätzlich durchsucht; OKF ersetzt den Vektorindex nicht. Die Konsole protokolliert für jede Quelle den Pfad beziehungsweise die URL, die Anzahl geprüfter und ausgewählter Treffer sowie je Treffer Score, Quelldatei und eine Textvorschau.
+
+Mehrere Klassen können in `config/web_sources.yaml` kompakt dieselbe Quelle verwenden. Klassen ohne eigenen Wert werden der direkt folgenden Quelle zugeordnet:
+
+```yaml
+PAV_Divers:
+PAV_Prüfungsplanung:
+PAV_Prüfungsanmeldung:
+  url: "https://recht.nrw.de/taxonomy/term/31126"
+  name: "Gesetz über die Hochschulen des Landes Nordrhein-Westfalen (Hochschulgesetz - HG)"
+```
+
+Bei widersprüchlichen Informationen gilt für den Antwortentwurf weiterhin: aktuelle amtliche Webquelle vor OKF-Artefakt vor ursprünglichem Memory-Chunk.
+
 ## Qualitätskontrolle
 
 Antwortentwürfe sind Vorschläge. Prüfen Sie immer:

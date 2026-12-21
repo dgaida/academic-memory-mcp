@@ -77,15 +77,13 @@ Wenn eine neue E-Mail eingeht (z. B. *"Kann ich meine Prüfung am 15. August weg
 
 ## Reale Implementierung im MCP University Memory System
 
-Im **MCP University Memory System** wurde dieses theoretische Modell vollumfänglich und durchsetzbar implementiert. Sobald eine E-Mail als `PAV_PO-Wechsel` klassifiziert wird, steuert das System das LLM über folgende konkrete Funktionalitäten und Mechanismen:
+Im **MCP University Memory System** wird dieses Modell für jede E-Mail-Klasse mit einem vorhandenen OKF-Bundle angewendet. Das Retrieval liest zunächst den Katalog aus `index.md`, sucht bevorzugt in strukturierten Konzepten, Definitionen, Tabellen und Entitäten und lädt nur die vorselektierten Artefakte. Originaldokumente unter `documents/` dienen als Fallback, wenn der strukturierte Katalog keinen passenden Kandidaten liefert.
 
 ### 1. Progressive Disclosure über `OKF_BUNDLE_PATH`
-Anstatt das gesamte OKF-Bundle (z. B. unter `D:/PAV/okf`) in den Kontext des LLM zu laden, übergibt der Controller den Pfad des Bundles über die Variable `OKF_BUNDLE_PATH` im zusätzlichen Kontext an den Agenten.  
-- Der Agent liest zuerst die Übersichtsdatei `index.md` im OKF-Verzeichnis mittels des Tools `read_file(path="<OKF_BUNDLE_PATH>/index.md")`.  
-- Das LLM identifiziert die relevanten Konzepte und liest diese gezielt und schrittweise (Multi-Hop über Markdown-Links) nach, z. B. `read_file(path="<OKF_BUNDLE_PATH>/concepts/exam-withdrawal-illness.md")`.  
+Anstatt das gesamte OKF-Bundle (z. B. unter `D:/PAV/okf`) in den Kontext des LLM zu laden, wertet der Controller zuerst `index.md` aus und übergibt zusätzlich den Pfad des Bundles über `OKF_BUNDLE_PATH`. Nur relevante Katalogeinträge werden vollständig geladen. Die Konsole weist die Kataloggröße, die vorselektierten Typen und einen möglichen Rückfall auf `documents/` aus.
 
 ### 2. Pflicht-Prüfkette via `SKILL_okfv02.md`
-Das System lädt automatisch den Skill `SKILL_okfv02.md` und hängt ihn an die Vorgaben des Agenten an. Der Agent durchläuft bei jedem geladenen Konzept zwingend folgende 4-stufige Prüfkette in seinen Zwischenschritten (Chain-of-Thought):  
+Das System lädt für jede Klasse mit vorhandenem OKF-Bundle automatisch den Skill `SKILL_okfv02.md` und hängt ihn an die Vorgaben des Agenten an. Zusätzlich prüft bereits das Retrieval Frontmatter-Felder und protokolliert die folgende Prüfkette nachvollziehbar:
 1. **Status-Prüfung:** Ist `status: deprecated` oder `draft` im Frontmatter hinterlegt?  
 2. **Aktualitäts-Prüfung:** Liegt das heutige Datum vor oder nach `stale_after`?  
 3. **Vertrauensstufe:** Ist das Konzept `unverified`, `machine-confirmed` oder `human-reviewed` (Verifizierung über `verified`-Einträge)?  

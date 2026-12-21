@@ -5,6 +5,16 @@ BA_DL_ML_KI:
   url: "https://dgaida.github.io/wpf_dlml_th_public/"
   name: "WPF Deep Learning, Machine Learning und Künstliche Intelligenz"
 
+# Mehrere aufeinanderfolgende Klassen ohne Wert teilen sich die direkt
+# nachfolgende Quelle. Dadurch muss die URL nur einmal gepflegt werden.
+PAV_Anerkennung:
+PAV_Nachteilsausgleich:
+PAV_PO-Wechsel:
+PAV_Prüfungsanmeldung:
+PAV_Prüfungsabmeldung:
+PAV_Prüfungsausschuss:
+PAV_Prüfungsplanung:
+PAV_VerlängerungAbgabe:
 PAV_Divers:
-  url: "https://recht.nrw.de/taxonomy/term/31126"
+  url: "https://recht.nrw.de/lrgv/gesetz/04082026-hochschulgesetz-hg/"
   name: "Gesetz über die Hochschulen des Landes Nordrhein-Westfalen (Hochschulgesetz - HG)"

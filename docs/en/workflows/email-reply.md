@@ -58,6 +58,28 @@ Depending on classification and user decision, the workflow produces:
 - updated person profiles.  
 - optional calendar or task actions.  
 
+## Knowledge sources and retrieval log
+
+For a classified email, the controller generates up to three shared search questions. It submits the same questions to every source available for the class and combines their results in the reply context:
+
+1. structured artifacts from the assigned OKF bundle,
+2. semantic and lexical results from the local Memory index (Qdrant and BM25),
+3. sections from the cache of a configured official web source.
+
+An `okf` directory entered directly in `classifier_memory_paths.yaml` enables OKF retrieval. An existing local index below `data/memory/<index-name>` is queried in addition; OKF does not replace the vector index. For each source, the console logs its path or URL, the number of examined and selected results, and each result's score, source file, and text preview.
+
+Multiple classes can share one source compactly in `config/web_sources.yaml`. Classes without their own value are assigned to the directly following source:
+
+```yaml
+PAV_Divers:
+PAV_Prüfungsplanung:
+PAV_Prüfungsanmeldung:
+  url: "https://recht.nrw.de/taxonomy/term/31126"
+  name: "Higher Education Act of North Rhine-Westphalia"
+```
+
+If information conflicts, the reply draft still applies this precedence: current official web source before OKF artifact before original Memory chunk.
+
 ## Quality control
 
 Draft replies are suggestions. Always check:

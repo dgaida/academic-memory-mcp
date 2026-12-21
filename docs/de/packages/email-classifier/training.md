@@ -19,6 +19,7 @@ python -m email_classifier.scripts.train /pfad/zu/trainingsdaten --mode combined
 - `--model-path`: Optionaler Pfad zum Speichern des Modells.  
 - `--epochs`: Anzahl der Epochen; Standard sind 20 für Ollama-Embeddings und 3 für Hugging-Face-Transformer.  
 - `--learning-rate`: Lernrate; Standard sind `1e-3` beziehungsweise `2e-5`.  
+- `--lr-scheduler`: Learning-Rate-Scheduler für das Transformer-Training: `none`, `step`, `cosine` oder `plateau` (Standard: `none`).
 - `--dropout-rate`: Dropout-Wahrscheinlichkeit zwischen `0` (inklusive) und `1` (exklusive).  
 - `--early-stopping`: Aktiviert Early Stopping anhand des Validierungsverlusts.  
 - `--early-stopping-patience`: Erlaubte Epochen ohne Verbesserung (Standard: 3).  
@@ -27,8 +28,27 @@ python -m email_classifier.scripts.train /pfad/zu/trainingsdaten --mode combined
 Unter Windows reicht `train_classifier.bat` alle zusätzlichen Argumente weiter:
 
 ```bat
-train_classifier.bat --epochs 30 --learning-rate 0.0005 --dropout-rate 0.2 --early-stopping --early-stopping-patience 4
+train_classifier.bat --epochs 30 --learning-rate 0.0005 --lr-scheduler cosine --dropout-rate 0.2 --early-stopping --early-stopping-patience 4
 ```
+
+Die Batch-Datei bleibt lokal und wird nicht versioniert. Dieselbe Scheduler-Auswahl steht beim direkten Python-Aufruf zur Verfügung:
+
+```bash
+python -m email_classifier.scripts.train /pfad/zu/trainingsdaten --method transformer --epochs 30 --learning-rate 0.0005 --lr-scheduler cosine
+```
+
+### Learning-Rate-Scheduler
+
+Scheduler passen die Lernrate nach jeder Epoche automatisch an. Sie werden sowohl beim Transformer-Fine-Tuning als auch beim Training des Klassifikationskopfs auf Ollama-Embeddings angewendet. Die jeweils neue Lernrate wird protokolliert.
+
+| Wert | Verhalten | Geeignet für |
+| --- | --- | --- |
+| `none` | Behält die konfigurierte Lernrate über alle Epochen bei. | Rückwärtskompatibles Standardverhalten und kurze Vergleichsläufe. |
+| `step` | Senkt die Lernrate nach jeweils ungefähr einem Drittel der geplanten Epochen um den Faktor `0.1`. | Training mit klaren, stufenweisen Verfeinerungsphasen. |
+| `cosine` | Verringert die Lernrate über die gesamte Trainingsdauer gemäß einer Kosinuskurve. | Gleichmäßiges Fine-Tuning mit vorher bekannter Epochenzahl. |
+| `plateau` | Halbiert die Lernrate, wenn sich der Validierungsverlust eine Epoche lang nicht verbessert. | Läufe, bei denen die Anpassung vom tatsächlichen Validierungsverlauf abhängen soll. |
+
+`plateau` wertet den mittleren Validierungsverlust aus; `step` und `cosine` werden einmal am Ende jeder Epoche aktualisiert. Die Scheduler sind nur für `--method transformer` relevant. Für `xgboost` und `randomforest` bleibt das bestehende Training unverändert.
 
 #### Wichtiger Hinweis zum Transformer-Modell:
 Neben den klassischen Machine-Learning-Methoden (`xgboost`, `randomforest`) wird auch die Methode `transformer` unterstützt, die eine PyTorch-basierte feingetunte Transformer-Architektur trainiert. Details zu Aufbau, Datenfluss und Funktionsweise dieses Deep-Learning-Klassifikators finden Sie in der Dokumentation zur [Neuronalen Netzarchitektur](nn_architecture.md).

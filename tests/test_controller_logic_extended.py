@@ -69,6 +69,33 @@ def test_get_memory_context_success(mock_controller_deps, tmp_path):
         assert "RELEVANTE INFORMATIONEN" in res
         assert "Relevant answer" in res
 
+
+def test_memory_context_logs_index_and_results(mock_controller_deps, caplog):
+    """Testet transparente Logs für Pfad, Trefferzahl, Score und Quelle."""
+    controller, cfg = mock_controller_deps
+    index_dir = cfg.data_dir / "memory" / "exam_memory"
+    index_dir.mkdir(parents=True)
+
+    with patch('email_classifier.controller.SearchIndex') as mock_index_cls:
+        mock_index_cls.return_value.search.return_value = [
+            {
+                "path": "D:/knowledge/exam.md",
+                "content": "Relevante Prüfungsinformation",
+                "score": 0.875,
+            }
+        ]
+        with caplog.at_level("INFO"):
+            context = controller._get_memory_context(
+                "Prüfungsfrage",
+                "Exam",
+                queries=["Welche Prüfungsregel gilt?"],
+            )
+
+    assert "Relevante Prüfungsinformation" in context
+    assert f"Pfad={index_dir}" in caplog.text
+    assert "Score=0.8750" in caplog.text
+    assert "Quelle=D:/knowledge/exam.md" in caplog.text
+
 def test_get_memory_context_exception(mock_controller_deps, tmp_path):
     """Test function docstring."""
     controller, cfg = mock_controller_deps
@@ -105,6 +132,51 @@ def test_get_okf_context_uses_relevant_pav_artifact(mock_controller_deps, tmp_pa
     assert "Zweitprüfer" in context
 
 
+def test_get_okf_context_prefers_structured_artifacts_over_documents(
+    mock_controller_deps,
+    tmp_path,
+    caplog,
+):
+    """Testet Progressive Disclosure und den Dokument-Fallback des OKF-Retrievals."""
+    controller, _ = mock_controller_deps
+    okf_path = tmp_path / "PAV" / "okf"
+    concepts_path = okf_path / "concepts"
+    documents_path = okf_path / "documents"
+    concepts_path.mkdir(parents=True)
+    documents_path.mkdir(parents=True)
+    (okf_path / "index.md").write_text(
+        "---\nokf_version: '0.2'\n---\n"
+        "## Concepts\n- [Prüferrolle](concepts/prueferrolle.md) - CaMS Prüferrolle\n"
+        "## Documents\n- [CaMS-Handbuch](documents/cams.md)\n",
+        encoding="utf-8",
+    )
+    (concepts_path / "prueferrolle.md").write_text(
+        "---\ntype: Concept\ntitle: Prüferrolle\n"
+        "sources:\n- id: cams\n  resource: /documents/cams.md\n---\n"
+        "# Prüferrolle\nDie Prüferrolle erlaubt die Bearbeitung zugewiesener Prüfungen in CaMS.",
+        encoding="utf-8",
+    )
+    (documents_path / "cams.md").write_text(
+        "---\ntype: Reference\ntitle: CaMS-Handbuch\n---\n"
+        "CaMS Prüferrolle " * 100,
+        encoding="utf-8",
+    )
+    controller.memory_paths["PAV_Prüfungsplanung"] = str(okf_path)
+
+    with caplog.at_level("INFO"):
+        context = controller._get_okf_context(
+            "Meine Prüferrolle ist in CaMS nicht sichtbar.",
+            "PAV_Prüfungsplanung",
+            queries=["Wie wird die Prüferrolle in CaMS sichtbar?"],
+        )
+
+    assert "concepts/prueferrolle.md" in context
+    assert "documents/cams.md`" not in context
+    assert "documents nur als Fallback" in caplog.text
+    assert "Typ=Concept" in caplog.text
+    assert "Provenienz=vorhanden" in caplog.text
+
+
 def test_generate_reply_combines_okf_memory_and_web_sources(mock_controller_deps, tmp_path):
     """Testet, dass die finale Antwort alle drei Wissensquellen erhält."""
     controller, _ = mock_controller_deps
@@ -114,12 +186,15 @@ def test_generate_reply_combines_okf_memory_and_web_sources(mock_controller_deps
         "NO_APPOINTMENT_RELEVANCE",
         "ANHANG: NEIN\nBETREFF: Prüfende\nTEXT:\nDer Erstprüfer betreut, der Zweitprüfer bewertet unabhängig.",
     ]
+    controller.summarizer.client.chat.return_value = {
+        "message": {"content": "Was gilt für Erstprüfer?\nWas gilt für Zweitprüfer?"}
+    }
     with patch.object(controller.mail_parser, "parse", return_value="Was ist der Unterschied zwischen Erst- und Zweitprüfer?"), \
          patch.object(controller.mail_parser, "extract_latest_message", side_effect=lambda content: content), \
-         patch.object(controller, "_get_okf_context", return_value="OKF-PAV"), \
-         patch.object(controller, "_get_memory_context", return_value="MEMORY-VEKTOR"), \
+         patch.object(controller, "_get_okf_context", return_value="OKF-PAV") as mock_okf_context, \
+         patch.object(controller, "_get_memory_context", return_value="MEMORY-VEKTOR") as mock_memory_context, \
          patch.object(controller.web_crawler_manager, "is_configured", return_value=True), \
-         patch.object(controller.web_crawler_manager, "get_relevant_context", return_value="WEB-HOCHSCHULGESETZ"):
+         patch.object(controller.web_crawler_manager, "get_relevant_context", return_value="WEB-HOCHSCHULGESETZ") as mock_web_context:
         subject, reply, _ = controller.generate_reply(
             mail_path,
             action_idx=0,
@@ -133,6 +208,21 @@ def test_generate_reply_combines_okf_memory_and_web_sources(mock_controller_deps
     assert "amtliche Web-Quelle vor OKF-Artefakt vor ursprünglichem Memory-Chunk" in final_prompt
     assert subject == "Prüfende"
     assert "unabhängig" in reply
+    mock_okf_context.assert_called_once_with(
+        "Was ist der Unterschied zwischen Erst- und Zweitprüfer?",
+        "PAV_Divers",
+        queries=["Was gilt für Erstprüfer?", "Was gilt für Zweitprüfer?"],
+    )
+    mock_memory_context.assert_called_once_with(
+        "Was ist der Unterschied zwischen Erst- und Zweitprüfer?",
+        "PAV_Divers",
+        queries=["Was gilt für Erstprüfer?", "Was gilt für Zweitprüfer?"],
+    )
+    mock_web_context.assert_called_once_with(
+        "PAV_Divers",
+        "Was ist der Unterschied zwischen Erst- und Zweitprüfer?",
+        queries=["Was gilt für Erstprüfer?", "Was gilt für Zweitprüfer?"],
+    )
 
 def test_get_similarity_info_error_path(mock_controller_deps, tmp_path):
     """Test function docstring."""

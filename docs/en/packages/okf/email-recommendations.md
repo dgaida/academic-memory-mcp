@@ -77,15 +77,13 @@ When a new email is received (e.g., *"Can I reschedule my exam on August 15th du
 
 ## Actual Implementation in the MCP University Memory System
 
-In the **MCP University Memory System**, this theoretical model has been fully and enforceably implemented. Once an email is classified as `PAV_PO-Wechsel`, the system guides the LLM using the following concrete functionalities and mechanisms:
+In the **MCP University Memory System**, this model is applied to every email class with an available OKF bundle. Retrieval first reads the catalog from `index.md`, searches structured concepts, definitions, tables, and entities preferentially, and loads only preselected artifacts. Original files below `documents/` are used as a fallback when the structured catalog yields no matching candidate.
 
 ### 1. Progressive Disclosure via `OKF_BUNDLE_PATH`
-Instead of loading the entire OKF bundle (e.g., under `D:/PAV/okf`) into the LLM's context, the controller passes the bundle's directory path via the `OKF_BUNDLE_PATH` variable in the additional context to the agent.  
-- The agent first reads the index overview file `index.md` in the OKF directory using the `read_file(path="<OKF_BUNDLE_PATH>/index.md")` tool.  
-- The LLM identifies the relevant concepts and retrieves them in a targeted, incremental manner (multi-hop traversal of Markdown links), e.g., calling `read_file(path="<OKF_BUNDLE_PATH>/concepts/exam-withdrawal-illness.md")`.  
+Instead of loading the complete OKF bundle (for example, below `D:/PAV/okf`) into the LLM context, the controller evaluates `index.md` first and additionally passes the bundle path as `OKF_BUNDLE_PATH`. Only relevant catalog entries are loaded in full. The console reports catalog size, preselected artifact types, and any fallback to `documents/`.
 
 ### 2. Mandatory Verification Pipeline via `SKILL_okfv02.md`
-The system automatically loads the `SKILL_okfv02.md` skill and appends it to the agent's instructions. When processing any retrieved concept, the agent is strictly required to execute the following 4-step check in its chain of thought:  
+For every class with an available OKF bundle, the system automatically loads `SKILL_okfv02.md` and appends it to the agent instructions. Retrieval itself also checks the frontmatter fields and transparently logs the following verification chain:
 1. **Status Check:** Is `status: deprecated` or `draft` set in the frontmatter?  
 2. **Freshness Check:** Is the current date before or after `stale_after`?  
 3. **Trust Tier Check:** Is the concept `unverified`, `machine-confirmed`, or `human-reviewed` (verifying based on `verified` entries)?  

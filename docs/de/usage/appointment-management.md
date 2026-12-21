@@ -74,7 +74,7 @@ Für jede eingeladene Person werden Name und E-Mail-Adresse aus den Termindaten 
 - Normalisierung von Umlauten und Sonderzeichen,  
 - Priorisierung eindeutiger Ordner in der erkannten Klasse.  
 
-Wenn in der erkannten Klasse kein passender Ordner existiert, durchsucht die Oberfläche die anderen konfigurierten Klassenpfade.
+Wenn in der erkannten Klasse kein passender Ordner existiert, durchsucht die Oberfläche die anderen konfigurierten Klassenpfade. Ein dort gefundener Studierendenordner korrigiert zugleich die angezeigte E-Mail-Klasse und den Klassenordner. Auch die Listen für Posteingang und SentItems verwenden anschließend diese korrigierte Klasse, damit alle Bereiche der Terminansicht denselben Archivkontext zeigen.
 
 ## Angezeigte Informationen
 

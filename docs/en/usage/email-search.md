@@ -132,8 +132,25 @@ The NiceGUI interface combines several views:
 - semantic email search,  
 - scoped topic search in the Markdown summaries of the selected email archive,  
 - weekly appointments with matching student or person folders.  
+- project and thesis work with an editable grading configuration.
 
 It is especially useful before a meeting when you quickly need the prior email history, the class of the case, and the person's profile.
+
+### Grading projects and theses
+
+The **“Grade projects and theses”** tab integrates
+[`colloquium-protocol-creator`](https://dgaida.github.io/colloquium-protocol-creator/)
+directly into the NiceGUI interface:
+
+1. The class menu contains only entries from `config/classifier_paths.yaml` whose target path is located below `BachelorMasterThesen`.
+2. After selection, the interface checks only student folders at recursion depth 2 (`class/semester/student`). It lists student folders directly containing at least one `.pdf` or `.docx` file but no `bewertung_*.tex` file yet. Deeper subfolders are neither checked nor displayed.
+3. Clicking a folder displays its files; clicking a file opens it with the default application.
+4. Existing `config_*.json` files are displayed as individual input fields. Changes are written to the JSON file immediately.
+5. If the configuration is missing, the GUI creates it from the class-specific original template in the installed `colloquium-protocol-creator` dependency's `config_templates` folder. Thesis classes use the campus colloquium template, `WASP` uses the WASP1 template, and other project classes use the general project template.
+6. `pdf.filename` is a dropdown containing all PDF and DOCX files (PDF first). `project.mark` and its supported alias `project.grade` are dropdowns with the supported grades from `1.0` through `5.0`. JSON fields containing Boolean values are displayed as `True`/`False` dropdowns and saved as actual JSON Booleans.
+7. **“Create grading”** starts the installed generator pipeline in a separate Python process explicitly configured for UTF-8. This supports Unicode status output on Windows and keeps the GUI active even if the generator reports an error.
+
+The dependency is installed from the tagged GitHub release through `pyproject.toml`. The GUI directly uses the templates maintained there, avoiding divergent copies in the Academic Memory project.
 
 ## Typical search examples
 

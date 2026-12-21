@@ -99,7 +99,27 @@ class WebCrawlerManager:
         if self.config_path.exists():
             try:
                 with open(self.config_path, "r", encoding="utf-8") as f:
-                    self.sources = yaml.safe_load(f) or {}
+                    raw_sources = yaml.safe_load(f) or {}
+                if not isinstance(raw_sources, dict):
+                    raise ValueError("Die Web-Quellen-Konfiguration muss ein YAML-Mapping sein.")
+                self.sources = {}
+                pending_classes = []
+                for class_name, source in raw_sources.items():
+                    if source is None:
+                        pending_classes.append(class_name)
+                        continue
+                    if not isinstance(source, dict):
+                        logger.warning(f"Ungültige Web-Quelle für Klasse {class_name}: {source!r}")
+                        pending_classes = []
+                        continue
+                    target_classes = [*pending_classes, class_name]
+                    pending_classes = []
+                    for target_class in target_classes:
+                        self.sources[target_class] = dict(source)
+                if pending_classes:
+                    logger.warning(
+                        f"Web-Klassen ohne nachfolgende Quelle ignoriert: {pending_classes}"
+                    )
                 logger.debug(f"Web sources configuration loaded: {self.sources}")
             except Exception as e:
                 logger.error(f"Fehler beim Laden der Web-Quellen-Konfiguration: {e}")
@@ -412,7 +432,13 @@ class WebCrawlerManager:
         self.save_cache(class_name, cache_data)
         return cache_data
 
-    def get_relevant_context(self, class_name: str, email_content: str, max_results: int = 5) -> str:
+    def get_relevant_context(
+        self,
+        class_name: str,
+        email_content: str,
+        max_results: int = 5,
+        queries: Optional[List[str]] = None,
+    ) -> str:
         """Sucht im Cache nach relevanten Textstellen basierend auf der E-Mail.
 
         Wird offline verwendet, falls keine Internetverbindung vorhanden ist, oder standardmäßig
@@ -422,6 +448,7 @@ class WebCrawlerManager:
             class_name (str): Der Name der E-Mail-Klasse.
             email_content (str): Der Inhalt der eingehenden E-Mail.
             max_results (int): Maximale Anzahl an Textabschnitten.
+            queries: Optional gemeinsam erzeugte Suchfragen.
 
         Returns:
             str: Eine formatierte Markdown-Zeichenkette mit dem relevanten Kontext.
@@ -437,6 +464,7 @@ class WebCrawlerManager:
                 logger.error(f"On-Demand-Crawling fehlgeschlagen: {e}")
 
         if not cache_data:
+            logger.info(f"Keine Web-Inhalte für Klasse {class_name} verfügbar.")
             return ""
 
         root_url = cache_data.get("root_url", "")
@@ -479,7 +507,9 @@ class WebCrawlerManager:
             return [w.lower() for w in re.findall(r"\b\w+\b", text) if len(w) > 1]
 
         tokenized_corpus = [tokenize(c["text"]) for c in chunks]
-        query_tokens = tokenize(email_content)
+        query_text = "\n".join(queries) if queries else email_content
+        query_tokens = tokenize(query_text)
+        selected_scores: Dict[int, float] = {}
 
         if not query_tokens:
             # Fallback: Die ersten Abschnitte zurückgeben
@@ -495,15 +525,26 @@ class WebCrawlerManager:
                 for idx in top_indices:
                     if scores[idx] > 0.0 or not top_chunks:
                         top_chunks.append(chunks[idx])
+                        selected_scores[id(chunks[idx])] = float(scores[idx])
             except Exception as e:
                 logger.error(f"Fehler bei BM25-Suche im Webcrawler-Cache: {e}")
                 top_chunks = chunks[:max_results]
 
+        logger.info(
+            f"Web-Suche für Klasse {class_name}: Quelle={root_url}, "
+            f"{len(chunks)} Abschnitte geprüft, {len(top_chunks)} Treffer ausgewählt."
+        )
         # Markdown-Kontext erstellen
         context_str = f"\n\n--- OFFLINE WEB-QUELLE: {root_url} ---\n"
         context_str += "Die folgenden Abschnitte wurden aus der offiziellen Webseite und den bereitgestellten PDFs gecrawlt:\n\n"
 
-        for c in top_chunks:
+        for result_number, c in enumerate(top_chunks, start=1):
+            preview = re.sub(r"\s+", " ", c["text"]).strip()[:300]
+            logger.info(
+                f"Web-Treffer {result_number}/{len(top_chunks)}: "
+                f"Score={selected_scores.get(id(c), 0.0):.4f}, "
+                f"Quelle={c['source_url']}, Text={preview}"
+            )
             context_str += f"**Quelle:** {c['source_type']} - *{c['source_name']}* ({c['source_url']})\n"
             context_str += f"> {c['text']}\n\n"
 

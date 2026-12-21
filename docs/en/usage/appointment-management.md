@@ -74,7 +74,7 @@ For each invited person, name and email address are extracted from the appointme
 - normalization of umlauts and special characters,  
 - prioritization of unambiguous folders in the detected class.  
 
-If no matching folder exists in the detected class, the interface searches the other configured class paths.
+If no matching folder exists in the detected class, the interface searches the other configured class paths. A student folder found there also corrects the displayed email class and class folder. The Inbox and SentItems lists then use this corrected class as well, ensuring that every part of the appointment view uses the same archive context.
 
 ## Displayed information
 
