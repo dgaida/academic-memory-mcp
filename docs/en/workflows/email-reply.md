@@ -62,9 +62,9 @@ Depending on classification and user decision, the workflow produces:
 
 For a classified email, the controller generates up to three shared search questions. It submits the same questions to every source available for the class and combines their results in the reply context:
 
-1. structured artifacts from the assigned OKF bundle,
-2. semantic and lexical results from the local Memory index (Qdrant and BM25),
-3. sections from the cache of a configured official web source.
+1. structured artifacts from the assigned OKF bundle,  
+2. semantic and lexical results from the local Memory index (Qdrant and BM25),  
+3. sections from the cache of a configured official web source.  
 
 An `okf` directory entered directly in `classifier_memory_paths.yaml` enables OKF retrieval. An existing local index below `data/memory/<index-name>` is queried in addition; OKF does not replace the vector index. For each source, the console logs its path or URL, the number of examined and selected results, and each result's score, source file, and text preview.
 

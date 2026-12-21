@@ -83,7 +83,7 @@ Im **MCP University Memory System** wird dieses Modell für jede E-Mail-Klasse m
 Anstatt das gesamte OKF-Bundle (z. B. unter `D:/PAV/okf`) in den Kontext des LLM zu laden, wertet der Controller zuerst `index.md` aus und übergibt zusätzlich den Pfad des Bundles über `OKF_BUNDLE_PATH`. Nur relevante Katalogeinträge werden vollständig geladen. Die Konsole weist die Kataloggröße, die vorselektierten Typen und einen möglichen Rückfall auf `documents/` aus.
 
 ### 2. Pflicht-Prüfkette via `SKILL_okfv02.md`
-Das System lädt für jede Klasse mit vorhandenem OKF-Bundle automatisch den Skill `SKILL_okfv02.md` und hängt ihn an die Vorgaben des Agenten an. Zusätzlich prüft bereits das Retrieval Frontmatter-Felder und protokolliert die folgende Prüfkette nachvollziehbar:
+Das System lädt für jede Klasse mit vorhandenem OKF-Bundle automatisch den Skill `SKILL_okfv02.md` und hängt ihn an die Vorgaben des Agenten an. Zusätzlich prüft bereits das Retrieval Frontmatter-Felder und protokolliert die folgende Prüfkette nachvollziehbar:  
 1. **Status-Prüfung:** Ist `status: deprecated` oder `draft` im Frontmatter hinterlegt?  
 2. **Aktualitäts-Prüfung:** Liegt das heutige Datum vor oder nach `stale_after`?  
 3. **Vertrauensstufe:** Ist das Konzept `unverified`, `machine-confirmed` oder `human-reviewed` (Verifizierung über `verified`-Einträge)?  

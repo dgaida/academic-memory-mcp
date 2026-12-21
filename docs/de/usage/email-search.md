@@ -132,7 +132,7 @@ Die NiceGUI-Oberfläche bündelt mehrere Sichten:
 - semantische E-Mail-Suche,  
 - abgegrenzte Themensuche in den Markdown-Zusammenfassungen des ausgewählten E-Mail-Archivs,  
 - Wochen-Termine mit passendem Studierenden- oder Personenordner.  
-- Projekt- und Abschlussarbeiten mit editierbarer Bewertungskonfiguration.
+- Projekt- und Abschlussarbeiten mit editierbarer Bewertungskonfiguration.  
 
 Sie ist besonders nützlich, wenn Sie vor einem Termin schnell den bisherigen E-Mail-Verlauf, die Klasse des Vorgangs und den Steckbrief einer Person sehen möchten.
 
@@ -142,13 +142,13 @@ Der Tab **„Projekt- und Abschlussarbeiten bewerten“** bindet den
 [`colloquium-protocol-creator`](https://dgaida.github.io/colloquium-protocol-creator/)
 direkt in die NiceGUI-Oberfläche ein:
 
-1. Das Klassenmenü enthält ausschließlich Einträge aus `config/classifier_paths.yaml`, deren Zielpfad unter `BachelorMasterThesen` liegt.
-2. Nach der Auswahl prüft die Oberfläche ausschließlich Studierendenordner auf Rekursionstiefe 2 (`Klasse/Semester/Studierende`). Angezeigt werden Studierendenordner, die direkt mindestens eine `.pdf`- oder `.docx`-Datei, aber noch keine `bewertung_*.tex`-Datei enthalten. Tiefere Unterordner werden weder geprüft noch angezeigt.
-3. Ein Klick auf einen Ordner zeigt dessen Dateien; ein weiterer Klick öffnet eine Datei mit der Standardanwendung.
-4. Vorhandene `config_*.json`-Dateien werden als einzelne Eingabefelder dargestellt. Änderungen werden unmittelbar in der JSON-Datei gespeichert.
-5. Fehlt die Konfiguration, erzeugt die GUI sie aus dem klassenabhängigen Original-Template im Ordner `config_templates` der installierten `colloquium-protocol-creator`-Abhängigkeit. Für Abschlussarbeiten wird das Campus-Kolloquiums-Template, für `WASP` das WASP1-Template und für andere Projektklassen das allgemeine Projekt-Template verwendet.
-6. `pdf.filename` ist ein Dropdown mit allen PDF- und DOCX-Dateien (PDF zuerst). `project.mark` und der unterstützte Alias `project.grade` sind Dropdowns mit den zulässigen Noten von `1.0` bis `5.0`. JSON-Felder mit einem booleschen Wert werden als Dropdown mit `True` und `False` dargestellt und als echte JSON-Booleans gespeichert.
-7. **„Bewertung erstellen“** startet die installierte Generator-Pipeline in einem separaten, explizit auf UTF-8 konfigurierten Python-Prozess. Dadurch funktionieren auch Unicode-Statusausgaben unter Windows und die GUI bleibt bei einem Generatorfehler aktiv.
+1. Das Klassenmenü enthält ausschließlich Einträge aus `config/classifier_paths.yaml`, deren Zielpfad unter `BachelorMasterThesen` liegt.  
+2. Nach der Auswahl prüft die Oberfläche ausschließlich Studierendenordner auf Rekursionstiefe 2 (`Klasse/Semester/Studierende`). Angezeigt werden Studierendenordner, die direkt mindestens eine `.pdf`- oder `.docx`-Datei, aber noch keine `bewertung_*.tex`-Datei enthalten. Tiefere Unterordner werden weder geprüft noch angezeigt.  
+3. Ein Klick auf einen Ordner zeigt dessen Dateien; ein weiterer Klick öffnet eine Datei mit der Standardanwendung.  
+4. Vorhandene `config_*.json`-Dateien werden als einzelne Eingabefelder dargestellt. Änderungen werden unmittelbar in der JSON-Datei gespeichert.  
+5. Fehlt die Konfiguration, erzeugt die GUI sie aus dem klassenabhängigen Original-Template im Ordner `config_templates` der installierten `colloquium-protocol-creator`-Abhängigkeit. Für Abschlussarbeiten wird das Campus-Kolloquiums-Template, für `WASP` das WASP1-Template und für andere Projektklassen das allgemeine Projekt-Template verwendet.  
+6. `pdf.filename` ist ein Dropdown mit allen PDF- und DOCX-Dateien (PDF zuerst). `project.mark` und der unterstützte Alias `project.grade` sind Dropdowns mit den zulässigen Noten von `1.0` bis `5.0`. JSON-Felder mit einem booleschen Wert werden als Dropdown mit `True` und `False` dargestellt und als echte JSON-Booleans gespeichert.  
+7. **„Bewertung erstellen“** startet die installierte Generator-Pipeline in einem separaten, explizit auf UTF-8 konfigurierten Python-Prozess. Dadurch funktionieren auch Unicode-Statusausgaben unter Windows und die GUI bleibt bei einem Generatorfehler aktiv.  
 
 Die Abhängigkeit wird über `pyproject.toml` aus dem getaggten GitHub-Release installiert. Die GUI verwendet unmittelbar die dort gepflegten Templates, sodass keine abweichenden Kopien im Academic-Memory-Projekt entstehen.
 

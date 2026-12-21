@@ -19,7 +19,7 @@ python -m email_classifier.scripts.train /pfad/zu/trainingsdaten --mode combined
 - `--model-path`: Optionaler Pfad zum Speichern des Modells.  
 - `--epochs`: Anzahl der Epochen; Standard sind 20 für Ollama-Embeddings und 3 für Hugging-Face-Transformer.  
 - `--learning-rate`: Lernrate; Standard sind `1e-3` beziehungsweise `2e-5`.  
-- `--lr-scheduler`: Learning-Rate-Scheduler für das Transformer-Training: `none`, `step`, `cosine` oder `plateau` (Standard: `none`).
+- `--lr-scheduler`: Learning-Rate-Scheduler für das Transformer-Training: `none`, `step`, `cosine` oder `plateau` (Standard: `none`).  
 - `--dropout-rate`: Dropout-Wahrscheinlichkeit zwischen `0` (inklusive) und `1` (exklusive).  
 - `--early-stopping`: Aktiviert Early Stopping anhand des Validierungsverlusts.  
 - `--early-stopping-patience`: Erlaubte Epochen ohne Verbesserung (Standard: 3).  

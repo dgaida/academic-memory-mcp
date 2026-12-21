@@ -62,9 +62,9 @@ Je nach Klassifikation und Nutzerentscheidung entstehen:
 
 Für eine klassifizierte E-Mail erzeugt der Controller bis zu drei gemeinsame Suchfragen. Er stellt dieselben Fragen an alle für die Klasse verfügbaren Quellen und führt deren Treffer im Antwortkontext zusammen:
 
-1. strukturierte Artefakte aus dem zugeordneten OKF-Bundle,
-2. semantische und lexikalische Treffer aus dem lokalen Memory-Index (Qdrant und BM25),
-3. Abschnitte aus dem Cache einer konfigurierten amtlichen Webquelle.
+1. strukturierte Artefakte aus dem zugeordneten OKF-Bundle,  
+2. semantische und lexikalische Treffer aus dem lokalen Memory-Index (Qdrant und BM25),  
+3. Abschnitte aus dem Cache einer konfigurierten amtlichen Webquelle.  
 
 Ein in `classifier_memory_paths.yaml` direkt eingetragener `okf`-Ordner aktiviert die OKF-Suche. Ein vorhandener lokaler Index unter `data/memory/<Indexname>` wird zusätzlich durchsucht; OKF ersetzt den Vektorindex nicht. Die Konsole protokolliert für jede Quelle den Pfad beziehungsweise die URL, die Anzahl geprüfter und ausgewählter Treffer sowie je Treffer Score, Quelldatei und eine Textvorschau.
 

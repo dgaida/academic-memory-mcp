@@ -83,7 +83,7 @@ In the **MCP University Memory System**, this model is applied to every email cl
 Instead of loading the complete OKF bundle (for example, below `D:/PAV/okf`) into the LLM context, the controller evaluates `index.md` first and additionally passes the bundle path as `OKF_BUNDLE_PATH`. Only relevant catalog entries are loaded in full. The console reports catalog size, preselected artifact types, and any fallback to `documents/`.
 
 ### 2. Mandatory Verification Pipeline via `SKILL_okfv02.md`
-For every class with an available OKF bundle, the system automatically loads `SKILL_okfv02.md` and appends it to the agent instructions. Retrieval itself also checks the frontmatter fields and transparently logs the following verification chain:
+For every class with an available OKF bundle, the system automatically loads `SKILL_okfv02.md` and appends it to the agent instructions. Retrieval itself also checks the frontmatter fields and transparently logs the following verification chain:  
 1. **Status Check:** Is `status: deprecated` or `draft` set in the frontmatter?  
 2. **Freshness Check:** Is the current date before or after `stale_after`?  
 3. **Trust Tier Check:** Is the concept `unverified`, `machine-confirmed`, or `human-reviewed` (verifying based on `verified` entries)?  

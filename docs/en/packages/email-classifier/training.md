@@ -19,7 +19,7 @@ python -m email_classifier.scripts.train /path/to/train_data --mode combined --m
 - `--model-path`: Optional path to save the model.  
 - `--epochs`: Number of epochs; defaults to 20 for Ollama embeddings and 3 for Hugging Face transformers.  
 - `--learning-rate`: Learning rate; defaults to `1e-3` and `2e-5`, respectively.  
-- `--lr-scheduler`: Learning-rate scheduler for Transformer training: `none`, `step`, `cosine`, or `plateau` (default: `none`).
+- `--lr-scheduler`: Learning-rate scheduler for Transformer training: `none`, `step`, `cosine`, or `plateau` (default: `none`).  
 - `--dropout-rate`: Dropout probability from `0` (inclusive) to `1` (exclusive).  
 - `--early-stopping`: Enables early stopping based on validation loss.  
 - `--early-stopping-patience`: Allowed epochs without improvement (default: 3).  
