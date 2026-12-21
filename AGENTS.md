@@ -52,6 +52,7 @@ MCP University is an offline-first system for managing academic data (students, 
 - **Comments:** NEVER delete pre-existing code comments.  
 - **Logging:** NEVER delete logging statements unless obsolete.  
 - **Code Integrity:** Do not delete existing code unless requested.  
+- **Batch-Dateien:** Dateien mit der Endung `.bat` sind ausschließlich lokal und dürfen niemals committed werden. Die globale `*.bat`-Regel in `.gitignore` darf nicht durch Ausnahmen aufgehoben werden.  
 
 ### Language Policy  
 - **German** is the authoritative language for documentation, UI, and LLM outputs.  

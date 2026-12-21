@@ -3,7 +3,40 @@ import pytest
 from unittest.mock import MagicMock, patch
 import numpy as np
 import torch
-from email_classifier.scripts.train import main as train_main
+from email_classifier.scripts.train import (
+    create_learning_rate_scheduler,
+    main as train_main,
+    update_learning_rate_scheduler,
+)
+
+
+@pytest.mark.parametrize(
+    ("scheduler_name", "scheduler_type"),
+    [
+        ("step", torch.optim.lr_scheduler.StepLR),
+        ("cosine", torch.optim.lr_scheduler.CosineAnnealingLR),
+        ("plateau", torch.optim.lr_scheduler.ReduceLROnPlateau),
+    ],
+)
+def test_create_learning_rate_scheduler(scheduler_name, scheduler_type):
+    """Prüft die Erstellung aller unterstützten Scheduler."""
+    parameter = torch.nn.Parameter(torch.tensor(1.0))
+    optimizer = torch.optim.AdamW([parameter], lr=0.01)
+
+    scheduler = create_learning_rate_scheduler(scheduler_name, optimizer, 6)
+
+    assert isinstance(scheduler, scheduler_type)
+
+
+def test_update_plateau_scheduler_uses_validation_loss():
+    """Prüft, dass der Plateau-Scheduler den Validierungsverlust erhält."""
+    optimizer = MagicMock()
+    optimizer.param_groups = [{"lr": 0.001}]
+    scheduler = MagicMock()
+
+    update_learning_rate_scheduler(scheduler, "plateau", 0.42, optimizer)
+
+    scheduler.step.assert_called_once_with(0.42)
 
 @pytest.fixture
 def mock_classifier():

@@ -25,6 +25,80 @@ import copy
 logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
 logger = logging.getLogger(__name__)
 
+LEARNING_RATE_SCHEDULERS = ("none", "step", "cosine", "plateau")
+
+
+def create_learning_rate_scheduler(
+    scheduler_name: str,
+    optimizer: torch.optim.Optimizer,
+    num_epochs: int,
+) -> object | None:
+    """Erstellt den ausgewählten Learning-Rate-Scheduler.
+
+    Args:
+        scheduler_name: Name des Schedulers: ``none``, ``step``, ``cosine``
+            oder ``plateau``.
+        optimizer: Optimizer, dessen Lernrate angepasst werden soll.
+        num_epochs: Gesamtzahl der geplanten Trainingsepochen.
+
+    Returns:
+        Der konfigurierte PyTorch-Scheduler oder ``None``.
+
+    Raises:
+        ValueError: Wenn ein unbekannter Scheduler angegeben wurde.
+    """
+    if scheduler_name == "none":
+        return None
+    if scheduler_name == "step":
+        return torch.optim.lr_scheduler.StepLR(
+            optimizer,
+            step_size=max(1, num_epochs // 3),
+            gamma=0.1,
+        )
+    if scheduler_name == "cosine":
+        return torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer,
+            T_max=max(1, num_epochs),
+        )
+    if scheduler_name == "plateau":
+        return torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer,
+            mode="min",
+            factor=0.5,
+            patience=1,
+        )
+    raise ValueError(f"Unbekannter Learning-Rate-Scheduler: {scheduler_name}")
+
+
+def update_learning_rate_scheduler(
+    scheduler: object | None,
+    scheduler_name: str,
+    validation_loss: float,
+    optimizer: torch.optim.Optimizer,
+) -> None:
+    """Aktualisiert den Scheduler nach einer abgeschlossenen Epoche.
+
+    Args:
+        scheduler: Zu aktualisierender PyTorch-Scheduler oder ``None``.
+        scheduler_name: Name des ausgewählten Schedulers.
+        validation_loss: Mittlerer Validierungsverlust der Epoche.
+        optimizer: Optimizer mit der aktuell gesetzten Lernrate.
+
+    Returns:
+        None.
+    """
+    if scheduler is None:
+        return
+    if scheduler_name == "plateau":
+        scheduler.step(validation_loss)
+    else:
+        scheduler.step()
+    current_learning_rate = optimizer.param_groups[0]["lr"]
+    logger.info(
+        f"Learning-Rate-Scheduler '{scheduler_name}': "
+        f"Lernrate ist jetzt {current_learning_rate:.8g}."
+    )
+
 
 def update_early_stopping(
     validation_loss: float,
@@ -226,6 +300,15 @@ def main() -> None:
         help="Lernrate (Standard: 1e-3 für Ollama-Embeddings, sonst 2e-5).",
     )
     parser.add_argument(
+        "--lr-scheduler",
+        choices=LEARNING_RATE_SCHEDULERS,
+        default="none",
+        help=(
+            "Learning-Rate-Scheduler für Transformer-Training: none, step, "
+            "cosine oder plateau (Standard: none)."
+        ),
+    )
+    parser.add_argument(
         "--dropout-rate",
         type=float,
         default=None,
@@ -253,6 +336,7 @@ def main() -> None:
 
     epochs = getattr(args, "epochs", None)
     learning_rate_argument = getattr(args, "learning_rate", None)
+    learning_rate_scheduler_name = getattr(args, "lr_scheduler", "none")
     dropout_rate = getattr(args, "dropout_rate", None)
     early_stopping = getattr(args, "early_stopping", False)
     early_stopping_patience = getattr(args, "early_stopping_patience", 3)
@@ -261,6 +345,8 @@ def main() -> None:
         epochs = None
     if not isinstance(learning_rate_argument, (int, float, type(None))):
         learning_rate_argument = None
+    if learning_rate_scheduler_name not in LEARNING_RATE_SCHEDULERS:
+        learning_rate_scheduler_name = "none"
     if not isinstance(dropout_rate, (int, float, type(None))):
         dropout_rate = None
     if not isinstance(early_stopping, bool):
@@ -416,6 +502,11 @@ def main() -> None:
                 if dropout_rate is not None and classifier.is_trained:
                     classifier.classifier.dropout.p = dropout_rate
                 optimizer = torch.optim.AdamW(classifier.classifier.parameters(), lr=learning_rate)
+                learning_rate_scheduler = create_learning_rate_scheduler(
+                    learning_rate_scheduler_name,
+                    optimizer,
+                    num_epochs,
+                )
                 criterion = torch.nn.CrossEntropyLoss()
                 best_validation_loss = float("inf")
                 epochs_without_improvement = 0
@@ -442,6 +533,12 @@ def main() -> None:
 
                     avg_train_loss = total_train_loss / num_batches
                     avg_val_loss = total_val_loss / len(loader_val)
+                    update_learning_rate_scheduler(
+                        learning_rate_scheduler,
+                        learning_rate_scheduler_name,
+                        avg_val_loss,
+                        optimizer,
+                    )
                     logger.info(
                         f"Epoche {epoch+1}/{num_epochs} abgeschlossen. "
                         f"Train Loss: {avg_train_loss:.4f}, Val Loss: {avg_val_loss:.4f}"
@@ -506,6 +603,11 @@ def main() -> None:
                 if dropout_rate is not None and classifier.is_trained:
                     classifier.classifier.dropout.p = dropout_rate
                 optimizer = torch.optim.AdamW(classifier.classifier.parameters(), lr=learning_rate)
+                learning_rate_scheduler = create_learning_rate_scheduler(
+                    learning_rate_scheduler_name,
+                    optimizer,
+                    num_epochs,
+                )
                 criterion = torch.nn.CrossEntropyLoss()
                 best_validation_loss = float("inf")
                 epochs_without_improvement = 0
@@ -540,6 +642,12 @@ def main() -> None:
 
                     avg_train_loss = total_train_loss / num_batches
                     avg_val_loss = total_val_loss / len(loader_val)
+                    update_learning_rate_scheduler(
+                        learning_rate_scheduler,
+                        learning_rate_scheduler_name,
+                        avg_val_loss,
+                        optimizer,
+                    )
                     logger.info(f"Epoche {epoch+1}/{num_epochs} abgeschlossen. Train Loss: {avg_train_loss:.4f}, Val Loss: {avg_val_loss:.4f}")
                     if early_stopping:
                         best_validation_loss, epochs_without_improvement, improved_state = update_early_stopping(
