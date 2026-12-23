@@ -1529,9 +1529,9 @@
 <h2 id="wissensquellen-und-retrieval-protokoll">Wissensquellen und Retrieval-Protokoll<a class="headerlink" href="#wissensquellen-und-retrieval-protokoll" title="Permanent link">¶</a></h2>
 <p>Für eine klassifizierte E-Mail erzeugt der Controller bis zu drei gemeinsame Suchfragen. Er stellt dieselben Fragen an alle für die Klasse verfügbaren Quellen und führt deren Treffer im Antwortkontext zusammen:</p>
 <ol>
-<li>strukturierte Artefakte aus dem zugeordneten OKF-Bundle,</li>
-<li>semantische und lexikalische Treffer aus dem lokalen Memory-Index (Qdrant und BM25),</li>
-<li>Abschnitte aus dem Cache einer konfigurierten amtlichen Webquelle.</li>
+<li>strukturierte Artefakte aus dem zugeordneten OKF-Bundle,  </li>
+<li>semantische und lexikalische Treffer aus dem lokalen Memory-Index (Qdrant und BM25),  </li>
+<li>Abschnitte aus dem Cache einer konfigurierten amtlichen Webquelle.  </li>
 </ol>
 <p>Ein in <code>classifier_memory_paths.yaml</code> direkt eingetragener <code>okf</code>-Ordner aktiviert die OKF-Suche. Ein vorhandener lokaler Index unter <code>data/memory/&lt;Indexname&gt;</code> wird zusätzlich durchsucht; OKF ersetzt den Vektorindex nicht. Die Konsole protokolliert für jede Quelle den Pfad beziehungsweise die URL, die Anzahl geprüfter und ausgewählter Treffer sowie je Treffer Score, Quelldatei und eine Textvorschau.</p>
 <p>Mehrere Klassen können in <code>config/web_sources.yaml</code> kompakt dieselbe Quelle verwenden. Klassen ohne eigenen Wert werden der direkt folgenden Quelle zugeordnet:</p>

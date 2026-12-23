@@ -3493,7 +3493,7 @@
 <li>semantic email search,  </li>
 <li>scoped topic search in the Markdown summaries of the selected email archive,  </li>
 <li>weekly appointments with matching student or person folders.  </li>
-<li>project and thesis work with an editable grading configuration.</li>
+<li>project and thesis work with an editable grading configuration.  </li>
 </ul>
 <p>It is especially useful before a meeting when you quickly need the prior email history, the class of the case, and the person's profile.</p>
 <h3 id="grading-projects-and-theses">Grading projects and theses<a class="headerlink" href="#grading-projects-and-theses" title="Permanent link">&para;</a></h3>
@@ -3501,14 +3501,18 @@
 <a href="https://dgaida.github.io/colloquium-protocol-creator/"><code>colloquium-protocol-creator</code></a>
 directly into the NiceGUI interface:</p>
 <ol>
-<li>The class menu contains only entries from <code>config/classifier_paths.yaml</code> whose target path is located below <code>BachelorMasterThesen</code>.</li>
-<li>After selection, the interface checks only student folders at recursion depth 2 (<code>class/semester/student</code>). It lists student folders directly containing at least one <code>.pdf</code> or <code>.docx</code> file but no <code>bewertung_*.tex</code> file yet. Deeper subfolders are neither checked nor displayed.</li>
-<li>Clicking a folder displays its files; clicking a file opens it with the default application.</li>
-<li>Existing <code>config_*.json</code> files are displayed as individual input fields. Changes are written to the JSON file immediately.</li>
-<li>If the configuration is missing, the GUI creates it from the class-specific original template in the installed <code>colloquium-protocol-creator</code> dependency's <code>config_templates</code> folder. Thesis classes use the campus colloquium template, <code>WASP</code> uses the WASP1 template, and other project classes use the general project template.</li>
-<li><code>pdf.filename</code> is a dropdown containing all PDF and DOCX files (PDF first). <code>project.mark</code> and its supported alias <code>project.grade</code> are dropdowns with the supported grades from <code>1.0</code> through <code>5.0</code>. JSON fields containing Boolean values are displayed as <code>True</code>/<code>False</code> dropdowns and saved as actual JSON Booleans.</li>
+<li>The class menu contains only entries from <code>config/classifier_paths.yaml</code> whose target path is located below <code>BachelorMasterThesen</code>.  </li>
+<li>After selection, the interface checks only student folders at recursion depth 2 (<code>class/semester/student</code>). It lists student folders directly containing at least one <code>.pdf</code> or <code>.docx</code> file but no <code>bewertung_*.tex</code> file yet. Deeper subfolders are neither checked nor displayed.  </li>
+<li>Clicking a folder displays its files; clicking a file opens it with the default application.  </li>
+<li>Existing <code>config_*.json</code> files are displayed as individual input fields. Changes are written to the JSON file immediately.  </li>
+<li>If the configuration is missing, the GUI creates it from the class-specific original template in the installed <code>colloquium-protocol-creator</code> dependency's <code>config_templates</code> folder. Thesis classes use the campus colloquium template, <code>WASP</code> uses the WASP1 template, and other project classes use the general project template.  </li>
+<li><strong>“Open folder”</strong> opens the selected student folder directly in File Explorer.</li>
+<li><code>pdf.filename</code> is a dropdown containing all PDF and DOCX files (PDF first). <code>task</code> is restricted to <code>colloquium</code>, <code>project</code>, and <code>review</code>. Changing the task immediately loads the corresponding original template structure, removes fields that do not belong to the new task, and preserves as many values present in the new schema as possible, especially PDF, LLM, and output settings. The GUI then displays only fields belonging to the selected task. Every dropdown or text-field change is written to the JSON file immediately. <code>project.mark</code> and its supported alias <code>project.grade</code> are dropdowns with the supported grades from <code>1.0</code> through <code>5.0</code>. JSON fields containing Boolean values are displayed as <code>True</code>/<code>False</code> dropdowns and saved as actual JSON Booleans.</li>
+<li><code>colloquium.time</code> accepts only a valid time in <code>HH:MM</code> format, while <code>colloquium.date</code> accepts only a valid date in <code>DD.MM.YYYY</code> format. Invalid or incomplete values are not saved.</li>
 <li><strong>“Create grading”</strong> starts the installed generator pipeline in a separate Python process explicitly configured for UTF-8. This supports Unicode status output on Windows and keeps the GUI active even if the generator reports an error.</li>
 </ol>
+<p>When Outlook drafts are created, nested or duplicate recipient representations are automatically reduced to unique email addresses. This prevents invalid values such as <code>'Name &lt;mail@example.com&gt;' &lt;Name &lt;mail@example.com&gt;&gt;</code>.</p>
+<p>The entire GUI logs startup and shutdown, user actions, search and selection operations, configuration changes, background operations, and errors with tracebacks to <code>data/logs/email-class-gui.log</code>. The file rotates at 5 MB and five older log files are retained. Messages from all project modules used by the GUI are routed through the same root logger into this file as well.</p>
 <p>The dependency is installed from the tagged GitHub release through <code>pyproject.toml</code>. The GUI directly uses the templates maintained there, avoiding divergent copies in the Academic Memory project.</p>
 <h2 id="typical-search-examples">Typical search examples<a class="headerlink" href="#typical-search-examples" title="Permanent link">&para;</a></h2>
 <table>

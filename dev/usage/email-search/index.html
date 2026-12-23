@@ -3491,7 +3491,7 @@
 <li>semantische E-Mail-Suche,  </li>
 <li>abgegrenzte Themensuche in den Markdown-Zusammenfassungen des ausgewählten E-Mail-Archivs,  </li>
 <li>Wochen-Termine mit passendem Studierenden- oder Personenordner.  </li>
-<li>Projekt- und Abschlussarbeiten mit editierbarer Bewertungskonfiguration.</li>
+<li>Projekt- und Abschlussarbeiten mit editierbarer Bewertungskonfiguration.  </li>
 </ul>
 <p>Sie ist besonders nützlich, wenn Sie vor einem Termin schnell den bisherigen E-Mail-Verlauf, die Klasse des Vorgangs und den Steckbrief einer Person sehen möchten.</p>
 <h3 id="projekt-und-abschlussarbeiten-bewerten">Projekt- und Abschlussarbeiten bewerten<a class="headerlink" href="#projekt-und-abschlussarbeiten-bewerten" title="Permanent link">&para;</a></h3>
@@ -3499,14 +3499,18 @@
 <a href="https://dgaida.github.io/colloquium-protocol-creator/"><code>colloquium-protocol-creator</code></a>
 direkt in die NiceGUI-Oberfläche ein:</p>
 <ol>
-<li>Das Klassenmenü enthält ausschließlich Einträge aus <code>config/classifier_paths.yaml</code>, deren Zielpfad unter <code>BachelorMasterThesen</code> liegt.</li>
-<li>Nach der Auswahl prüft die Oberfläche ausschließlich Studierendenordner auf Rekursionstiefe 2 (<code>Klasse/Semester/Studierende</code>). Angezeigt werden Studierendenordner, die direkt mindestens eine <code>.pdf</code>- oder <code>.docx</code>-Datei, aber noch keine <code>bewertung_*.tex</code>-Datei enthalten. Tiefere Unterordner werden weder geprüft noch angezeigt.</li>
-<li>Ein Klick auf einen Ordner zeigt dessen Dateien; ein weiterer Klick öffnet eine Datei mit der Standardanwendung.</li>
-<li>Vorhandene <code>config_*.json</code>-Dateien werden als einzelne Eingabefelder dargestellt. Änderungen werden unmittelbar in der JSON-Datei gespeichert.</li>
-<li>Fehlt die Konfiguration, erzeugt die GUI sie aus dem klassenabhängigen Original-Template im Ordner <code>config_templates</code> der installierten <code>colloquium-protocol-creator</code>-Abhängigkeit. Für Abschlussarbeiten wird das Campus-Kolloquiums-Template, für <code>WASP</code> das WASP1-Template und für andere Projektklassen das allgemeine Projekt-Template verwendet.</li>
-<li><code>pdf.filename</code> ist ein Dropdown mit allen PDF- und DOCX-Dateien (PDF zuerst). <code>project.mark</code> und der unterstützte Alias <code>project.grade</code> sind Dropdowns mit den zulässigen Noten von <code>1.0</code> bis <code>5.0</code>. JSON-Felder mit einem booleschen Wert werden als Dropdown mit <code>True</code> und <code>False</code> dargestellt und als echte JSON-Booleans gespeichert.</li>
+<li>Das Klassenmenü enthält ausschließlich Einträge aus <code>config/classifier_paths.yaml</code>, deren Zielpfad unter <code>BachelorMasterThesen</code> liegt.  </li>
+<li>Nach der Auswahl prüft die Oberfläche ausschließlich Studierendenordner auf Rekursionstiefe 2 (<code>Klasse/Semester/Studierende</code>). Angezeigt werden Studierendenordner, die direkt mindestens eine <code>.pdf</code>- oder <code>.docx</code>-Datei, aber noch keine <code>bewertung_*.tex</code>-Datei enthalten. Tiefere Unterordner werden weder geprüft noch angezeigt.  </li>
+<li>Ein Klick auf einen Ordner zeigt dessen Dateien; ein weiterer Klick öffnet eine Datei mit der Standardanwendung.  </li>
+<li>Vorhandene <code>config_*.json</code>-Dateien werden als einzelne Eingabefelder dargestellt. Änderungen werden unmittelbar in der JSON-Datei gespeichert.  </li>
+<li>Fehlt die Konfiguration, erzeugt die GUI sie aus dem klassenabhängigen Original-Template im Ordner <code>config_templates</code> der installierten <code>colloquium-protocol-creator</code>-Abhängigkeit. Für Abschlussarbeiten wird das Campus-Kolloquiums-Template, für <code>WASP</code> das WASP1-Template und für andere Projektklassen das allgemeine Projekt-Template verwendet.  </li>
+<li><strong>„Ordner öffnen“</strong> öffnet den ausgewählten Studierendenordner direkt im Datei-Explorer.</li>
+<li><code>pdf.filename</code> ist ein Dropdown mit allen PDF- und DOCX-Dateien (PDF zuerst). <code>task</code> ist auf <code>colloquium</code>, <code>project</code> und <code>review</code> begrenzt. Ein Task-Wechsel lädt sofort die Struktur des zugehörigen Original-Templates, entfernt nicht zum neuen Task gehörende Felder und übernimmt möglichst viele im neuen Schema vorhandene Werte, insbesondere PDF-, LLM- und Ausgabeangaben. Anschließend zeigt die GUI ausschließlich die Felder des gewählten Tasks. Jede Änderung in einem Dropdown oder Textfeld wird unmittelbar in die JSON-Datei geschrieben. <code>project.mark</code> und der unterstützte Alias <code>project.grade</code> sind Dropdowns mit den zulässigen Noten von <code>1.0</code> bis <code>5.0</code>. JSON-Felder mit einem booleschen Wert werden als Dropdown mit <code>True</code> und <code>False</code> dargestellt und als echte JSON-Booleans gespeichert.</li>
+<li><code>colloquium.time</code> akzeptiert ausschließlich eine gültige Uhrzeit im Format <code>HH:MM</code>, <code>colloquium.date</code> ausschließlich ein gültiges Datum im Format <code>DD.MM.YYYY</code>. Ungültige oder unvollständige Werte werden nicht gespeichert.</li>
 <li><strong>„Bewertung erstellen“</strong> startet die installierte Generator-Pipeline in einem separaten, explizit auf UTF-8 konfigurierten Python-Prozess. Dadurch funktionieren auch Unicode-Statusausgaben unter Windows und die GUI bleibt bei einem Generatorfehler aktiv.</li>
 </ol>
+<p>Beim Erstellen von Outlook-Entwürfen werden verschachtelte oder doppelte Empfängerangaben automatisch auf eindeutige E-Mail-Adressen reduziert. Dies verhindert beispielsweise ungültige Adressen der Form <code>'Name &lt;mail@example.com&gt;' &lt;Name &lt;mail@example.com&gt;&gt;</code>.</p>
+<p>Die gesamte GUI protokolliert Start und Ende, Benutzeraktionen, Such- und Auswahlvorgänge, Konfigurationsänderungen, Hintergrundoperationen sowie Fehler mit Traceback in <code>data/logs/email-class-gui.log</code>. Die Datei rotiert bei 5 MB; fünf ältere Logdateien werden aufbewahrt. Meldungen aller von der GUI verwendeten Projektmodule laufen über denselben Root-Logger ebenfalls in diese Datei.</p>
 <p>Die Abhängigkeit wird über <code>pyproject.toml</code> aus dem getaggten GitHub-Release installiert. Die GUI verwendet unmittelbar die dort gepflegten Templates, sodass keine abweichenden Kopien im Academic-Memory-Projekt entstehen.</p>
 <h2 id="typische-suchbeispiele">Typische Suchbeispiele<a class="headerlink" href="#typische-suchbeispiele" title="Permanent link">&para;</a></h2>
 <table>
