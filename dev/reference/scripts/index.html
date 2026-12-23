@@ -2132,6 +2132,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#scriptsgenerate_email_class_gui_niceguipy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scripts/generate_email_class_gui_nicegui.py
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#replenish-datasets-script" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3063,6 +3074,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#scriptsgenerate_email_class_gui_niceguipy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scripts/generate_email_class_gui_nicegui.py
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#replenish-datasets-script" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3146,6 +3168,11 @@
 <td><code>python scripts/email_search_gui.py</code></td>
 </tr>
 <tr>
+<td><code>scripts/generate_email_class_gui_nicegui.py</code></td>
+<td>synthetische E-Mails für eine E-Mail-Klasse als Outlook-MSG erzeugen</td>
+<td><code>python scripts/generate_email_class_gui_nicegui.py</code></td>
+</tr>
+<tr>
 <td><code>scripts/replenish_datasets.py</code></td>
 <td>Trainings- und Testdaten mit älteren E-Mails aus Klassen-Quellordnern auffüllen</td>
 <td><code>python scripts/replenish_datasets.py -n 100 --min-age-days 180</code></td>
@@ -3181,9 +3208,21 @@
 <li>E-Mails in Outlook oder im Datei-Explorer öffnen.  </li>
 </ul>
 <p>Siehe auch: <a href="../../usage/email-search/">E-Mail-Suche</a>.</p>
+<h2 id="scriptsgenerate_email_class_gui_niceguipy"><code>scripts/generate_email_class_gui_nicegui.py</code><a class="headerlink" href="#scriptsgenerate_email_class_gui_niceguipy" title="Permanent link">&para;</a></h2>
+<p>Startet eine NiceGUI-Oberfläche, die synthetische deutschsprachige E-Mails für eine frei benannte E-Mail-Klasse erzeugt. Das Modell stammt vollständig aus dem Abschnitt <code>okf</code> in <code>config/models.yaml</code> (<code>provider</code>, <code>model</code>, <code>base_url</code>, <code>temperature</code> und <code>max_tokens</code>). Personenangaben werden vor einem Cloud-Aufruf durch das lokale Ollama-Modell anonymisiert und nach der Antwort lokal wieder eingesetzt.</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>scripts/generate_email_class_gui_nicegui.py
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># optional als Desktop-Fenster</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>python<span class="w"> </span>scripts/generate_email_class_gui_nicegui.py<span class="w"> </span>--native<span class="w"> </span>--no-reload
+</code></pre></div>
+<p>In der Oberfläche wird die E-Mail-Klasse über ein durchsuchbares Dropdown ausgewählt. Seine Einträge sind die Schlüssel unter <code>class_paths</code> aus <code>config/classifier_paths.yaml</code>. Zusätzlich werden Thema, Name und E-Mail-Adresse der studentischen Person sowie <code>k</code> zwischen 1 und 5 eingetragen. Die Richtungen <strong>Posteingang</strong> und <strong>SentItems</strong> sind unabhängig auswählbar. Sind beide aktiv, werden <code>k</code> Nachrichten pro Richtung, also insgesamt <code>2k</code>, erzeugt.</p>
+<p>Der Standard-Ausgabeordner ist <code>Dokumente</code> und kann über einen nativen Ordnerdialog geändert werden. Die Ablage erfolgt unter:</p>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>&lt;Ausgabeordner&gt;/&lt;E-Mail-Klasse&gt;/&lt;Name Student&gt;/Inbox/
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>&lt;Ausgabeordner&gt;/&lt;E-Mail-Klasse&gt;/&lt;Name Student&gt;/SentItems/
+</code></pre></div>
+<p>Die Dateinamen entsprechen dem Outlook-Makro-Schema <code>YYYYMMDD_HHMMSS - Betreff.msg</code>. Für echte <code>.msg</code>-Dateien werden Windows, <code>pywin32</code> und eine installierte Microsoft-Outlook-Desktopanwendung benötigt. Die Dateien werden nur lokal gespeichert und nicht versendet.</p>
 <h2 id="replenish-datasets-script"><code>scripts/replenish_datasets.py</code><a class="headerlink" href="#replenish-datasets-script" title="Permanent link">&para;</a></h2>
 <p>Füllt die Trainings- und Testordner des E-Mail-Klassifikators mit älteren E-Mails aus den in <code>config/classifier_paths.yaml</code> konfigurierten Klassen-Quellordnern auf.</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>scripts/replenish_datasets.py<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>scripts/replenish_datasets.py<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span>
 </code></pre></div>
 <p>Wichtige Eigenschaften:</p>
 <ul>
@@ -3204,8 +3243,8 @@
 <p>Siehe auch: <a href="../../usage/scripts/#replenish-datasets">Hilfsskripte: Trainingsdaten auffüllen</a>.</p>
 <h2 id="scriptscrawl_th_koeln_personspy"><code>scripts/crawl_th_koeln_persons.py</code><a class="headerlink" href="#scriptscrawl_th_koeln_personspy" title="Permanent link">&para;</a></h2>
 <p>Ruft Personendaten, Einrichtungen oder Fakultäten ab und speichert sie lokal zur weiteren Nutzung.</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>scripts/crawl_th_koeln_persons.py<span class="w"> </span>--list-faculties
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>python<span class="w"> </span>scripts/crawl_th_koeln_persons.py<span class="w"> </span>--list-institutions
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>scripts/crawl_th_koeln_persons.py<span class="w"> </span>--list-faculties
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>python<span class="w"> </span>scripts/crawl_th_koeln_persons.py<span class="w"> </span>--list-institutions
 </code></pre></div>
 <p>Bei Filtern mit Umlauten sollte die Umgebung UTF-8 unterstützen.</p>
 <p>Siehe auch: <a href="../../usage/profiles/">Personenprofile</a> und <a href="../../packages/th-personal-graph/">TH Personal Graph</a>.</p>
