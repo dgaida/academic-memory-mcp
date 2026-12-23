@@ -13,8 +13,8 @@ llm:
 # switch to provider "ollama" and configure a local model/base_url instead.
 okf:
   provider: "kiconnect"
-  model: "openai-gpt-5.6-sol"
-  fallback_model: "gemma-4-31b-it"
+  model: "qwen3-8-27b"
+  fallback_model: "openai-gpt-oss-120b"
   base_url: null
   # GPT-5.x on KI Connect only accepts temperature 1. The larger completion
   # budget leaves enough room for reasoning plus the requested JSON result.

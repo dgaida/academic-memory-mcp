@@ -19,6 +19,8 @@ from scripts.email_class_gui_nicegui import (
     EmailClassApp,
     GUITools,
     _extract_event_text,
+    _extract_select_option,
+    configure_gui_logging,
     create_grading_config,
     find_ungraded_work_folders,
     flatten_config_fields,
@@ -26,6 +28,8 @@ from scripts.email_class_gui_nicegui import (
     get_work_documents,
     get_grading_subprocess_environment,
     update_config_field,
+    is_valid_grading_config_value,
+    switch_grading_config_task,
 )
 from mcp_university.utils.email_archive_markdown_search import (
     EmailArchiveMarkdownSearch,
@@ -184,6 +188,57 @@ def test_grading_subprocess_environment_forces_utf8() -> None:
     assert environment["PYTHONUTF8"] == "1"
 
 
+def test_grading_date_and_time_formats() -> None:
+    """Testet vollständige und kalendarisch gültige Datums- und Zeitwerte."""
+    assert is_valid_grading_config_value("colloquium.time", "09:05") is True
+    assert is_valid_grading_config_value("colloquium.time", "9:05") is False
+    assert is_valid_grading_config_value("colloquium.time", "25:00") is False
+    assert is_valid_grading_config_value("colloquium.date", "29.02.2028") is True
+    assert is_valid_grading_config_value("colloquium.date", "29.02.2027") is False
+    assert is_valid_grading_config_value("colloquium.date", "2028-02-29") is False
+
+
+def test_task_switch_uses_template_and_preserves_shared_values(tmp_path: Path) -> None:
+    """Testet Task-Schemawechsel und Übernahme gemeinsamer JSON-Werte.
+
+    Args:
+        tmp_path (Path): Temporärer Konfigurations- und Template-Ordner.
+    """
+    template_directory = tmp_path / "templates"
+    template_directory.mkdir()
+    (template_directory / "config_project_template.json").write_text(
+        '{"task":"project","description":"Projekt","pdf":{"filename":"default.pdf"},'
+        '"project":{"mark":null},"llm":{"model":null},'
+        '"output":{"folder":null,"compile_pdf":true}}',
+        encoding="utf-8",
+    )
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        '{"task":"colloquium","description":"Kolloquium",'
+        '"pdf":{"filename":"Arbeit.pdf"},'
+        '"colloquium":{"date":"23.12.2026","time":"10:00"},'
+        '"llm":{"model":"lokales-modell","nur_alt":"entfernen"},'
+        '"output":{"folder":"Ergebnisse","compile_pdf":false,"fill_form_only":true}}',
+        encoding="utf-8",
+    )
+
+    changed_data = switch_grading_config_task(
+        config_path,
+        "project",
+        template_directory=template_directory,
+    )
+
+    assert changed_data == {
+        "task": "project",
+        "description": "Projekt",
+        "pdf": {"filename": "Arbeit.pdf"},
+        "project": {"mark": None},
+        "llm": {"model": "lokales-modell"},
+        "output": {"folder": "Ergebnisse", "compile_pdf": False},
+    }
+    assert __import__("json").loads(config_path.read_text(encoding="utf-8")) == changed_data
+
+
 def test_boolean_config_field_accepts_dropdown_values(tmp_path: Path) -> None:
     """Testet das Speichern boolescher Dropdown-Werte als JSON-Booleans.
 
@@ -268,6 +323,63 @@ def test_extract_event_text_supports_nicegui_event_shapes() -> None:
     assert _extract_event_text(args_event) == "  Master  "
     assert _extract_event_text(list_args_event) == "  Kolloquium  "
     assert _extract_event_text(sender_event) == "  Suche  "
+
+
+def test_extract_select_option_prefers_sender_over_technical_event_index() -> None:
+    """Testet Select-Events mit technischem Index und korrektem Senderwert."""
+    select_event = MagicMock()
+    select_event.value = None
+    select_event.args = [1]
+    select_event.sender.value = "project"
+
+    assert _extract_select_option(select_event, ["colloquium", "project", "review"]) == "project"
+
+    payload_event = MagicMock()
+    payload_event.value = None
+    payload_event.sender.value = None
+    payload_event.args = [1, "review"]
+    assert _extract_select_option(
+        payload_event,
+        ["colloquium", "project", "review"],
+    ) == "review"
+
+    filename_event = MagicMock()
+    filename_event.value = None
+    filename_event.args = [1]
+    filename_event.sender.value = "Arbeit.docx"
+    assert _extract_select_option(
+        filename_event,
+        ["Arbeit.pdf", "Arbeit.docx"],
+    ) == "Arbeit.docx"
+
+    mark_event = MagicMock()
+    mark_event.value = None
+    mark_event.args = [5]
+    mark_event.sender.value = "2.7"
+    assert _extract_select_option(mark_event, ["1.0", "1.3", "2.7"]) == "2.7"
+
+    boolean_event = MagicMock()
+    boolean_event.value = None
+    boolean_event.args = [0]
+    boolean_event.sender.value = False
+    assert _extract_select_option(boolean_event, [True, False]) is False
+
+
+def test_configure_gui_logging_writes_rotating_log(tmp_path: Path) -> None:
+    """Testet die persistente GUI-Logdatei.
+
+    Args:
+        tmp_path (Path): Temporäres Log-Verzeichnis.
+    """
+    import logging
+
+    log_path = configure_gui_logging(tmp_path)
+    logging.getLogger("email_class_gui_nicegui").info("GUI-Logging-Testeintrag")
+    for handler in logging.getLogger().handlers:
+        handler.flush()
+
+    assert log_path == tmp_path / "email-class-gui.log"
+    assert "GUI-Logging-Testeintrag" in log_path.read_text(encoding="utf-8")
 
 
 def test_open_file_and_explorer(tmp_path: Path) -> None:

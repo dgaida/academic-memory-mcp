@@ -18,6 +18,30 @@ from mcp_university.config import get_config
 
 logger = logging.getLogger(__name__)
 
+EMAIL_ADDRESS_PATTERN = re.compile(r"[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
+
+
+def normalize_outlook_recipients(value: str) -> str:
+    """Bereinigt Empfängerangaben auf eindeutige E-Mail-Adressen.
+
+    Fehlerhafte Verschachtelungen wie ``'Name <mail@example.com>' <Name
+    <mail@example.com>>`` werden auf ``mail@example.com`` reduziert. Reine
+    Outlook-/Exchange-Anzeigenamen ohne E-Mail-Adresse bleiben erhalten.
+
+    Args:
+        value (str): Einzelne oder durch Semikolon getrennte Empfängerangabe.
+
+    Returns:
+        str: Semikolongetrennte, deduplizierte Empfängerliste.
+    """
+    if not value:
+        return ""
+    email_addresses = EMAIL_ADDRESS_PATTERN.findall(str(value))
+    if not email_addresses:
+        return str(value).strip()
+    unique_addresses = list(dict.fromkeys(address.lower() for address in email_addresses))
+    return "; ".join(unique_addresses)
+
 def is_outlook_open() -> bool:
     """Prüft, ob Outlook aktuell geöffnet ist.
 
@@ -163,9 +187,9 @@ def create_outlook_draft(
                 if attachment_path.exists():
                     mail.Attachments.Add(str(attachment_path))
         if recipient:
-            mail.To = recipient
+            mail.To = normalize_outlook_recipients(recipient)
         if cc:
-            mail.CC = "; ".join(cc)
+            mail.CC = normalize_outlook_recipients("; ".join(cc))
 
         mail.Save()
         mail.Display(False)

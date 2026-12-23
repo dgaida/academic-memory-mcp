@@ -1,10 +1,21 @@
 """Tests for test_outlook_extended.py."""
 
-import sys
 import subprocess
 from importlib import reload
 from unittest.mock import MagicMock, patch
-from mcp_university.utils.outlook import is_outlook_open, create_outlook_draft
+from mcp_university.utils.outlook import (
+    create_outlook_draft,
+    is_outlook_open,
+    normalize_outlook_recipients,
+)
+
+
+def test_normalize_outlook_recipients_removes_nested_display_names() -> None:
+    """Testet die Bereinigung doppelt formatierter Outlook-Empfänger."""
+    malformed = "'Adam Mann <adammann@gmail.com>' <Adam Mann <adammann@gmail.com>>"
+
+    assert normalize_outlook_recipients(malformed) == "adammann@gmail.com"
+    assert normalize_outlook_recipients("Exchange Anzeigename") == "Exchange Anzeigename"
 
 
 def test_outlook_imports_reload() -> None:

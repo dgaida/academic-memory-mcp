@@ -12,6 +12,7 @@ import platform
 import subprocess
 import sys
 import logging
+import threading
 import argparse
 import re
 import urllib.parse
@@ -20,6 +21,7 @@ import asyncio
 from pathlib import Path
 from typing import Dict, Any, Optional, List, Tuple
 from datetime import datetime, timedelta
+from logging.handlers import RotatingFileHandler
 
 from fastapi.responses import HTMLResponse
 from nicegui import app as nicegui_app, ui, run
@@ -78,10 +80,17 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger("email_class_gui_nicegui")
+GUI_LOG_FILENAME = "email-class-gui.log"
 
 THESIS_ROOT_FOLDER_NAME = "BachelorMasterThesen"
 SUPPORTED_DOCUMENT_SUFFIXES = {".pdf", ".docx"}
 GRADING_MARKS = ["1.0", "1.3", "1.7", "2.0", "2.3", "2.7", "3.0", "3.3", "3.7", "4.0", "5.0"]
+GRADING_TASKS = ["colloquium", "project", "review"]
+GRADING_TEMPLATE_BY_TASK = {
+    "colloquium": "config_colloquium_campus.json",
+    "project": "config_project_template.json",
+    "review": "config_review_template.json",
+}
 THESIS_TEMPLATE_BY_CLASS = {
     "BachelorThesis": "config_colloquium_campus.json",
     "BA_Kolloquium": "config_colloquium_campus.json",
@@ -93,6 +102,104 @@ THESIS_TEMPLATE_BY_CLASS = {
     "PraxisProjekt": "config_project_template.json",
     "Praxissemester": "config_project_template.json",
 }
+
+
+def configure_gui_logging(log_directory: Optional[Path] = None) -> Path:
+    """Konfiguriert Konsolen- und rotierendes Datei-Logging für die gesamte GUI.
+
+    Args:
+        log_directory (Optional[Path]): Optionales Zielverzeichnis für Tests oder Sonderstarts.
+
+    Returns:
+        Path: Pfad der aktiven GUI-Logdatei.
+    """
+    target_directory = log_directory or get_config().log_path
+    target_directory.mkdir(parents=True, exist_ok=True)
+    log_path = target_directory / GUI_LOG_FILENAME
+    root_logger = logging.getLogger()
+    resolved_log_path = log_path.resolve()
+    has_file_handler = any(
+        isinstance(handler, RotatingFileHandler)
+        and Path(handler.baseFilename).resolve() == resolved_log_path
+        for handler in root_logger.handlers
+    )
+    if not has_file_handler:
+        file_handler = RotatingFileHandler(
+            log_path,
+            maxBytes=5 * 1024 * 1024,
+            backupCount=5,
+            encoding="utf-8",
+        )
+        file_handler.setLevel(logging.DEBUG)
+        file_handler.setFormatter(logging.Formatter(
+            "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+        ))
+        root_logger.addHandler(file_handler)
+    root_logger.setLevel(logging.DEBUG)
+    logger.info("GUI-Datei-Logging aktiv: %s", log_path)
+    return log_path
+
+
+def install_gui_exception_logging() -> None:
+    """Installiert globale Protokollierung unbehandelter GUI- und Thread-Fehler."""
+    original_sys_excepthook = sys.excepthook
+    original_threading_excepthook = threading.excepthook
+
+    def log_uncaught_exception(
+        exception_type: type[BaseException],
+        exception: BaseException,
+        traceback: Any,
+    ) -> None:
+        """Protokolliert eine unbehandelte Ausnahme des Hauptthreads.
+
+        Args:
+            exception_type (type[BaseException]): Typ der Ausnahme.
+            exception (BaseException): Ausnahmeninstanz.
+            traceback (Any): Zugehöriges Traceback.
+
+        Returns:
+            None: Die Ausnahme wird protokolliert und weitergereicht.
+        """
+        logger.critical(
+            "Unbehandelte GUI-Ausnahme",
+            exc_info=(exception_type, exception, traceback),
+        )
+        original_sys_excepthook(exception_type, exception, traceback)
+
+    def log_thread_exception(args: threading.ExceptHookArgs) -> None:
+        """Protokolliert eine unbehandelte Ausnahme eines Hintergrundthreads.
+
+        Args:
+            args (threading.ExceptHookArgs): Ausnahmeinformationen des Threads.
+
+        Returns:
+            None: Die Ausnahme wird protokolliert und weitergereicht.
+        """
+        logger.critical(
+            "Unbehandelte Ausnahme im Thread %s",
+            args.thread.name if args.thread else "unbekannt",
+            exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
+        )
+        original_threading_excepthook(args)
+
+    def log_nicegui_exception(exception: Exception) -> None:
+        """Protokolliert eine von NiceGUI abgefangene Callback-Ausnahme.
+
+        Args:
+            exception (Exception): Von NiceGUI gemeldete Ausnahme.
+
+        Returns:
+            None: Die Ausnahme wird mit Traceback protokolliert.
+        """
+        logger.error(
+            "Unbehandelte NiceGUI-Callback-Ausnahme: %s",
+            exception,
+            exc_info=(type(exception), exception, exception.__traceback__),
+        )
+
+    sys.excepthook = log_uncaught_exception
+    threading.excepthook = log_thread_exception
+    nicegui_app.on_exception(log_nicegui_exception)
 
 
 class GUITools:
@@ -202,6 +309,11 @@ def safe_notify(message: str, type: str = 'info', position: str = 'bottom-right'
         type (str): Der Benachrichtigungstyp ('info', 'warning', 'positive', 'negative').
         position (str): Die Position auf dem Bildschirm.
     """
+    log_method = {
+        "negative": logger.error,
+        "warning": logger.warning,
+    }.get(type, logger.info)
+    log_method("GUI-Meldung [%s]: %s", type, message)
     try:
         ui.notify(message, type=type, position=position)
     except Exception:
@@ -654,6 +766,93 @@ def create_grading_config(
     return target_path
 
 
+def get_grading_template_name(task: str, email_class: str = "") -> str:
+    """Bestimmt das Generator-Template für Task und E-Mail-Klasse.
+
+    Args:
+        task (str): Ausgewählter Generator-Task.
+        email_class (str): Aktuelle E-Mail-Klasse für projektspezifische Templates.
+
+    Returns:
+        str: Dateiname des passenden Konfigurations-Templates.
+
+    Raises:
+        ValueError: Wenn der Task nicht unterstützt wird.
+    """
+    if task not in GRADING_TEMPLATE_BY_TASK:
+        raise ValueError(f"Nicht unterstützter Task: {task}")
+    if task == "project" and email_class == "WASP":
+        return "config_wasp1_template.json"
+    return GRADING_TEMPLATE_BY_TASK[task]
+
+
+def merge_existing_template_values(
+    template_data: Dict[str, Any],
+    existing_data: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Übernimmt vorhandene Werte für Felder, die im neuen Template existieren.
+
+    Die Struktur des Templates bleibt maßgeblich. Dadurch verschwinden Felder
+    anderer Tasks, während gemeinsame Angaben wie PDF-Datei, LLM-Einstellungen
+    und Ausgabeoptionen erhalten bleiben.
+
+    Args:
+        template_data (Dict[str, Any]): Konfiguration des neu gewählten Tasks.
+        existing_data (Dict[str, Any]): Bisherige Konfiguration.
+
+    Returns:
+        Dict[str, Any]: Neue task-spezifische Konfiguration mit übernommenen Werten.
+    """
+    merged_data: Dict[str, Any] = {}
+    for key, template_value in template_data.items():
+        existing_value = existing_data.get(key)
+        if isinstance(template_value, dict):
+            existing_section = existing_value if isinstance(existing_value, dict) else {}
+            merged_data[key] = merge_existing_template_values(template_value, existing_section)
+        elif key in existing_data and key not in {"task", "description"}:
+            merged_data[key] = existing_value
+        else:
+            merged_data[key] = template_value
+    return merged_data
+
+
+def switch_grading_config_task(
+    config_path: Path,
+    task: str,
+    email_class: str = "",
+    template_directory: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Wechselt eine Konfiguration atomar auf das Schema eines anderen Tasks.
+
+    Args:
+        config_path (Path): Zu aktualisierende JSON-Konfiguration.
+        task (str): Neu ausgewählter Task.
+        email_class (str): E-Mail-Klasse für ein mögliches Spezial-Template.
+        template_directory (Optional[Path]): Optionaler Template-Ordner für Tests.
+
+    Returns:
+        Dict[str, Any]: Gespeicherte task-spezifische Konfiguration.
+    """
+    template_name = get_grading_template_name(task, email_class)
+    template_path = (
+        template_directory / template_name
+        if template_directory is not None
+        else find_grading_template(template_name)
+    )
+    existing_data = json.loads(config_path.read_text(encoding="utf-8"))
+    template_data = json.loads(template_path.read_text(encoding="utf-8"))
+    merged_data = merge_existing_template_values(template_data, existing_data)
+    merged_data["task"] = task
+    temporary_path = config_path.with_suffix(".json.tmp")
+    temporary_path.write_text(
+        json.dumps(merged_data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    temporary_path.replace(config_path)
+    logger.info("Bewertungskonfiguration auf Task %s umgestellt: %s", task, config_path)
+    return merged_data
+
+
 def flatten_config_fields(data: Dict[str, Any], prefix: str = "") -> List[Tuple[str, Any]]:
     """Reduziert eine verschachtelte JSON-Konfiguration auf editierbare Blattfelder.
 
@@ -700,6 +899,32 @@ def update_config_field(config_path: Path, field_path: str, value: Any) -> None:
         encoding="utf-8",
     )
     temporary_path.replace(config_path)
+
+
+def is_valid_grading_config_value(field_path: str, value: Any) -> bool:
+    """Prüft formatgebundene Werte der Bewertungskonfiguration.
+
+    Args:
+        field_path (str): Punktgetrennter Pfad des Konfigurationsfelds.
+        value (Any): Zu prüfender Wert.
+
+    Returns:
+        bool: ``True``, wenn der Wert das vorgegebene Format erfüllt.
+    """
+    text_value = str(value or "").strip()
+    if field_path == "colloquium.time":
+        try:
+            datetime.strptime(text_value, "%H:%M")
+        except ValueError:
+            return False
+        return bool(re.fullmatch(r"\d{2}:\d{2}", text_value))
+    if field_path == "colloquium.date":
+        try:
+            datetime.strptime(text_value, "%d.%m.%Y")
+        except ValueError:
+            return False
+        return bool(re.fullmatch(r"\d{2}\.\d{2}\.\d{4}", text_value))
+    return True
 
 
 def get_grading_subprocess_environment() -> Dict[str, str]:
@@ -1272,6 +1497,50 @@ def _extract_event_text(event: Any, default: str = "") -> str:
     return _coerce_event_payload(event, default)
 
 
+def _extract_select_option(event: Any, options: List[Any], default: Any = None) -> Any:
+    """Extrahiert bevorzugt einen gültigen Optionswert aus einem Select-Event.
+
+    Quasar kann bei ``update:model-value`` zusätzliche technische Argumente wie
+    einen Index mitsenden. Deshalb wird zuerst der aktuelle Wert des Select-
+    Elements und erst danach das Event-Payload ausgewertet.
+
+    Args:
+        event (Any): NiceGUI-Event des Select-Elements.
+        options (List[Any]): Zulässige Select-Werte.
+        default (Any): Rückgabewert, wenn keine Option gefunden wird.
+
+    Returns:
+        Any: Gefundener Optionswert im ursprünglichen Datentyp oder der Standardwert.
+    """
+    candidates = [
+        getattr(getattr(event, "sender", None), "value", None),
+        getattr(event, "value", None),
+        getattr(event, "args", None),
+        event,
+    ]
+    for candidate in candidates:
+        if isinstance(candidate, dict):
+            nested_candidates = list(candidate.values())
+        elif isinstance(candidate, (list, tuple)):
+            nested_candidates = list(candidate)
+        else:
+            nested_candidates = [candidate]
+        for nested_candidate in nested_candidates:
+            candidate_value = _coerce_event_payload(nested_candidate, default)
+            for option in options:
+                if isinstance(option, bool):
+                    if isinstance(nested_candidate, bool) and nested_candidate is option:
+                        return option
+                    if isinstance(candidate_value, str) and candidate_value.lower() == str(option).lower():
+                        return option
+                elif type(candidate_value) is type(option) and candidate_value == option:
+                    return option
+                elif isinstance(option, str) and str(candidate_value) == option:
+                    return option
+    logger.warning("Kein gültiger Select-Wert gefunden: payload=%r, Optionen=%s", event, options)
+    return default
+
+
 def _merge_search_results(
     keyword_results: List[Dict[str, Any]],
     semantic_results: List[Dict[str, Any]],
@@ -1421,6 +1690,7 @@ class EmailClassApp:
         self.grading_files_table: Optional[ui.table] = None
         self.grading_config_container: Optional[ui.column] = None
         self.grading_status_label: Optional[ui.label] = None
+        self.grading_open_folder_button: Optional[ui.button] = None
         self.grading_create_button: Optional[ui.button] = None
         self.selected_grading_class: str = ""
         self.selected_grading_folder: Optional[Path] = None
@@ -1428,6 +1698,7 @@ class EmailClassApp:
 
     def build_ui(self) -> None:
         """Erstellt die vollständige Benutzeroberfläche in NiceGUI."""
+        logger.info("Baue NiceGUI-Oberfläche mit allen E-Mail-, Kalender- und Bewertungstabs auf.")
         ui.colors(primary='#1976D2', secondary='#26A69A', accent='#9C27B0')
         ui.add_head_html("""
         <script>
@@ -1993,11 +2264,18 @@ class EmailClassApp:
                         ui.label('📁 Ordnerinhalt und Bewertungskonfiguration').classes(
                             'font-bold text-sm text-slate-700'
                         )
-                        self.grading_create_button = ui.button(
-                            'Bewertung erstellen',
-                            icon='auto_awesome',
-                            on_click=self.create_grading,
-                        ).props('color=primary').classes('text-xs')
+                        with ui.row().classes('items-center gap-2'):
+                            self.grading_open_folder_button = ui.button(
+                                'Ordner öffnen',
+                                icon='folder_open',
+                                on_click=self.open_grading_folder,
+                            ).props('outline color=secondary').classes('text-xs')
+                            self.grading_open_folder_button.set_enabled(False)
+                            self.grading_create_button = ui.button(
+                                'Bewertung erstellen',
+                                icon='auto_awesome',
+                                on_click=self.create_grading,
+                            ).props('color=primary').classes('text-xs')
                         self.grading_create_button.set_enabled(False)
                     self.grading_files_table = ui.table(
                         columns=[
@@ -2024,6 +2302,7 @@ class EmailClassApp:
             event (Any): NiceGUI-Auswahlereignis.
         """
         self.selected_grading_class = _extract_event_text(event).strip()
+        logger.info("Bewertungsklasse ausgewählt: %s", self.selected_grading_class or "<leer>")
         self.selected_grading_folder = None
         self.selected_grading_config = None
         thesis_paths = get_thesis_class_paths()
@@ -2047,6 +2326,8 @@ class EmailClassApp:
             self.grading_config_container.clear()
         if self.grading_create_button:
             self.grading_create_button.set_enabled(False)
+        if self.grading_open_folder_button:
+            self.grading_open_folder_button.set_enabled(False)
         message = f"{len(folders)} offene Arbeitsordner gefunden."
         if self.grading_status_label:
             self.grading_status_label.set_text(message)
@@ -2058,6 +2339,7 @@ class EmailClassApp:
             row_data (Dict[str, Any]): Tabellenzeile des ausgewählten Ordners.
         """
         folder = Path(row_data.get('path', ''))
+        logger.info("Bewertungsordner ausgewählt: %s", folder)
         if not folder.exists():
             safe_notify("Der ausgewählte Ordner existiert nicht mehr.", type='negative')
             return
@@ -2094,6 +2376,8 @@ class EmailClassApp:
         self._render_grading_config(config_data)
         if self.grading_create_button:
             self.grading_create_button.set_enabled(True)
+        if self.grading_open_folder_button:
+            self.grading_open_folder_button.set_enabled(True)
         if self.grading_status_label:
             self.grading_status_label.set_text(f"Ausgewählt: {folder}")
 
@@ -2109,34 +2393,68 @@ class EmailClassApp:
         documents = [path.name for path in get_work_documents(self.selected_grading_folder or Path())]
         with self.grading_config_container:
             for field_path, value in flatten_config_fields(config_data):
+                select_options: Optional[List[Any]] = None
                 if isinstance(value, bool):
+                    select_options = [True, False]
                     element = ui.select(
-                        options=[True, False],
+                        options=select_options,
                         value=value,
                         label=field_path,
                     ).props('dense outlined').classes('w-full')
                 elif field_path == "pdf.filename":
                     selected = str(value) if value in documents else (documents[0] if documents else None)
+                    select_options = documents
                     element = ui.select(
-                        options=documents,
+                        options=select_options,
                         value=selected,
                         label=field_path,
                     ).props('dense outlined').classes('w-full')
                 elif field_path in {"project.mark", "project.grade", "mark", "grade"}:
+                    select_options = GRADING_MARKS
                     element = ui.select(
-                        options=GRADING_MARKS,
+                        options=select_options,
                         value=str(value) if value is not None else None,
                         label=field_path,
                     ).props('dense outlined clearable').classes('w-full')
+                elif field_path == "task":
+                    select_options = GRADING_TASKS
+                    element = ui.select(
+                        options=select_options,
+                        value=str(value) if value in GRADING_TASKS else None,
+                        label=field_path,
+                    ).props('dense outlined').classes('w-full')
+                elif field_path == "colloquium.time":
+                    element = ui.input(
+                        value="" if value is None else str(value),
+                        label=field_path,
+                        placeholder="HH:MM",
+                        validation={
+                            "Bitte HH:MM eingeben":
+                            lambda entry, path=field_path: is_valid_grading_config_value(path, entry)
+                        },
+                    ).props("dense outlined mask='##:##' no-error-icon").classes('w-full')
+                elif field_path == "colloquium.date":
+                    element = ui.input(
+                        value="" if value is None else str(value),
+                        label=field_path,
+                        placeholder="DD.MM.YYYY",
+                        validation={
+                            "Bitte DD.MM.YYYY eingeben":
+                            lambda entry, path=field_path: is_valid_grading_config_value(path, entry)
+                        },
+                    ).props("dense outlined mask='##.##.####' no-error-icon").classes('w-full')
                 else:
                     display_value = "" if value is None else str(value)
                     element = ui.input(value=display_value, label=field_path).props(
                         'dense outlined'
                     ).classes('w-full')
                 element.on(
-                    'change',
-                    lambda event, path=field_path: self.save_grading_config_field(
-                        path, _extract_event_text(event)
+                    'update:model-value',
+                    lambda event, path=field_path, options=select_options: self.save_grading_config_field(
+                        path,
+                        _extract_select_option(event, options)
+                        if options is not None
+                        else _extract_event_text(event),
                     ),
                 )
 
@@ -2148,14 +2466,61 @@ class EmailClassApp:
             value (Any): Neuer GUI-Wert.
         """
         if not self.selected_grading_config:
+            logger.warning("Konfigurationsänderung ohne ausgewählte JSON-Datei verworfen: %s", field_path)
+            return
+        if field_path == "task":
+            selected_task = str(value) if value in GRADING_TASKS else ""
+            logger.info(
+                "Task-Wechsel angefordert: Rohwert=%r, ausgewertet=%r, Konfiguration=%s",
+                value,
+                selected_task,
+                self.selected_grading_config,
+            )
+            if not selected_task:
+                safe_notify("Der ausgewählte Task konnte nicht gelesen werden.", type='negative')
+                return
+            try:
+                config_data = switch_grading_config_task(
+                    self.selected_grading_config,
+                    selected_task,
+                    self.selected_grading_class,
+                )
+                self._render_grading_config(config_data)
+                if self.grading_status_label:
+                    self.grading_status_label.set_text(
+                        f"Task und Konfiguration gespeichert: {selected_task}"
+                    )
+            except (OSError, KeyError, ValueError, json.JSONDecodeError) as exc:
+                logger.exception("Task konnte nicht gewechselt werden: %s", exc)
+                safe_notify(f"Task-Wechsel fehlgeschlagen: {exc}", type='negative')
+            return
+        if not is_valid_grading_config_value(field_path, value):
+            if self.grading_status_label:
+                self.grading_status_label.set_text(f"Ungültiges Format: {field_path}")
+            safe_notify(f"Ungültiges Format für {field_path}.", type='warning')
             return
         try:
+            logger.info(
+                "Speichere GUI-Konfigurationsfeld: Datei=%s, Feld=%s, Wert=%r",
+                self.selected_grading_config,
+                field_path,
+                value,
+            )
             update_config_field(self.selected_grading_config, field_path, value)
             if self.grading_status_label:
                 self.grading_status_label.set_text(f"Gespeichert: {field_path}")
         except (OSError, KeyError, ValueError, json.JSONDecodeError) as exc:
-            logger.error("Konfigurationsfeld %s konnte nicht gespeichert werden: %s", field_path, exc)
+            logger.exception("Konfigurationsfeld %s konnte nicht gespeichert werden: %s", field_path, exc)
             safe_notify(f"Speichern fehlgeschlagen: {exc}", type='negative')
+
+    def open_grading_folder(self) -> None:
+        """Öffnet den ausgewählten Studierendenordner im Datei-Explorer."""
+        if not self.selected_grading_folder:
+            safe_notify("Bitte zuerst einen Arbeitsordner auswählen.", type='warning')
+            return
+        result = open_in_explorer(str(self.selected_grading_folder))
+        if self.grading_status_label:
+            self.grading_status_label.set_text(result)
 
     def open_grading_file(self, row_data: Dict[str, Any]) -> None:
         """Öffnet eine Datei aus dem ausgewählten Arbeitsordner.
@@ -2177,6 +2542,11 @@ class EmailClassApp:
             self.grading_create_button.set_enabled(False)
         if self.grading_status_label:
             self.grading_status_label.set_text("Bewertung wird erstellt …")
+        logger.info(
+            "Bewertungserstellung gestartet: Ordner=%s, Konfiguration=%s",
+            self.selected_grading_folder,
+            self.selected_grading_config,
+        )
         command = [
             sys.executable,
             "-X",
@@ -2222,6 +2592,7 @@ class EmailClassApp:
         """
         selected_val = _extract_event_text(event).strip()
         self.selected_class = selected_val or ""
+        logger.info("E-Mail-Klasse in der GUI ausgewählt: %s", self.selected_class or "<leer>")
 
         if not self.selected_class:
             self._clear_all_tables()
@@ -2373,6 +2744,7 @@ class EmailClassApp:
             row_data (Dict[str, Any]): Zeilendaten der ausgewählten Person.
         """
         email_addr = row_data.get('email', '')
+        logger.info("Kontakt in der GUI ausgewählt: %s", email_addr or "<leer>")
         self.selected_address = email_addr
 
         if not email_addr:
@@ -2483,7 +2855,7 @@ class EmailClassApp:
                     self.steckbrief_btn.set_text("Erneut versuchen")
                     self.steckbrief_btn.enable()
         except Exception as exc:
-            logger.error(f"Fehler bei Steckbrief-Generierung: {exc}")
+            logger.exception("Fehler bei Steckbrief-Generierung: %s", exc)
             if self.steckbrief_markdown:
                 self.steckbrief_markdown.set_content(f"Fehler: {exc}")
             if self.steckbrief_btn:
@@ -2698,6 +3070,7 @@ class EmailClassApp:
     # -------------------------------------------------------------
     async def load_appointments(self) -> None:
         """Lädt die Termine aus appointments.md und befüllt die Tabelle."""
+        logger.info("Lade Wochen-Termine für die GUI.")
         if self.status_label:
             self.status_label.set_text("Lade Wochen-Termine aus appointments.md...")
         appointments = await run.io_bound(parse_appointments)
@@ -2722,6 +3095,11 @@ class EmailClassApp:
         self.selected_appointment = row_data
         subject = row_data.get('subject', '')
         participant_text = row_data.get('participant', '')
+        logger.info(
+            "Termin in der GUI ausgewählt: Betreff=%r, Teilnehmer=%r",
+            subject,
+            participant_text,
+        )
         self.app_participants = parse_appointment_participants(participant_text)
         if not self.app_participants and participant_text:
             self.app_participants = [{
@@ -3032,7 +3410,7 @@ class EmailClassApp:
                 if self.app_steckbrief_status:
                     self.app_steckbrief_status.set_text("Konnte keinen Steckbrief erzeugen.")
         except Exception as exc:
-            logger.error(f"Fehler bei manueller Steckbrief-Generierung: {exc}")
+            logger.exception("Fehler bei manueller Steckbrief-Generierung: %s", exc)
             if self.app_steckbrief_status:
                 self.app_steckbrief_status.set_text(f"Fehler: {exc}")
         finally:
@@ -3084,7 +3462,7 @@ class EmailClassApp:
                 if self.status_label:
                     self.status_label.set_text("Ordner-Zusammenfassung aktualisiert.")
         except Exception as exc:
-            logger.error(f"Fehler beim Aktualisieren der Zusammenfassung: {exc}")
+            logger.exception("Fehler beim Aktualisieren der Zusammenfassung: %s", exc)
             safe_notify(f"Fehler bei Zusammenfassung: {exc}", type='negative')
         finally:
             if self.status_label:
@@ -3227,7 +3605,7 @@ class EmailClassApp:
             if self.status_label:
                 self.status_label.set_text(f"E-Mail geladen: {Path(path_str).name}")
         except Exception as exc:
-            logger.error(f"Fehler beim Parsen der E-Mail {path_str}: {exc}")
+            logger.exception("Fehler beim Parsen der E-Mail %s: %s", path_str, exc)
             err_text = f"Fehler beim Laden: {exc}"
             if tab == 1 and self.tab1_viewer_body:
                 self.tab1_viewer_body.set_content(err_text)
@@ -3293,6 +3671,8 @@ class EmailClassApp:
 
 def main() -> None:
     """Startet die NiceGUI-Applikation mit CLI-Parametern."""
+    log_path = configure_gui_logging()
+    install_gui_exception_logging()
     parser = argparse.ArgumentParser(description="NiceGUI E-Mail & Termin-Zentrale")
     parser.add_argument(
         "--native",
@@ -3316,7 +3696,11 @@ def main() -> None:
     app_instance.build_ui()
 
     logger.info(
-        f"Starte NiceGUI-Interface (native={args.native}, port={args.port})..."
+        "Starte NiceGUI-Interface (native=%s, port=%s, reload=%s, Log=%s).",
+        args.native,
+        args.port,
+        not args.no_reload,
+        log_path,
     )
 
     try:
@@ -3329,6 +3713,11 @@ def main() -> None:
         )
     except (KeyboardInterrupt, asyncio.CancelledError):
         logger.info("NiceGUI-Interface wurde durch Benutzerabbruch beendet.")
+    except Exception:
+        logger.exception("NiceGUI-Interface wurde durch einen unerwarteten Fehler beendet.")
+        raise
+    finally:
+        logger.info("NiceGUI-Interface wurde beendet.")
 
 
 if __name__ in {"__main__", "__mp_main__"}:

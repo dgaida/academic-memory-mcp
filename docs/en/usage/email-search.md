@@ -147,8 +147,14 @@ directly into the NiceGUI interface:
 3. Clicking a folder displays its files; clicking a file opens it with the default application.  
 4. Existing `config_*.json` files are displayed as individual input fields. Changes are written to the JSON file immediately.  
 5. If the configuration is missing, the GUI creates it from the class-specific original template in the installed `colloquium-protocol-creator` dependency's `config_templates` folder. Thesis classes use the campus colloquium template, `WASP` uses the WASP1 template, and other project classes use the general project template.  
-6. `pdf.filename` is a dropdown containing all PDF and DOCX files (PDF first). `project.mark` and its supported alias `project.grade` are dropdowns with the supported grades from `1.0` through `5.0`. JSON fields containing Boolean values are displayed as `True`/`False` dropdowns and saved as actual JSON Booleans.  
-7. **“Create grading”** starts the installed generator pipeline in a separate Python process explicitly configured for UTF-8. This supports Unicode status output on Windows and keeps the GUI active even if the generator reports an error.  
+6. **“Open folder”** opens the selected student folder directly in File Explorer.
+7. `pdf.filename` is a dropdown containing all PDF and DOCX files (PDF first). `task` is restricted to `colloquium`, `project`, and `review`. Changing the task immediately loads the corresponding original template structure, removes fields that do not belong to the new task, and preserves as many values present in the new schema as possible, especially PDF, LLM, and output settings. The GUI then displays only fields belonging to the selected task. Every dropdown or text-field change is written to the JSON file immediately. `project.mark` and its supported alias `project.grade` are dropdowns with the supported grades from `1.0` through `5.0`. JSON fields containing Boolean values are displayed as `True`/`False` dropdowns and saved as actual JSON Booleans.
+8. `colloquium.time` accepts only a valid time in `HH:MM` format, while `colloquium.date` accepts only a valid date in `DD.MM.YYYY` format. Invalid or incomplete values are not saved.
+9. **“Create grading”** starts the installed generator pipeline in a separate Python process explicitly configured for UTF-8. This supports Unicode status output on Windows and keeps the GUI active even if the generator reports an error.
+
+When Outlook drafts are created, nested or duplicate recipient representations are automatically reduced to unique email addresses. This prevents invalid values such as `'Name <mail@example.com>' <Name <mail@example.com>>`.
+
+The entire GUI logs startup and shutdown, user actions, search and selection operations, configuration changes, background operations, and errors with tracebacks to `data/logs/email-class-gui.log`. The file rotates at 5 MB and five older log files are retained. Messages from all project modules used by the GUI are routed through the same root logger into this file as well.
 
 The dependency is installed from the tagged GitHub release through `pyproject.toml`. The GUI directly uses the templates maintained there, avoiding divergent copies in the Academic Memory project.
 
