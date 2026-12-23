@@ -8,6 +8,7 @@ This page summarizes central helper scripts. Details may vary depending on your 
 |---|---|---|
 | `scripts/process_sorted_emails.py` | classify, sort, archive, and review email drafts | `python scripts/process_sorted_emails.py` |
 | `scripts/email_search_gui.py` | quick local email search with a Gradio interface | `python scripts/email_search_gui.py` |
+| `scripts/generate_email_class_gui_nicegui.py` | generate synthetic emails for an email class as Outlook MSG files | `python scripts/generate_email_class_gui_nicegui.py` |
 | `scripts/replenish_datasets.py` | top up training and test datasets with older emails from class source folders | `python scripts/replenish_datasets.py -n 100 --min-age-days 180` |
 | `scripts/crawl_th_koeln_persons.py` | fetch TH Köln personnel data and responsibilities | `python scripts/crawl_th_koeln_persons.py --list-faculties` |
 
@@ -44,6 +45,27 @@ Typical tasks:
 - open emails in Outlook or File Explorer.  
 
 See also: [Email search](../usage/email-search.md).
+
+## `scripts/generate_email_class_gui_nicegui.py`
+
+Starts a NiceGUI interface that generates synthetic German-language emails for a freely named email class. The model configuration is taken entirely from the `okf` section in `config/models.yaml` (`provider`, `model`, `base_url`, `temperature`, and `max_tokens`). Personal details are anonymized by the local Ollama model before a cloud request and restored locally after the response.
+
+```bash
+python scripts/generate_email_class_gui_nicegui.py
+# optional desktop window
+python scripts/generate_email_class_gui_nicegui.py --native --no-reload
+```
+
+The email class is selected through a searchable dropdown. Its entries are the keys below `class_paths` in `config/classifier_paths.yaml`. The interface also accepts the topic, student name and email address, and a value of `k` from 1 through 5. **Inbox** and **SentItems** can be selected independently. If both are enabled, the application generates `k` messages per direction, for a total of `2k`.
+
+The default output directory is `Documents` and can be changed through a native folder picker. Files are stored under:
+
+```text
+<output directory>/<email class>/<student name>/Inbox/
+<output directory>/<email class>/<student name>/SentItems/
+```
+
+Filenames follow the Outlook macro convention `YYYYMMDD_HHMMSS - Subject.msg`. Creating genuine `.msg` files requires Windows, `pywin32`, and an installed Microsoft Outlook desktop application. Files are saved locally only and are not sent.
 
 ## `scripts/replenish_datasets.py` {#replenish-datasets-script}
 

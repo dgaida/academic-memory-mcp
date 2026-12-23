@@ -21,6 +21,7 @@ dependencies = [
     "sentence-transformers",
     "docling",
     "extract-msg",
+    "outlook_msg",
     "pdfminer.six",
     "python-docx",
     "beautifulsoup4",

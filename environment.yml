@@ -18,7 +18,8 @@ dependencies:
     - sentence-transformers
     - docling
     - liteparse
-    - extract-msg
+     - extract-msg
+     - outlook_msg
     - tzlocal
     - pdfminer.six
     - python-docx

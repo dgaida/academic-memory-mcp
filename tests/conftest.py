@@ -2,6 +2,7 @@
 import pytest
 import sys
 import types
+import os
 from unittest.mock import MagicMock
 
 # Ensure matplotlib uses Agg backend for CI
@@ -19,51 +20,63 @@ def create_mock_module(name):
     sys.modules[name] = m
     return m
 
-# Robustly mock all potentially missing libraries
-# win32com
-win32 = create_mock_module("win32com")
-win32_client = create_mock_module("win32com.client")
-win32.client = win32_client
-win32_client.Dispatch = MagicMock()
+# Robustly mock all potentially missing libraries. The opt-in live Windows
+# test must use the real local Ollama, Qdrant and Outlook integrations.
+live_windows_test = (
+    sys.platform == "win32"
+    and os.environ.get("MCP_UNIVERSITY_RUN_LIVE_WINDOWS_TESTS") == "1"
+)
 
-# ollama
-ollama = create_mock_module("ollama")
-ollama.Client = MagicMock()
+if not live_windows_test:
+    # win32com
+    win32 = create_mock_module("win32com")
+    win32_client = create_mock_module("win32com.client")
+    win32.client = win32_client
+    win32_client.Dispatch = MagicMock()
 
-# xgboost
-xgboost = create_mock_module("xgboost")
-xgboost.XGBClassifier = MagicMock
+    # ollama
+    ollama = create_mock_module("ollama")
+    ollama.Client = MagicMock()
 
-# sentence_transformers
-st = create_mock_module("sentence_transformers")
-st.SentenceTransformer = MagicMock
-create_mock_module("sentence_transformers.models")
+if not live_windows_test:
+    # xgboost
+    xgboost = create_mock_module("xgboost")
+    xgboost.XGBClassifier = MagicMock
+
+    # sentence_transformers
+    st = create_mock_module("sentence_transformers")
+    st.SentenceTransformer = MagicMock
+    create_mock_module("sentence_transformers.models")
 
 # qdrant_client
-qc = create_mock_module("qdrant_client")
-qc_models = create_mock_module("qdrant_client.models")
-qc.models = qc_models
-qc.QdrantClient = MagicMock
-qc_models.VectorParams = MagicMock
-qc_models.Distance = MagicMock()
-qc_models.Distance.COSINE = "Cosine"
-qc_models.PointStruct = MagicMock
-qc_models.Filter = MagicMock
-qc_models.FieldCondition = MagicMock
-qc_models.MatchValue = MagicMock
-qc_models.PointIdsList = MagicMock
+if not live_windows_test:
+    qc = create_mock_module("qdrant_client")
+    qc_models = create_mock_module("qdrant_client.models")
+    qc.models = qc_models
+    qc.QdrantClient = MagicMock
+    qc_models.VectorParams = MagicMock
+    qc_models.Distance = MagicMock()
+    qc_models.Distance.COSINE = "Cosine"
+    qc_models.PointStruct = MagicMock
+    qc_models.Filter = MagicMock
+    qc_models.FieldCondition = MagicMock
+    qc_models.MatchValue = MagicMock
+    qc_models.PointIdsList = MagicMock
 
-# rank_bm25
-# Use a real class for BM25Okapi to avoid unhashable type issues in mock init
-class MockBM25Okapi:
-    def __init__(self, corpus):
-        pass
-    def get_scores(self, query):
-        import numpy as np
-        return np.zeros(1)
+if not live_windows_test:
+    # rank_bm25
+    # Use a real class for BM25Okapi to avoid unhashable type issues in mock init
+    class MockBM25Okapi:
+        def __init__(self, corpus):
+            pass
 
-rank_bm25 = create_mock_module("rank_bm25")
-rank_bm25.BM25Okapi = MockBM25Okapi
+        def get_scores(self, query):
+            import numpy as np
+
+            return np.zeros(1)
+
+    rank_bm25 = create_mock_module("rank_bm25")
+    rank_bm25.BM25Okapi = MockBM25Okapi
 
 # shap
 shap = create_mock_module("shap")

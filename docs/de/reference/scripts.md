@@ -8,6 +8,7 @@ Diese Seite fasst zentrale Hilfsskripte zusammen. Details können je nach lokale
 |---|---|---|
 | `scripts/process_sorted_emails.py` | E-Mails klassifizieren, sortieren, archivieren und Antwortentwürfe prüfen | `python scripts/process_sorted_emails.py` |
 | `scripts/email_search_gui.py` | lokale E-Mail-Schnellsuche mit Gradio-Oberfläche | `python scripts/email_search_gui.py` |
+| `scripts/generate_email_class_gui_nicegui.py` | synthetische E-Mails für eine E-Mail-Klasse als Outlook-MSG erzeugen | `python scripts/generate_email_class_gui_nicegui.py` |
 | `scripts/replenish_datasets.py` | Trainings- und Testdaten mit älteren E-Mails aus Klassen-Quellordnern auffüllen | `python scripts/replenish_datasets.py -n 100 --min-age-days 180` |
 | `scripts/crawl_th_koeln_persons.py` | TH-Köln-Personendaten und Zuständigkeiten abrufen | `python scripts/crawl_th_koeln_persons.py --list-faculties` |
 
@@ -44,6 +45,27 @@ Typische Aufgaben:
 - E-Mails in Outlook oder im Datei-Explorer öffnen.  
 
 Siehe auch: [E-Mail-Suche](../usage/email-search.md).
+
+## `scripts/generate_email_class_gui_nicegui.py`
+
+Startet eine NiceGUI-Oberfläche, die synthetische deutschsprachige E-Mails für eine frei benannte E-Mail-Klasse erzeugt. Das Modell stammt vollständig aus dem Abschnitt `okf` in `config/models.yaml` (`provider`, `model`, `base_url`, `temperature` und `max_tokens`). Personenangaben werden vor einem Cloud-Aufruf durch das lokale Ollama-Modell anonymisiert und nach der Antwort lokal wieder eingesetzt.
+
+```bash
+python scripts/generate_email_class_gui_nicegui.py
+# optional als Desktop-Fenster
+python scripts/generate_email_class_gui_nicegui.py --native --no-reload
+```
+
+In der Oberfläche wird die E-Mail-Klasse über ein durchsuchbares Dropdown ausgewählt. Seine Einträge sind die Schlüssel unter `class_paths` aus `config/classifier_paths.yaml`. Zusätzlich werden Thema, Name und E-Mail-Adresse der studentischen Person sowie `k` zwischen 1 und 5 eingetragen. Die Richtungen **Posteingang** und **SentItems** sind unabhängig auswählbar. Sind beide aktiv, werden `k` Nachrichten pro Richtung, also insgesamt `2k`, erzeugt.
+
+Der Standard-Ausgabeordner ist `Dokumente` und kann über einen nativen Ordnerdialog geändert werden. Die Ablage erfolgt unter:
+
+```text
+<Ausgabeordner>/<E-Mail-Klasse>/<Name Student>/Inbox/
+<Ausgabeordner>/<E-Mail-Klasse>/<Name Student>/SentItems/
+```
+
+Die Dateinamen entsprechen dem Outlook-Makro-Schema `YYYYMMDD_HHMMSS - Betreff.msg`. Für echte `.msg`-Dateien werden Windows, `pywin32` und eine installierte Microsoft-Outlook-Desktopanwendung benötigt. Die Dateien werden nur lokal gespeichert und nicht versendet.
 
 ## `scripts/replenish_datasets.py` {#replenish-datasets-script}
 

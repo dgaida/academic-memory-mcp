@@ -13,6 +13,11 @@ BA_DL_ML_KI:
   url: "https://dgaida.github.io/wpf_dlml_th_public/"
   name: "WPF Deep Learning, Machine Learning und Künstliche Intelligenz"
 
+BA_Kolloquium:
+BachelorThesis:
+  url: "https://dgaida.github.io/student_projects/"
+  name: "Daniel Gaida - Studentische Projekte"
+
 # Mehrere aufeinanderfolgende Klassen ohne Wert teilen sich die direkt
 # nachfolgende Quelle. Dadurch muss die URL nur einmal gepflegt werden.
 PAV_Anerkennung:
