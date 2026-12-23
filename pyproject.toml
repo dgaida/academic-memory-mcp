@@ -40,7 +40,7 @@ dependencies = [
     "pytest-asyncio",
     "crawl4ai",
     "llm_client @ git+https://github.com/dgaida/llm_client.git",
-    "colloquium-protocol-creator @ git+https://github.com/dgaida/colloquium-protocol-creator.git@v0.4.2",
+    "colloquium-protocol-creator @ git+https://github.com/dgaida/colloquium-protocol-creator.git",
 ]
 requires-python = ">=3.10"
 
