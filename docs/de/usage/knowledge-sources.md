@@ -111,5 +111,7 @@ Der bestehende Watchdog überwacht zusätzlich alle eindeutigen Memory-Ordner au
 
 Beim Start meldet der Watchdog grob die Anzahl der überwachten Ordner, Memory-Ordner und bereits vorhandenen OKF-Bundles. Weitere Meldungen zeigen erkannte Änderungen, Start, Erfolg oder Fehler einer Aktualisierung.
 
+Beim ersten Start werden außerdem fehlende OKF-Bundles automatisch vorgemerkt, wenn ein konfigurierter `Memory`-Ordner mindestens eine PDF enthält und `okf/index.md` noch nicht existiert. Die Erzeugung erfolgt nach der normalen Debounce-Zeit.
+
 !!! note "Derzeitige Dateitypen"
     OKF verarbeitet derzeit PDF-Dateien. Andere von der Vektorsuche unterstützte Memory-Dateitypen erzeugen noch keine OKF-Artefakte.

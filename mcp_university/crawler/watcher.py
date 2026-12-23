@@ -587,12 +587,14 @@ class Watcher:
     def start(self) -> None:
         """Startet die rekursive Überwachung und Queue-Verarbeitung."""
         handler = IndexingHandler(self.crawler, self.queue, self.okf_queue)
+        initial_okf_builds = self._enqueue_initial_okf_builds()
         scheduled_roots = 0
         all_roots = set(self.watch_roots) | set(self.okf_bundles)
         existing_okf_count = sum(1 for path in set(self.okf_bundles.values()) if (path / "index.md").exists())
         print(
             f"Watchdog startet: {len(all_roots)} Ordner, "
-            f"{len(self.okf_bundles)} Memory-Ordner, {existing_okf_count} vorhandene OKF-Bundles."
+            f"{len(self.okf_bundles)} Memory-Ordner, {existing_okf_count} vorhandene OKF-Bundles, "
+            f"{initial_okf_builds} initiale OKF-Erzeugungen vorgemerkt."
         )
         for folder in sorted(all_roots, key=lambda item: str(item).lower()):
             path = Path(folder)
@@ -622,6 +624,45 @@ class Watcher:
             self.observer.stop()
         finally:
             self.observer.join()
+
+    def _enqueue_initial_okf_builds(self) -> int:
+        """Stellt fehlende OKF-Bundles vorhandener PDF-Sammlungen in die Queue.
+
+        Beim ersten Start gibt es für bereits vorhandene Dateien kein
+        ``on_created``-Ereignis. Daher wird für jeden konfigurierten Memory-
+        Ordner mit mindestens einer PDF eine Neuerzeugung vorgemerkt, sofern
+        ``okf/index.md`` noch fehlt.
+
+        Returns:
+            int: Anzahl der für die initiale Erzeugung vorgemerkten Bundles.
+        """
+        scheduled_count = 0
+        for memory_path, okf_path in self.okf_bundles.items():
+            if not memory_path.exists() or not memory_path.is_dir():
+                continue
+            if (okf_path / "index.md").exists():
+                continue
+            try:
+                pdf_paths = [
+                    file_path
+                    for file_path in memory_path.rglob("*")
+                    if file_path.is_file() and file_path.suffix.lower() == ".pdf"
+                ]
+            except OSError as exc:
+                logger.warning(
+                    f"PDF-Prüfung für initiale OKF-Erzeugung fehlgeschlagen: "
+                    f"{memory_path}: {exc}"
+                )
+                continue
+            if not pdf_paths:
+                continue
+
+            self.okf_queue.enqueue_path(pdf_paths[0])
+            scheduled_count += 1
+            logger.info(
+                f"Initiale OKF-Erzeugung vorgemerkt: {memory_path} -> {okf_path}"
+            )
+        return scheduled_count
 
 
 def enforce_primary_ollama_config(config: Any) -> Any:

@@ -1,6 +1,14 @@
 # Mappings of email classes to their associated website URLs for automated crawling
 # To add a new email class and its website, simply append a new entry below.
 
+BA_Algorithmik:
+  url: "https://dgaida.github.io/ba_algo_th_public/"
+  name: "Algorithmik"
+
+BA_CPS:
+  url: "https://dgaida.github.io/wpf_cps_th_public/"
+  name: "WPF Cyber-Phyische Systeme"
+
 BA_DL_ML_KI:
   url: "https://dgaida.github.io/wpf_dlml_th_public/"
   name: "WPF Deep Learning, Machine Learning und Künstliche Intelligenz"
@@ -18,3 +26,18 @@ PAV_VerlängerungAbgabe:
 PAV_Divers:
   url: "https://recht.nrw.de/lrgv/gesetz/04082026-hochschulgesetz-hg/"
   name: "Gesetz über die Hochschulen des Landes Nordrhein-Westfalen (Hochschulgesetz - HG)"
+  url: "https://recht.nrw.de/gvnrw/2026-s552/"
+  name: "Gesetz betreffend die Stärkung der Hochschullandschaft (Hochschulstärkungsgesetz)"
+
+PAV_Anerkennung:
+  url: "https://www.th-koeln.de/mam/downloads/deutsch/studium/rundumsstudium/organisation/th_koln_antrag_auf_anerkennung_von_prufungsleistungen_im_studium.pdf"
+  name: "Antrag auf Anerkennung von Prüfungsleistungen im Studium"
+
+PAV_Nachteilsausgleich:
+  url: "https://www.th-koeln.de/studium/studium-mit-beeintraechtigung-chronischer-oder-psychischer-erkrankung_123873.php"
+  name: "Inklusiv studieren | Studium mit Beeinträchtigung, chronischer oder psychischer Erkrankung"
+
+Praxissemester:
+  url: "https://praxissemester.gm.th-koeln.de/informationen/informatik"
+  name: "Praxissemesterinformationen - Fachbereich Informatik"
+

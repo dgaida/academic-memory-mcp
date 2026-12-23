@@ -289,6 +289,53 @@ def test_watcher_start_schedules_classifier_roots(mock_crawler, tmp_path):
         mock_observer.stop.assert_called_once()
 
 
+def test_watcher_enqueues_initial_okf_build_for_existing_pdf(mock_crawler, tmp_path):
+    """Testet die initiale OKF-Erzeugung für einen vorhandenen PDF-Memory-Ordner."""
+    memory_path = tmp_path / "module" / "Memory"
+    okf_path = tmp_path / "module" / "okf"
+    memory_path.mkdir(parents=True)
+    (memory_path / "regeln.pdf").write_bytes(b"pdf")
+
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "classifier_memory_paths.yaml").write_text(
+        yaml.safe_dump({"class_paths": {"BA_CPS": str(memory_path)}}),
+        encoding="utf-8",
+    )
+    mock_crawler.config.config_dir = config_dir
+
+    watcher = Watcher(mock_crawler, watch_roots=[memory_path], debounce_seconds=0)
+    with patch.object(watcher.okf_queue, "enqueue_path") as enqueue_path:
+        scheduled_count = watcher._enqueue_initial_okf_builds()
+
+    assert scheduled_count == 1
+    enqueue_path.assert_called_once_with(memory_path / "regeln.pdf")
+    assert not okf_path.exists()
+
+
+def test_watcher_does_not_enqueue_existing_or_non_pdf_okf(mock_crawler, tmp_path):
+    """Testet, dass vorhandene Bundles und PDF-lose Ordner übersprungen werden."""
+    existing_memory = tmp_path / "existing" / "Memory"
+    existing_okf = tmp_path / "existing" / "okf"
+    empty_memory = tmp_path / "empty" / "Memory"
+    existing_memory.mkdir(parents=True)
+    empty_memory.mkdir(parents=True)
+    (existing_memory / "regeln.pdf").write_bytes(b"pdf")
+    existing_okf.mkdir()
+    (existing_okf / "index.md").write_text("# OKF", encoding="utf-8")
+
+    watcher = Watcher(mock_crawler, watch_roots=[existing_memory, empty_memory], debounce_seconds=0)
+    watcher.okf_bundles = {
+        existing_memory: existing_okf,
+        empty_memory: empty_memory.parent / "okf",
+    }
+    with patch.object(watcher.okf_queue, "enqueue_path") as enqueue_path:
+        scheduled_count = watcher._enqueue_initial_okf_builds()
+
+    assert scheduled_count == 0
+    enqueue_path.assert_not_called()
+
+
 def test_install_windows_startup_task_falls_back_to_user_startup_folder(tmp_path, monkeypatch):
     """Testet den Startup-Ordner-Fallback bei verweigertem schtasks-Zugriff."""
     appdata_path = tmp_path / "AppData" / "Roaming"

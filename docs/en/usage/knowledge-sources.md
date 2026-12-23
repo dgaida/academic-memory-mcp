@@ -82,5 +82,7 @@ Run `mcp-uni watch`. The existing watchdog also monitors every unique Memory fol
 
 At startup, the watchdog prints coarse counts for monitored folders, Memory folders, and existing OKF bundles. Further messages report detected changes and update outcomes.
 
+On the first start, missing OKF bundles are also queued automatically when a configured `Memory` folder contains at least one PDF and `okf/index.md` does not exist yet. The build runs after the normal debounce period.
+
 !!! note "Current file types"
     OKF currently processes PDF files. Other Memory file types supported by vector search do not yet produce OKF artifacts.
