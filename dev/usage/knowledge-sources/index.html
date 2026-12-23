@@ -3266,6 +3266,7 @@
 </code></pre></div>
 <p>Der bestehende Watchdog überwacht zusätzlich alle eindeutigen Memory-Ordner aus <code>classifier_memory_paths.yaml</code>. Bei PDF-Änderungen wird nach einer kurzen Debounce-Zeit das betroffene OKF-Bundle vollständig neu erzeugt. Eine vollständige Neuerzeugung ist beabsichtigt, weil die aktuelle OKF-Pipeline keine verlässliche inkrementelle Löschung und Aktualisierung einzelner Artefakte unterstützt.</p>
 <p>Beim Start meldet der Watchdog grob die Anzahl der überwachten Ordner, Memory-Ordner und bereits vorhandenen OKF-Bundles. Weitere Meldungen zeigen erkannte Änderungen, Start, Erfolg oder Fehler einer Aktualisierung.</p>
+<p>Beim ersten Start werden außerdem fehlende OKF-Bundles automatisch vorgemerkt, wenn ein konfigurierter <code>Memory</code>-Ordner mindestens eine PDF enthält und <code>okf/index.md</code> noch nicht existiert. Die Erzeugung erfolgt nach der normalen Debounce-Zeit.</p>
 <div class="admonition note">
 <p class="admonition-title">Derzeitige Dateitypen</p>
 <p>OKF verarbeitet derzeit PDF-Dateien. Andere von der Vektorsuche unterstützte Memory-Dateitypen erzeugen noch keine OKF-Artefakte.</p>

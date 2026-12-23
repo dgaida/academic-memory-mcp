@@ -3193,6 +3193,7 @@
 <h2 id="watchdog">Watchdog<a class="headerlink" href="#watchdog" title="Permanent link">&para;</a></h2>
 <p>Run <code>mcp-uni watch</code>. The existing watchdog also monitors every unique Memory folder in <code>classifier_memory_paths.yaml</code>. A PDF change triggers a complete rebuild of the affected OKF bundle after debouncing. A rebuild is intentional because the current pipeline cannot reliably update and delete individual artifacts incrementally.</p>
 <p>At startup, the watchdog prints coarse counts for monitored folders, Memory folders, and existing OKF bundles. Further messages report detected changes and update outcomes.</p>
+<p>On the first start, missing OKF bundles are also queued automatically when a configured <code>Memory</code> folder contains at least one PDF and <code>okf/index.md</code> does not exist yet. The build runs after the normal debounce period.</p>
 <div class="admonition note">
 <p class="admonition-title">Current file types</p>
 <p>OKF currently processes PDF files. Other Memory file types supported by vector search do not yet produce OKF artifacts.</p>
