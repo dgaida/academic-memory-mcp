@@ -1603,12 +1603,12 @@
 <h2 id="live-prozessgraph-und-debugging">Live-Prozessgraph und Debugging<a class="headerlink" href="#live-prozessgraph-und-debugging" title="Permanent link">¶</a></h2>
 <p>Der Tab <strong>„Prozessgraph“</strong> stellt den Antwortlauf in Echtzeit als gerichteten Graphen dar. Ein laufender Schritt ist blau, ein abgeschlossener Schritt grün, ein übersprungener Schritt grau und ein fehlgeschlagener Schritt rot markiert. Der Graph enthält abhängig vom tatsächlichen Lauf unter anderem:</p>
 <ul>
-<li>Eingangsmail, bisherige Konversation und Personen-Steckbrief,</li>
-<li>erzeugte Suchfragen sowie gelieferte Memory-Chunks,</li>
-<li>OKF-Artefakte und Inhalte aus konfigurierten Webseiten,</li>
-<li>LLM-Aufrufe und die dabei verwendeten Prompts und Antworten,</li>
-<li>Tool-Aufrufe einschließlich <code>appointments.md</code> und <code>free_slots.md</code>,</li>
-<li>Mailentwurf und finalen Outlook-Entwurf oder Datei-Fallback.</li>
+<li>Eingangsmail, bisherige Konversation und Personen-Steckbrief,  </li>
+<li>erzeugte Suchfragen sowie gelieferte Memory-Chunks,  </li>
+<li>OKF-Artefakte und Inhalte aus konfigurierten Webseiten,  </li>
+<li>LLM-Aufrufe und die dabei verwendeten Prompts und Antworten,  </li>
+<li>Tool-Aufrufe einschließlich <code>appointments.md</code> und <code>free_slots.md</code>,  </li>
+<li>Mailentwurf und finalen Outlook-Entwurf oder Datei-Fallback.  </li>
 </ul>
 <p>Ein Klick auf einen Knoten oder eine Kante zeigt die zugehörigen Ein-, Ausgabe- oder Transportdaten im JSON-Inspektor unterhalb des Graphen. Läufe werden in <code>data/process_traces/</code> persistiert. Über die Lauf-Auswahl können deshalb neben der aktuell verarbeiteten E-Mail auch bereits abgeschlossene oder fehlgeschlagene Antwortprozesse untersucht werden.</p>
 <p>Der Knoten <strong>„Vektordatenbank“</strong> enthält den Indexpfad, jede einzelne Suchanfrage, <code>top_k</code>, Trefferzahl, Treffer mit Score, Quelle und vollständigem Chunk sowie die tatsächlich für den LLM-Kontext ausgewählten Chunks. Erfolglose Anfragen werden mit null Treffern dokumentiert und nicht mehr als leerer Diagnoseknoten dargestellt.</p>

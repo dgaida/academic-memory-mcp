@@ -1604,12 +1604,12 @@
 <h2 id="live-process-graph-and-debugging">Live process graph and debugging<a class="headerlink" href="#live-process-graph-and-debugging" title="Permanent link">¶</a></h2>
 <p>The <strong>“Process graph”</strong> tab displays the reply run as a directed graph in real time. A running step is blue, a completed step green, a skipped step gray, and a failed step red. Depending on the actual path taken, the graph includes:</p>
 <ul>
-<li>the input email, previous conversation, and person profile,</li>
-<li>generated retrieval questions and returned Memory chunks,</li>
-<li>OKF artifacts and content from configured websites,</li>
-<li>LLM calls including their prompts and responses,</li>
-<li>tool calls including <code>appointments.md</code> and <code>free_slots.md</code>,</li>
-<li>the email draft and final Outlook draft or file fallback.</li>
+<li>the input email, previous conversation, and person profile,  </li>
+<li>generated retrieval questions and returned Memory chunks,  </li>
+<li>OKF artifacts and content from configured websites,  </li>
+<li>LLM calls including their prompts and responses,  </li>
+<li>tool calls including <code>appointments.md</code> and <code>free_slots.md</code>,  </li>
+<li>the email draft and final Outlook draft or file fallback.  </li>
 </ul>
 <p>Clicking a node or edge displays its input, output, or transported data in the JSON inspector below the graph. Runs are persisted in <code>data/process_traces/</code>. The run selector therefore allows both the email currently being processed and previously completed or failed reply processes to be inspected.</p>
 <p>The <strong>“Vector database”</strong> node contains the index path, every individual query, <code>top_k</code>, hit count, hits with score, source, and complete chunk, plus the chunks actually selected for the LLM context. Unsuccessful queries are recorded with zero hits instead of producing an empty diagnostic node.</p>

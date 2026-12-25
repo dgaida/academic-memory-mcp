@@ -3191,7 +3191,11 @@
 </ul>
 <p>Recommendation: use both local sources. OKF is especially useful for small structured rule sets, while vector search remains valuable for large or heterogeneous collections.</p>
 <h2 id="watchdog">Watchdog<a class="headerlink" href="#watchdog" title="Permanent link">&para;</a></h2>
-<p>Run <code>mcp-uni watch</code>. The existing watchdog also monitors every unique Memory folder in <code>classifier_memory_paths.yaml</code>. A PDF change triggers a complete rebuild of the affected OKF bundle after debouncing. A rebuild is intentional because the current pipeline cannot reliably update and delete individual artifacts incrementally.</p>
+<p>Run <code>mcp-uni watch</code>. For a local live view of the queue, current task, and PDF chunks created during this run, start the NiceGUI interface:</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>mcp-uni<span class="w"> </span>watch<span class="w"> </span>--gui
+</code></pre></div>
+<p>The interface is available at <code>http://127.0.0.1:8088</code> by default. Use <code>--host</code>, <code>--port</code>, and <code>--no-open-browser</code> to control its bind address, port, and automatic browser launch. It displays both recursive summary tasks and OKF rebuilds. PDF chunks are shown only for PDFs from configured <code>Memory</code> folders that have been processed since the current watchdog process started. Chunk text remains exclusively in memory and is discarded when the process exits; it is written neither to the persistent watchdog queue nor to a separate file.</p>
+<p>The existing watchdog also monitors every unique Memory folder in <code>classifier_memory_paths.yaml</code>. A PDF change triggers a complete rebuild of the affected OKF bundle after debouncing. A rebuild is intentional because the current pipeline cannot reliably update and delete individual artifacts incrementally.</p>
 <p>At startup, the watchdog prints coarse counts for monitored folders, Memory folders, and existing OKF bundles. Further messages report detected changes and update outcomes.</p>
 <p>On the first start, missing OKF bundles are also queued automatically when a configured <code>Memory</code> folder contains at least one PDF and <code>okf/index.md</code> does not exist yet. The build runs after the normal debounce period.</p>
 <div class="admonition note">
