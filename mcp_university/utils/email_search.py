@@ -13,6 +13,7 @@ from mcp_university.config import get_config
 from academic_parser.mail_parser import MailParser
 
 logger = logging.getLogger(__name__)
+RECENT_EMAIL_CACHE_LIMIT = 50
 
 class EmailSearchEngine:
     """Engine für die schnelle Suche nach E-Mails mit Caching."""
@@ -57,8 +58,11 @@ class EmailSearchEngine:
         self.suggestions_cache_file = self.cache_file.parent / "suggestions_cache.json"
         self._load_suggestions_cache()
 
-        # Recent-Emails-Cache (vorberechnete letzte 10 Mails pro Klasse)
-        self._recent_emails_cache_file = self.cache_file.parent / "recent_emails_cache.json"
+        # Recent-Emails-Cache (vorberechnete letzte Mails pro Klasse)
+        # Der Dateiname enthält die Kapazität, damit ältere 10er-Caches nicht weiterverwendet werden.
+        self._recent_emails_cache_file = (
+            self.cache_file.parent / f"recent_emails_cache_{RECENT_EMAIL_CACHE_LIMIT}.json"
+        )
         self._load_recent_emails_cache()
 
         # Falls der Cache noch leer ist (z. B. erster Start), sofort aus dem Index befüllen
@@ -663,7 +667,7 @@ class EmailSearchEngine:
         cached = self._recent_emails_cache.get(canonical_class, {"inbox": [], "sent": []})
         return cached["inbox"][:limit], cached["sent"][:limit]
 
-    def _build_recent_emails_cache(self, limit: int = 10) -> None:
+    def _build_recent_emails_cache(self, limit: int = RECENT_EMAIL_CACHE_LIMIT) -> None:
         """Baut den klassenweisen Cache der neuesten E-Mails aus dem aktuellen Index auf.
 
         Iteriert einmalig über ``self.index``, sortiert pro Klasse nach Datum und
@@ -672,7 +676,7 @@ class EmailSearchEngine:
         ``_recent_emails_cache_file``.
 
         Args:
-            limit (int): Maximale Anzahl an E-Mails pro Ordner und Klasse. Standard ist 10.
+            limit (int): Maximale Anzahl an E-Mails pro Ordner und Klasse. Standard ist 50.
 
         Returns:
             None

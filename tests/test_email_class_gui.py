@@ -262,6 +262,40 @@ def test_get_recent_emails_for_class(mock_config: MagicMock, tmp_path: Path) -> 
         assert sent_res[-1]["subject"] == "Sent 1"
 
 
+def test_recent_emails_cache_keeps_50_mails(mock_config: MagicMock, tmp_path: Path) -> None:
+    """Testet, dass der vorberechnete Cache 50 Mails je Richtung vorhält.
+
+    Args:
+        mock_config (MagicMock): Gemockte Konfiguration.
+        tmp_path (Path): Temporärer Pfad.
+    """
+    cache_file = mock_config.data_dir / "cache" / "test_cache.json"
+
+    with patch("mcp_university.utils.email_search.get_config", return_value=mock_config):
+        engine = EmailSearchEngine(cache_file=cache_file)
+
+    engine.index = [
+        {
+            "subject": f"Inbox {index}",
+            "date": f"2026-01-{index + 1:02d}T10:00:00",
+            "path": str(tmp_path / f"inbox_{index}.eml"),
+            "folder": "Inbox",
+            "email_class": "BachelorThesis",
+        }
+        for index in range(50)
+    ]
+    engine._build_recent_emails_cache()
+
+    inbox_mails, sent_mails = engine.get_recent_emails_for_class(
+        "BachelorThesis",
+        limit=50,
+    )
+
+    assert len(inbox_mails) == 50
+    assert sent_mails == []
+    assert engine._recent_emails_cache_file.name == "recent_emails_cache_50.json"
+
+
 def test_open_in_outlook_and_explorer(tmp_path: Path) -> None:
     """Testet open_in_outlook und open_in_explorer Hilfsfunktionen.
 

@@ -126,6 +126,7 @@ If you do not remember the name but remember the topic, use class search. Select
 
 The NiceGUI interface combines several views:
 
+- Tab 1 shows the 50 latest emails from both Inbox and SentItems for the selected class,
 - current email search,  
 - email classes and contacts,  
 - person profiles,  

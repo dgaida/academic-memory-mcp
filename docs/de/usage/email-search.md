@@ -126,6 +126,7 @@ Wenn Sie sich nicht an den Namen erinnern, aber an das Thema, nutzen Sie die Kla
 
 Die NiceGUI-Oberfläche bündelt mehrere Sichten:
 
+- Tab 1 zeigt für die ausgewählte Klasse jeweils die 50 neuesten E-Mails aus Inbox und SentItems,
 - aktuelle E-Mail-Suche,  
 - E-Mail-Klassen und Kontakte,  
 - Personen-Steckbriefe,  

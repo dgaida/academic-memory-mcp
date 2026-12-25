@@ -18,6 +18,7 @@ from scripts.email_class_gui_nicegui import (
     open_folder_endpoint,
     EmailClassApp,
     GUITools,
+    RECENT_CLASS_EMAIL_LIMIT,
     _extract_event_text,
     _extract_select_option,
     configure_gui_logging,
@@ -35,6 +36,31 @@ from mcp_university.utils.email_archive_markdown_search import (
     EmailArchiveMarkdownSearch,
     EmailArchiveOllamaResearch,
 )
+
+
+@pytest.mark.asyncio
+async def test_class_selection_loads_latest_50_emails() -> None:
+    """Testet das Laden der 50 neuesten Mails je Richtung in Tab 1."""
+    app = EmailClassApp()
+    app.status_label = MagicMock()
+    app.recent_inbox_table = MagicMock()
+    app.recent_sent_table = MagicMock()
+    mock_engine = MagicMock()
+
+    with patch.object(GUITools, "engine", return_value=mock_engine), \
+         patch(
+             "scripts.email_class_gui_nicegui.run.io_bound",
+             side_effect=[([], []), [], {}],
+         ) as mock_io_bound, \
+         patch("scripts.email_class_gui_nicegui.safe_notify"):
+        await app.on_class_selected("BachelorThesis")
+
+    assert RECENT_CLASS_EMAIL_LIMIT == 50
+    assert mock_io_bound.await_args_list[0].args == (
+        mock_engine.get_recent_emails_for_class,
+        "BachelorThesis",
+        50,
+    )
 
 
 @pytest.fixture

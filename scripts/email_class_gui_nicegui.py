@@ -81,6 +81,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("email_class_gui_nicegui")
 GUI_LOG_FILENAME = "email-class-gui.log"
+RECENT_CLASS_EMAIL_LIMIT = 50
 
 THESIS_ROOT_FOLDER_NAME = "BachelorMasterThesen"
 SUPPORTED_DOCUMENT_SUFFIXES = {".pdf", ".docx"}
@@ -1788,7 +1789,9 @@ class EmailClassApp:
         with ui.splitter(value=50).classes('w-full h-[calc(100vh-170px)]') as splitter:
             with splitter.before:
                 with ui.column().classes('w-full p-2 gap-4 h-full overflow-y-auto'):
-                    ui.label('📥 Posteingang (Inbox) — Letzte 10').classes('font-bold text-sm text-slate-700')
+                    ui.label(
+                        f'📥 Posteingang (Inbox) — Letzte {RECENT_CLASS_EMAIL_LIMIT}'
+                    ).classes('font-bold text-sm text-slate-700')
                     self.recent_inbox_table = ui.table(
                         columns=[
                             {'name': 'date', 'label': 'Datum', 'field': 'date', 'sortable': True, 'align': 'left'},
@@ -1801,7 +1804,9 @@ class EmailClassApp:
                     ).classes('w-full cursor-pointer')
                     self.recent_inbox_table.on('rowClick', lambda e: self.display_email_details(e.args[1], tab=1))
 
-                    ui.label('📤 Gesendete Elemente (SentItems) — Letzte 10').classes('font-bold text-sm text-slate-700')
+                    ui.label(
+                        f'📤 Gesendete Elemente (SentItems) — Letzte {RECENT_CLASS_EMAIL_LIMIT}'
+                    ).classes('font-bold text-sm text-slate-700')
                     self.recent_sent_table = ui.table(
                         columns=[
                             {'name': 'date', 'label': 'Datum', 'field': 'date', 'sortable': True, 'align': 'left'},
@@ -1810,7 +1815,7 @@ class EmailClassApp:
                         ],
                         rows=[],
                         row_key='path',
-                        pagination={'rowsPerPage': 5}
+                        pagination={'rowsPerPage': 10}
                     ).classes('w-full cursor-pointer')
                     self.recent_sent_table.on('rowClick', lambda e: self.display_email_details(e.args[1], tab=1))
 
@@ -2603,11 +2608,11 @@ class EmailClassApp:
         if self.status_label:
             self.status_label.set_text(f"Lade Daten für E-Mail-Klasse '{self.selected_class}'...")
 
-        # 1. Tab 1: Letzte 10 Mails
+        # 1. Tab 1: Letzte Mails der Klasse
         recent_inbox, recent_sent = await run.io_bound(
             GUITools.engine().get_recent_emails_for_class,
             self.selected_class,
-            10
+            RECENT_CLASS_EMAIL_LIMIT
         )
 
         if self.recent_inbox_table:
