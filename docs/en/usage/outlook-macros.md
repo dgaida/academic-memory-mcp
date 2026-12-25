@@ -14,7 +14,7 @@ This project contains a sophisticated collection of Outlook VBA macros and Pytho
     *   *Interaction:* Upon start, the macro interactively asks how many days backward (default: 7) to search for new student emails.  
 *   **Downstream Usage of Exports:**  
     *   The free time slots are saved in `D:\TH_Koeln\academic-memory-mcp\data\free_slots.md` and are used by the LLM for draft reply suggestions (Action 2).  
-    *   The emails are saved in the Inbox folder and are directly available to NiceGUI for classification, summarization, and processing.
+    *   The emails are saved in the Inbox folder and are directly available to NiceGUI for classification, summarization, and processing.  
 
 ---
 
@@ -26,7 +26,7 @@ This project contains a sophisticated collection of Outlook VBA macros and Pytho
     *   Inbox emails: `D:\TH_Koeln\StudentMails\Inbox\`  
     *   Sent emails: `D:\TH_Koeln\StudentMails\SentItems\`  
     *   *Filename format:* `YYYYMMDD_HHMMSS - Subject.msg`  
-*   **Downstream Usage of Exports:** These are the raw data for the email processing workflow. NiceGUI (`scripts/process_sorted_emails.py`) reads all MSG files from these folders, classifies them into topics using Machine Learning (Transformer), determines the student's last name (Greedy Matching), and archives them in a structured way in the target path.
+*   **Downstream Usage of Exports:** These are the raw data for the email processing workflow. NiceGUI (`scripts/process_sorted_emails.py`) reads all MSG files from these folders, classifies them into topics using Machine Learning (Transformer), determines the student's last name (Greedy Matching), and archives them in a structured way in the target path.  
 
 ---
 

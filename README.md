@@ -79,7 +79,7 @@ When a new email is processed:
 1. The machine-learning pipeline classifies the email (e.g., student inquiring about Bachelor thesis guidelines).  
 2. The **Person Profiler** retrieves the student's background from the local database, checks active ontology records, and summarizes their past emails.  
 3. The local LLM generates a personalized draft reply in the correct tone (`Du` vs `Sie`), matching the professor’s exact style, using the relevant files from the database (e.g., inserting the current thesis guidelines doc).  
-4. The draft is presented in a custom NiceGUI interface for review and manual correction. A live, interactive process graph exposes completed steps and the data passed through nodes and edges for debugging.
+4. The draft is presented in a custom NiceGUI interface for review and manual correction. A live, interactive process graph exposes completed steps and the data passed through nodes and edges for debugging.  
 
 ### Scenario B: Meeting & Office Hours Preparation
 Before a weekly block of meetings or student office hours:  

@@ -48,12 +48,12 @@ The GUI handles reading, classification, pre-sorting, detailed review, and execu
 
 The **“Process graph”** tab displays the reply run as a directed graph in real time. A running step is blue, a completed step green, a skipped step gray, and a failed step red. Depending on the actual path taken, the graph includes:
 
-- the input email, previous conversation, and person profile,
-- generated retrieval questions and returned Memory chunks,
-- OKF artifacts and content from configured websites,
-- LLM calls including their prompts and responses,
-- tool calls including `appointments.md` and `free_slots.md`,
-- the email draft and final Outlook draft or file fallback.
+- the input email, previous conversation, and person profile,  
+- generated retrieval questions and returned Memory chunks,  
+- OKF artifacts and content from configured websites,  
+- LLM calls including their prompts and responses,  
+- tool calls including `appointments.md` and `free_slots.md`,  
+- the email draft and final Outlook draft or file fallback.  
 
 Clicking a node or edge displays its input, output, or transported data in the JSON inspector below the graph. Runs are persisted in `data/process_traces/`. The run selector therefore allows both the email currently being processed and previously completed or failed reply processes to be inspected.
 

@@ -48,12 +48,12 @@ Die GUI übernimmt Einlesen, Klassifikation, Vorsortierung, Detailprüfung und A
 
 Der Tab **„Prozessgraph“** stellt den Antwortlauf in Echtzeit als gerichteten Graphen dar. Ein laufender Schritt ist blau, ein abgeschlossener Schritt grün, ein übersprungener Schritt grau und ein fehlgeschlagener Schritt rot markiert. Der Graph enthält abhängig vom tatsächlichen Lauf unter anderem:
 
-- Eingangsmail, bisherige Konversation und Personen-Steckbrief,
-- erzeugte Suchfragen sowie gelieferte Memory-Chunks,
-- OKF-Artefakte und Inhalte aus konfigurierten Webseiten,
-- LLM-Aufrufe und die dabei verwendeten Prompts und Antworten,
-- Tool-Aufrufe einschließlich `appointments.md` und `free_slots.md`,
-- Mailentwurf und finalen Outlook-Entwurf oder Datei-Fallback.
+- Eingangsmail, bisherige Konversation und Personen-Steckbrief,  
+- erzeugte Suchfragen sowie gelieferte Memory-Chunks,  
+- OKF-Artefakte und Inhalte aus konfigurierten Webseiten,  
+- LLM-Aufrufe und die dabei verwendeten Prompts und Antworten,  
+- Tool-Aufrufe einschließlich `appointments.md` und `free_slots.md`,  
+- Mailentwurf und finalen Outlook-Entwurf oder Datei-Fallback.  
 
 Ein Klick auf einen Knoten oder eine Kante zeigt die zugehörigen Ein-, Ausgabe- oder Transportdaten im JSON-Inspektor unterhalb des Graphen. Läufe werden in `data/process_traces/` persistiert. Über die Lauf-Auswahl können deshalb neben der aktuell verarbeiteten E-Mail auch bereits abgeschlossene oder fehlgeschlagene Antwortprozesse untersucht werden.
 
