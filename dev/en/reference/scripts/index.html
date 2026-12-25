@@ -3161,7 +3161,7 @@
 <tbody>
 <tr>
 <td><code>scripts/process_sorted_emails.py</code></td>
-<td>classify, sort, archive, and review email drafts</td>
+<td>start NiceGUI for classification, archiving, drafts, and the live process graph</td>
 <td><code>python scripts/process_sorted_emails.py</code></td>
 </tr>
 <tr>
@@ -3190,6 +3190,7 @@
 <p>Central script for the email processing workflow.</p>
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>scripts/process_sorted_emails.py
 </code></pre></div>
+<p>The NiceGUI includes an interactive process graph. Clicking nodes and edges reveals their runtime data; current and previous runs are loaded from <code>data/process_traces/</code>.</p>
 <p>Typical tasks:</p>
 <ul>
 <li>display classified emails.  </li>

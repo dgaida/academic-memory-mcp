@@ -3300,7 +3300,7 @@
 </li>
 <li><strong>Was wird mit den Exports gemacht (Downstream-Nutzung):</strong>  <ul>
 <li>Die freien Zeitfenster werden in <code>D:\TH_Koeln\academic-memory-mcp\data\free_slots.md</code> abgelegt und vom LLM bei der Antwortgenerierung (Aktion 1) zur Erstellung von Terminvorschlägen herangezogen.  </li>
-<li>Die E-Mails werden im Inbox-Ordner gespeichert und stehen direkt für die Gradio GUI zur Klassifizierung, Zusammenfassung und Verarbeitung bereit.  </li>
+<li>Die E-Mails werden im Inbox-Ordner gespeichert und stehen direkt für die NiceGUI zur Klassifizierung, Zusammenfassung und Verarbeitung bereit.</li>
 </ul>
 </li>
 </ul>
@@ -3318,7 +3318,7 @@
 <li><em>Format des Dateinamens:</em> <code>YYYYMMDD_HHMMSS - Betreff.msg</code>  </li>
 </ul>
 </li>
-<li><strong>Was wird mit den Exports gemacht (Downstream-Nutzung):</strong> Dies sind die Rohdaten für den E-Mail-Verarbeitungsworkflow. Das Gradio GUI (<code>scripts/process_sorted_emails.py</code>) liest alle MSG-Dateien aus diesen Ordnern ein, klassifiziert sie mittels Machine Learning (Transformer) in Themengebiete, ermittelt den studentischen Nachnamen (Greedy Matching) und archiviert sie strukturiert im Zielpfad.  </li>
+<li><strong>Was wird mit den Exports gemacht (Downstream-Nutzung):</strong> Dies sind die Rohdaten für den E-Mail-Verarbeitungsworkflow. Die NiceGUI (<code>scripts/process_sorted_emails.py</code>) liest alle MSG-Dateien aus diesen Ordnern ein, klassifiziert sie mittels Machine Learning (Transformer) in Themengebiete, ermittelt den studentischen Nachnamen (Greedy Matching) und archiviert sie strukturiert im Zielpfad.</li>
 </ul>
 <hr />
 <h3 id="3-kalender-export-freie-zeitfenster-exportfreeslots">3. Kalender-Export / Freie Zeitfenster (ExportFreeSlots)<a class="headerlink" href="#3-kalender-export-freie-zeitfenster-exportfreeslots" title="Permanent link">&para;</a></h3>

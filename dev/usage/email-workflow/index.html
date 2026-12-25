@@ -557,6 +557,15 @@
 </a>
 </li>
 <li class="md-nav__item">
+<a class="md-nav__link" href="#live-prozessgraph-und-debugging">
+<span class="md-ellipsis">
+      
+        Live-Prozessgraph und Debugging
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#3-automatische-klassifikation">
 <span class="md-ellipsis">
       
@@ -1444,6 +1453,15 @@
 </a>
 </li>
 <li class="md-nav__item">
+<a class="md-nav__link" href="#live-prozessgraph-und-debugging">
+<span class="md-ellipsis">
+      
+        Live-Prozessgraph und Debugging
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#3-automatische-klassifikation">
 <span class="md-ellipsis">
       
@@ -1558,7 +1576,7 @@
 <h2 id="gesamtprozess">Gesamtprozess<a class="headerlink" href="#gesamtprozess" title="Permanent link">¶</a></h2>
 <div class="mermaid">graph TD
     A[Outlook Export] --&gt; B[Inbox / Quellordner]
-    B --&gt; C[Gradio GUI]
+    B --&gt; C[NiceGUI]
     C --&gt; D[Klassifikation]
     D --&gt; E[Archivpfad bestimmen]
     E --&gt; F[Kontext laden]
@@ -1577,10 +1595,23 @@
 </ul>
 <p>Die Outlook-Makros sind unter <a href="../outlook-macros/">Outlook Makros</a> beschrieben.</p>
 <h2 id="2-gui-starten">2. GUI starten<a class="headerlink" href="#2-gui-starten" title="Permanent link">¶</a></h2>
-<p>Der zentrale Workflow läuft über die Gradio-Oberfläche:</p>
+<p>Der zentrale Workflow läuft über die NiceGUI-Oberfläche. Auch <code>process_sorted_mails.bat</code> startet diese Oberfläche:</p>
+<p>Über <strong>„Beenden“</strong> in der Kopfzeile lässt sich die Oberfläche kontrolliert herunterfahren. Auch ein Abbruch über Strg+C wird ohne Python-Traceback als normaler Benutzerabbruch behandelt.</p>
 <div class="language-bash highlight"><pre><span></span><code><a href="#__codelineno-0-1" id="__codelineno-0-1" name="__codelineno-0-1"></a>python<span class="w"> </span>scripts/process_sorted_emails.py
 </code></pre></div>
 <p>Die GUI übernimmt Einlesen, Klassifikation, Vorsortierung, Detailprüfung und Ausführung der gewählten Aktionen. Manuelle Vorsortier-Skripte sind im Normalfall nicht erforderlich.</p>
+<h2 id="live-prozessgraph-und-debugging">Live-Prozessgraph und Debugging<a class="headerlink" href="#live-prozessgraph-und-debugging" title="Permanent link">¶</a></h2>
+<p>Der Tab <strong>„Prozessgraph“</strong> stellt den Antwortlauf in Echtzeit als gerichteten Graphen dar. Ein laufender Schritt ist blau, ein abgeschlossener Schritt grün, ein übersprungener Schritt grau und ein fehlgeschlagener Schritt rot markiert. Der Graph enthält abhängig vom tatsächlichen Lauf unter anderem:</p>
+<ul>
+<li>Eingangsmail, bisherige Konversation und Personen-Steckbrief,</li>
+<li>erzeugte Suchfragen sowie gelieferte Memory-Chunks,</li>
+<li>OKF-Artefakte und Inhalte aus konfigurierten Webseiten,</li>
+<li>LLM-Aufrufe und die dabei verwendeten Prompts und Antworten,</li>
+<li>Tool-Aufrufe einschließlich <code>appointments.md</code> und <code>free_slots.md</code>,</li>
+<li>Mailentwurf und finalen Outlook-Entwurf oder Datei-Fallback.</li>
+</ul>
+<p>Ein Klick auf einen Knoten oder eine Kante zeigt die zugehörigen Ein-, Ausgabe- oder Transportdaten im JSON-Inspektor unterhalb des Graphen. Läufe werden in <code>data/process_traces/</code> persistiert. Über die Lauf-Auswahl können deshalb neben der aktuell verarbeiteten E-Mail auch bereits abgeschlossene oder fehlgeschlagene Antwortprozesse untersucht werden.</p>
+<p>Der Knoten <strong>„Vektordatenbank“</strong> enthält den Indexpfad, jede einzelne Suchanfrage, <code>top_k</code>, Trefferzahl, Treffer mit Score, Quelle und vollständigem Chunk sowie die tatsächlich für den LLM-Kontext ausgewählten Chunks. Erfolglose Anfragen werden mit null Treffern dokumentiert und nicht mehr als leerer Diagnoseknoten dargestellt.</p>
 <h2 id="3-automatische-klassifikation">3. Automatische Klassifikation<a class="headerlink" href="#3-automatische-klassifikation" title="Permanent link">¶</a></h2>
 <p>Beim Scan analysiert das System die E-Mail und ordnet sie einer E-Mail-Klasse zu. Die Klasse bestimmt den fachlichen Kontext und den Zielordner.</p>
 <p>Beispiele für Klassen:</p>
@@ -1630,6 +1661,7 @@
 <li>Option zum Speichern von Anhängen.  </li>
 </ul>
 <p>Regieanweisungen sind sinnvoll, wenn die Antwort einen bestimmten Ton oder Inhalt haben soll, z. B. „kurz und freundlich“, „Termine per Zoom vorschlagen“ oder „auf Prüfungsordnung verweisen“.</p>
+<p>Das Feld <strong>„Hinweise / Regieanweisungen“</strong> ist nur bei <strong>„1) Antwort schreiben“</strong> sichtbar. Die Skill-Auswahl wird ausschließlich bei <strong>„5) Nutze Skill“</strong> eingeblendet.</p>
 <h2 id="7-kontext-fur-die-antwortgenerierung">7. Kontext für die Antwortgenerierung<a class="headerlink" href="#7-kontext-fur-die-antwortgenerierung" title="Permanent link">¶</a></h2>
 <p>Vor einer Antwort sammelt das System mehrere lokale Kontextquellen:</p>
 <table>
@@ -1746,6 +1778,10 @@
 <tr>
 <td><code>process_emails.log</code></td>
 <td>Detailliertes Logging der Verarbeitung.</td>
+</tr>
+<tr>
+<td><code>data/process_traces/*.json</code></td>
+<td>Persistierte Knoten, Kanten, Status und Diagnose-Payloads der Antwortläufe.</td>
 </tr>
 </tbody>
 </table>
