@@ -78,7 +78,15 @@ Recommendation: use both local sources. OKF is especially useful for small struc
 
 ## Watchdog
 
-Run `mcp-uni watch`. The existing watchdog also monitors every unique Memory folder in `classifier_memory_paths.yaml`. A PDF change triggers a complete rebuild of the affected OKF bundle after debouncing. A rebuild is intentional because the current pipeline cannot reliably update and delete individual artifacts incrementally.
+Run `mcp-uni watch`. For a local live view of the queue, current task, and PDF chunks created during this run, start the NiceGUI interface:
+
+```bash
+mcp-uni watch --gui
+```
+
+The interface is available at `http://127.0.0.1:8088` by default. Use `--host`, `--port`, and `--no-open-browser` to control its bind address, port, and automatic browser launch. It displays both recursive summary tasks and OKF rebuilds. PDF chunks are shown only for PDFs from configured `Memory` folders that have been processed since the current watchdog process started. Chunk text remains exclusively in memory and is discarded when the process exits; it is written neither to the persistent watchdog queue nor to a separate file.
+
+The existing watchdog also monitors every unique Memory folder in `classifier_memory_paths.yaml`. A PDF change triggers a complete rebuild of the affected OKF bundle after debouncing. A rebuild is intentional because the current pipeline cannot reliably update and delete individual artifacts incrementally.
 
 At startup, the watchdog prints coarse counts for monitored folders, Memory folders, and existing OKF bundles. Further messages report detected changes and update outcomes.
 

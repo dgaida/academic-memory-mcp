@@ -151,8 +151,14 @@ def search(
     perform_search(query, cfg, store, idx)
 
 @app.command()
-def watch(debug: bool = typer.Option(False, "--debug", "-d", help="Debug-Logging aktivieren")) -> None:
-    """Startet den Watchdog zur rekursiven Überwachung der classifier_paths-Ordner."""
+def watch(
+    debug: bool = typer.Option(False, "--debug", "-d", help="Debug-Logging aktivieren"),
+    gui: bool = typer.Option(False, "--gui", help="NiceGUI-Statusoberfläche starten"),
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind-Adresse der Watchdog-GUI"),
+    port: int = typer.Option(8088, "--port", help="Port der Watchdog-GUI"),
+    open_browser: bool = typer.Option(True, "--open-browser/--no-open-browser", help="Browser für die GUI öffnen"),
+) -> None:
+    """Startet den Watchdog optional mit einer NiceGUI-Statusoberfläche."""
     setup_logging(debug)
     from ..crawler.watcher import Watcher, enforce_primary_ollama_config
     cfg = enforce_primary_ollama_config(get_config())
@@ -163,7 +169,12 @@ def watch(debug: bool = typer.Option(False, "--debug", "-d", help="Debug-Logging
 
     crawler = Crawler(cfg, store, academic_parser, summarizer, idx)
     watcher = Watcher(crawler)
-    watcher.start()
+    if gui:
+        from ..crawler.watcher_gui import run_watchdog_gui
+
+        run_watchdog_gui(watcher, host=host, port=port, open_browser=open_browser)
+    else:
+        watcher.start()
 
 @app.command("watch-install-startup")
 def watch_install_startup(

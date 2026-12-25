@@ -125,6 +125,8 @@ Der Watchdog überwacht konfigurierte Ordner und aktualisiert den Index bei Änd
 mcp-uni watch
 ```
 
+Optional zeigt `mcp-uni watch --gui` unter `http://127.0.0.1:8088` eine NiceGUI-Live-Ansicht mit Warteschlange, aktueller Aufgabe und ausschließlich im Arbeitsspeicher gehaltenen PDF-Chunks des laufenden Watchdog-Prozesses.
+
 Für Windows kann der Watchdog als Autostart-Aufgabe eingerichtet werden:
 
 ```bash

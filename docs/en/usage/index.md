@@ -125,6 +125,8 @@ The watchdog monitors configured folders and updates the index when files change
 mcp-uni watch
 ```
 
+Optionally, `mcp-uni watch --gui` provides a NiceGUI live view at `http://127.0.0.1:8088`, including the queue, current task, and PDF chunks retained exclusively in memory for the current watchdog process.
+
 On Windows, the watchdog can be installed as a startup task:
 
 ```bash

@@ -7,8 +7,10 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock
 from typing import Any, Iterable, List, Optional
 from urllib.parse import urljoin
 from urllib.request import urlopen
@@ -20,6 +22,145 @@ from watchdog.observers import Observer
 from .crawler import Crawler
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class WatchdogTask:
+    """Beschreibt eine sichtbare Aufgabe des laufenden Watchdogs.
+
+    Args:
+        task_type: Technischer Aufgabentyp.
+        path: Betroffener Quellpfad.
+        label: Deutsche Bezeichnung für die GUI.
+        enqueued_at: Zeitpunkt der letzten Vormerkung.
+    """
+
+    task_type: str
+    path: str
+    label: str
+    enqueued_at: float
+
+
+class WatchdogRuntimeState:
+    """Hält flüchtigen, threadsicheren GUI-Zustand eines Watchdog-Laufs."""
+
+    def __init__(self) -> None:
+        """Initialisiert einen leeren Laufzeitstatus im Arbeitsspeicher."""
+        self.started_at = time.time()
+        self._lock = Lock()
+        self._current_task: Optional[WatchdogTask] = None
+        self._pdf_chunks: dict[str, list[str]] = {}
+        self._chunked_at: dict[str, float] = {}
+
+    def begin_task(self, task: WatchdogTask) -> None:
+        """Markiert eine Aufgabe als aktuell laufend.
+
+        Args:
+            task: Laufende Watchdog-Aufgabe.
+
+        Returns:
+            None
+        """
+        with self._lock:
+            self._current_task = task
+
+    def finish_task(self, task: WatchdogTask) -> None:
+        """Entfernt eine Aufgabe aus der Anzeige der aktuellen Verarbeitung.
+
+        Args:
+            task: Abgeschlossene oder fehlgeschlagene Aufgabe.
+
+        Returns:
+            None
+        """
+        with self._lock:
+            if self._current_task == task:
+                self._current_task = None
+
+    def store_pdf_chunks(self, pdf_path: Path, chunks: list[str]) -> None:
+        """Speichert PDF-Chunks ausschließlich im Arbeitsspeicher.
+
+        Args:
+            pdf_path: Quelldatei der Chunks.
+            chunks: Erzeugte Textabschnitte.
+
+        Returns:
+            None
+        """
+        normalized_path = str(pdf_path.resolve())
+        with self._lock:
+            self._pdf_chunks[normalized_path] = list(chunks)
+            self._chunked_at[normalized_path] = time.time()
+
+    def snapshot(self) -> dict[str, Any]:
+        """Liefert eine vom internen Zustand unabhängige Momentaufnahme.
+
+        Returns:
+            dict[str, Any]: Startzeit, aktuelle Aufgabe und PDF-Chunks.
+        """
+        with self._lock:
+            return {
+                "started_at": self.started_at,
+                "current_task": self._task_to_dict(self._current_task),
+                "pdf_chunks": {
+                    path: {
+                        "chunked_at": self._chunked_at[path],
+                        "chunks": list(chunks),
+                    }
+                    for path, chunks in self._pdf_chunks.items()
+                },
+            }
+
+    @staticmethod
+    def _task_to_dict(task: Optional[WatchdogTask]) -> Optional[dict[str, Any]]:
+        """Konvertiert eine Aufgabe in ein GUI-kompatibles Dictionary.
+
+        Args:
+            task: Optionale Watchdog-Aufgabe.
+
+        Returns:
+            Optional[dict[str, Any]]: Serialisierbare Aufgabe oder None.
+        """
+        if task is None:
+            return None
+        return {
+            "task_type": task.task_type,
+            "path": task.path,
+            "label": task.label,
+            "enqueued_at": task.enqueued_at,
+        }
+
+
+def chunk_text_for_watchdog(text: str, chunk_size: int = 2000, overlap: int = 300) -> list[str]:
+    """Teilt extrahierten PDF-Text deterministisch in überlappende Abschnitte.
+
+    Args:
+        text: Zu teilender Markdown-Text.
+        chunk_size: Maximale Zeichenzahl pro Abschnitt.
+        overlap: Überlappung aufeinanderfolgender Abschnitte.
+
+    Returns:
+        list[str]: Nicht leere Textabschnitte.
+    """
+    if not text.strip():
+        return []
+    if chunk_size <= 0 or overlap < 0 or overlap >= chunk_size:
+        raise ValueError("chunk_size muss positiv und overlap kleiner als chunk_size sein.")
+    chunks = []
+    position = 0
+    while position < len(text):
+        end = min(position + chunk_size, len(text))
+        if end < len(text):
+            paragraph_boundary = text.rfind("\n\n", position, end)
+            if paragraph_boundary > position + chunk_size // 2:
+                end = paragraph_boundary
+        chunk = text[position:end].strip()
+        if chunk:
+            chunks.append(chunk)
+        if end >= len(text):
+            break
+        position = max(position + 1, end - overlap)
+    return chunks
 
 
 class MemoryOKFPathLoader:
@@ -83,6 +224,7 @@ class OKFUpdateQueue:
         crawler: Crawler,
         bundles: dict[Path, Path],
         debounce_seconds: float = 5.0,
+        runtime_state: Optional[WatchdogRuntimeState] = None,
     ) -> None:
         """Initialisiert die OKF-Warteschlange.
 
@@ -90,6 +232,7 @@ class OKFUpdateQueue:
             crawler: Crawler mit zentraler Modellkonfiguration.
             bundles: Zuordnung von Memory-Quellen zu OKF-Zielen.
             debounce_seconds: Ruhezeit vor einer Neuerzeugung.
+            runtime_state: Flüchtiger Status für die Watchdog-GUI.
 
         Returns:
             None
@@ -99,6 +242,7 @@ class OKFUpdateQueue:
         self.debounce_seconds = debounce_seconds
         self._pending: dict[Path, float] = {}
         self._lock = Lock()
+        self.runtime_state = runtime_state
 
     def enqueue_path(self, changed_path: Path) -> None:
         """Merkt das Bundle eines geänderten Memory-Pfads vor.
@@ -135,12 +279,35 @@ class OKFUpdateQueue:
                 if force or now - changed_at >= self.debounce_seconds
             ]
         for memory_path in due_sources:
+            task = WatchdogTask(
+                task_type="okf",
+                path=str(memory_path),
+                label="OKF-Bundle und PDF-Chunks erzeugen",
+                enqueued_at=now,
+            )
             try:
+                if self.runtime_state:
+                    self.runtime_state.begin_task(task)
                 self._rebuild(memory_path, self.bundles[memory_path])
                 with self._lock:
                     self._pending.pop(memory_path, None)
             except Exception as exc:
                 logger.exception(f"OKF-Neuerzeugung für {memory_path} fehlgeschlagen: {exc}")
+            finally:
+                if self.runtime_state:
+                    self.runtime_state.finish_task(task)
+
+    def pending_tasks_snapshot(self) -> list[WatchdogTask]:
+        """Liefert alle vorgemerkten OKF-Aufgaben threadsicher.
+
+        Returns:
+            list[WatchdogTask]: Nach Pfad sortierte Aufgaben.
+        """
+        with self._lock:
+            return [
+                WatchdogTask("okf", str(path), "OKF-Bundle und PDF-Chunks erzeugen", changed_at)
+                for path, changed_at in sorted(self._pending.items(), key=lambda item: str(item[0]).lower())
+            ]
 
     def _rebuild(self, memory_path: Path, okf_path: Path) -> None:
         """Entfernt generierte Artefakte und baut ein Bundle vollständig neu.
@@ -173,6 +340,7 @@ class OKFUpdateQueue:
                 invalid_response_retries=self.crawler.config.okf.invalid_response_retries,
             )
             run_okf_pipeline(okf_config)
+            self._capture_pdf_chunks(memory_path, temporary_okf_path / "documents")
             okf_path.mkdir(parents=True, exist_ok=True)
             for directory_name in ("documents", "concepts", "entities", "definitions", "tables"):
                 generated_directory = okf_path / directory_name
@@ -185,6 +353,29 @@ class OKFUpdateQueue:
             if temporary_index.exists():
                 shutil.copy2(temporary_index, okf_path / "index.md")
         logger.info(f"OKF-Bundle aktualisiert: {okf_path}")
+
+    def _capture_pdf_chunks(self, memory_path: Path, document_path: Path) -> None:
+        """Übernimmt erzeugte PDF-Textabschnitte in den flüchtigen GUI-Status.
+
+        Args:
+            memory_path: Wurzelordner der PDF-Sammlung.
+            document_path: Temporärer Ordner mit geparsten Markdown-Dokumenten.
+
+        Returns:
+            None
+        """
+        if not self.runtime_state or not document_path.exists():
+            return
+        for markdown_path in document_path.rglob("*.md"):
+            relative_path = markdown_path.relative_to(document_path).with_suffix(".pdf")
+            pdf_path = memory_path / relative_path
+            try:
+                text = markdown_path.read_text(encoding="utf-8")
+                chunks = chunk_text_for_watchdog(text)
+                self.runtime_state.store_pdf_chunks(pdf_path, chunks)
+                logger.info(f"{len(chunks)} flüchtige GUI-Chunks erfasst: {pdf_path}")
+            except OSError as exc:
+                logger.warning(f"PDF-Chunks konnten nicht erfasst werden: {markdown_path}: {exc}")
 
 
 class ClassifierPathLoader:
@@ -273,6 +464,7 @@ class RecursiveSummaryQueue:
         watch_roots: List[Path],
         queue_path: Optional[Path] = None,
         debounce_seconds: float = 5.0,
+        runtime_state: Optional[WatchdogRuntimeState] = None,
     ) -> None:
         """Initialisiert die Queue.
 
@@ -281,6 +473,7 @@ class RecursiveSummaryQueue:
             watch_roots (List[Path]): Überwachte Wurzelordner.
             queue_path (Optional[Path]): Pfad der persistenten Queue-Datei.
             debounce_seconds (float): Wartezeit zum Bündeln schneller Dateiänderungen.
+            runtime_state: Flüchtiger Status für die Watchdog-GUI.
         """
         self.crawler = crawler
         self.watch_roots = [root.resolve() for root in watch_roots]
@@ -289,6 +482,7 @@ class RecursiveSummaryQueue:
         self._lock = Lock()
         self._pending_roots: set[str] = set()
         self._last_event_at: dict[str, float] = {}
+        self.runtime_state = runtime_state
         self._load()
 
     def enqueue_path(self, changed_path: Path) -> None:
@@ -346,12 +540,40 @@ class RecursiveSummaryQueue:
                 continue
 
             try:
+                task = WatchdogTask(
+                    task_type="summary",
+                    path=str(root),
+                    label="Rekursive Zusammenfassung aktualisieren",
+                    enqueued_at=last_event_at,
+                )
+                if self.runtime_state:
+                    self.runtime_state.begin_task(task)
                 logger.info(f"Starte rekursive Aktualisierung der Zusammenfassungen: {root}")
                 self.crawler._process_directory(root)
                 self._mark_done(root_key)
                 logger.info(f"Rekursive Aktualisierung abgeschlossen: {root}")
             except Exception as exc:
                 logger.exception(f"Fehler bei rekursiver Aktualisierung von {root}: {exc}")
+            finally:
+                if self.runtime_state:
+                    self.runtime_state.finish_task(task)
+
+    def pending_tasks_snapshot(self) -> list[WatchdogTask]:
+        """Liefert alle vorgemerkten Zusammenfassungsaufgaben threadsicher.
+
+        Returns:
+            list[WatchdogTask]: Nach Pfad sortierte Aufgaben.
+        """
+        with self._lock:
+            return [
+                WatchdogTask(
+                    "summary",
+                    root_key,
+                    "Rekursive Zusammenfassung aktualisieren",
+                    self._last_event_at.get(root_key, 0.0),
+                )
+                for root_key in sorted(self._pending_roots)
+            ]
 
     def is_ollama_available(self) -> bool:
         """Prüft die Erreichbarkeit der primären Ollama-base_url aus models.yaml.
@@ -566,6 +788,7 @@ class Watcher:
         queue_path: Optional[Path] = None,
         debounce_seconds: float = 5.0,
         poll_interval_seconds: float = 10.0,
+        runtime_state: Optional[WatchdogRuntimeState] = None,
     ) -> None:
         """Initialisiert den Watcher.
 
@@ -575,14 +798,21 @@ class Watcher:
             queue_path (Optional[Path]): Optionaler Queue-Dateipfad.
             debounce_seconds (float): Wartezeit zum Bündeln schneller Änderungen.
             poll_interval_seconds (float): Intervall für Queue-Verarbeitungsversuche.
+            runtime_state: Optionaler flüchtiger Status für eine GUI.
         """
         self.crawler = crawler
         self.watch_roots = watch_roots or ClassifierPathLoader(crawler.config).load()
         self.okf_bundles = MemoryOKFPathLoader(crawler.config).load()
         self.observer = Observer()
-        self.queue = RecursiveSummaryQueue(crawler, self.watch_roots, queue_path, debounce_seconds)
-        self.okf_queue = OKFUpdateQueue(crawler, self.okf_bundles, debounce_seconds)
+        self.runtime_state = runtime_state or WatchdogRuntimeState()
+        self.queue = RecursiveSummaryQueue(
+            crawler, self.watch_roots, queue_path, debounce_seconds, self.runtime_state
+        )
+        self.okf_queue = OKFUpdateQueue(
+            crawler, self.okf_bundles, debounce_seconds, self.runtime_state
+        )
         self.poll_interval_seconds = poll_interval_seconds
+        self._stop_event = Event()
 
     def start(self) -> None:
         """Startet die rekursive Überwachung und Queue-Verarbeitung."""
@@ -612,7 +842,7 @@ class Watcher:
         logger.info("Watchdog für rekursive Zusammenfassungen gestartet.")
         next_queue_check = 0.0
         try:
-            while True:
+            while not self._stop_event.is_set():
                 now = time.time()
                 if now >= next_queue_check:
                     self.queue.process_due()
@@ -621,9 +851,37 @@ class Watcher:
                 time.sleep(1)
         except KeyboardInterrupt:
             logger.info("Watchdog wird beendet.")
-            self.observer.stop()
         finally:
+            self.observer.stop()
             self.observer.join()
+
+    def stop(self) -> None:
+        """Fordert das threadsichere Beenden des Watchdogs an.
+
+        Returns:
+            None
+        """
+        self._stop_event.set()
+
+    def status_snapshot(self) -> dict[str, Any]:
+        """Liefert den vollständigen flüchtigen Zustand für die GUI.
+
+        Returns:
+            dict[str, Any]: Laufzeitstatus einschließlich aller offenen Aufgaben.
+        """
+        snapshot = self.runtime_state.snapshot()
+        pending_tasks = self.queue.pending_tasks_snapshot() + self.okf_queue.pending_tasks_snapshot()
+        snapshot["pending_tasks"] = [
+            {
+                "task_type": task.task_type,
+                "path": task.path,
+                "label": task.label,
+                "enqueued_at": task.enqueued_at,
+                "enqueued_at_text": datetime.fromtimestamp(task.enqueued_at).strftime("%d.%m.%Y %H:%M:%S"),
+            }
+            for task in sorted(pending_tasks, key=lambda item: (item.enqueued_at, item.path))
+        ]
+        return snapshot
 
     def _enqueue_initial_okf_builds(self) -> int:
         """Stellt fehlende OKF-Bundles vorhandener PDF-Sammlungen in die Queue.

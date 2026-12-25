@@ -107,6 +107,14 @@ Empfehlung: beide lokalen Quellen verwenden. Für kleine, klar strukturierte Reg
 mcp-uni watch
 ```
 
+Für eine lokale Live-Ansicht der Warteschlange, der aktuellen Aufgabe und der in diesem Lauf erzeugten PDF-Chunks starten Sie den Watchdog mit NiceGUI:
+
+```bash
+mcp-uni watch --gui
+```
+
+Die Oberfläche ist standardmäßig unter `http://127.0.0.1:8088` erreichbar. Mit `--host`, `--port` und `--no-open-browser` lassen sich Bind-Adresse, Port und automatisches Öffnen des Browsers steuern. Sie zeigt sowohl rekursive Zusammenfassungsaufgaben als auch OKF-Neuerzeugungen. PDF-Chunks werden nur für PDFs aus konfigurierten `Memory`-Ordnern angezeigt, die seit dem Start des aktuellen Watchdog-Prozesses verarbeitet wurden. Die Chunk-Texte verbleiben ausschließlich im Arbeitsspeicher und werden beim Beenden verworfen; sie werden weder in der persistenten Watchdog-Queue noch in einer separaten Datei gespeichert.
+
 Der bestehende Watchdog überwacht zusätzlich alle eindeutigen Memory-Ordner aus `classifier_memory_paths.yaml`. Bei PDF-Änderungen wird nach einer kurzen Debounce-Zeit das betroffene OKF-Bundle vollständig neu erzeugt. Eine vollständige Neuerzeugung ist beabsichtigt, weil die aktuelle OKF-Pipeline keine verlässliche inkrementelle Löschung und Aktualisierung einzelner Artefakte unterstützt.
 
 Beim Start meldet der Watchdog grob die Anzahl der überwachten Ordner, Memory-Ordner und bereits vorhandenen OKF-Bundles. Weitere Meldungen zeigen erkannte Änderungen, Start, Erfolg oder Fehler einer Aktualisierung.

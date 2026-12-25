@@ -13,7 +13,9 @@ from mcp_university.crawler.watcher import (
     MemoryOKFPathLoader,
     OKFUpdateQueue,
     RecursiveSummaryQueue,
+    WatchdogRuntimeState,
     Watcher,
+    chunk_text_for_watchdog,
     enforce_primary_ollama_config,
     install_windows_startup_task,
 )
@@ -120,6 +122,63 @@ def test_okf_update_queue_rebuilds_changed_memory_bundle(mock_crawler, tmp_path)
         queue.process_due(force=True)
 
     rebuild.assert_called_once_with(memory_path.resolve(), okf_path.resolve())
+
+
+def test_okf_queue_exposes_pending_and_current_task(mock_crawler, tmp_path):
+    """Testet flüchtige Statusdaten einer laufenden OKF-Aufgabe."""
+    memory_path = tmp_path / "subject" / "Memory"
+    okf_path = tmp_path / "subject" / "okf"
+    memory_path.mkdir(parents=True)
+    changed_pdf = memory_path / "rules.pdf"
+    changed_pdf.write_bytes(b"pdf")
+    runtime_state = WatchdogRuntimeState()
+    queue = OKFUpdateQueue(
+        mock_crawler,
+        {memory_path: okf_path},
+        debounce_seconds=0,
+        runtime_state=runtime_state,
+    )
+    queue.enqueue_path(changed_pdf)
+
+    assert queue.pending_tasks_snapshot()[0].task_type == "okf"
+
+    def assert_current_task(source_path, target_path):
+        """Prüft den während des Rebuilds sichtbaren Status."""
+        assert source_path == memory_path.resolve()
+        assert target_path == okf_path.resolve()
+        assert runtime_state.snapshot()["current_task"]["task_type"] == "okf"
+
+    with patch.object(queue, "_rebuild", side_effect=assert_current_task):
+        queue.process_due(force=True)
+
+    assert runtime_state.snapshot()["current_task"] is None
+    assert queue.pending_tasks_snapshot() == []
+
+
+def test_runtime_state_keeps_pdf_chunks_only_in_memory(tmp_path):
+    """Testet die flüchtige und defensiv kopierte Speicherung von PDF-Chunks."""
+    pdf_path = tmp_path / "Memory" / "rules.pdf"
+    pdf_path.parent.mkdir()
+    pdf_path.write_bytes(b"pdf")
+    runtime_state = WatchdogRuntimeState()
+    chunks = ["Erster Abschnitt", "Zweiter Abschnitt"]
+
+    runtime_state.store_pdf_chunks(pdf_path, chunks)
+    chunks.append("Nachträgliche Änderung")
+    snapshot = runtime_state.snapshot()
+
+    assert snapshot["pdf_chunks"][str(pdf_path.resolve())]["chunks"] == [
+        "Erster Abschnitt",
+        "Zweiter Abschnitt",
+    ]
+    assert list(tmp_path.rglob("*chunk*")) == []
+
+
+def test_chunk_text_for_watchdog_creates_overlapping_chunks():
+    """Testet die deterministische Chunk-Erzeugung für die GUI."""
+    chunks = chunk_text_for_watchdog("abcdefghijklmnopqrstuvwxyz", chunk_size=10, overlap=2)
+
+    assert chunks == ["abcdefghij", "ijklmnopqr", "qrstuvwxyz"]
 
 
 def test_okf_rebuild_uses_dedicated_models_yaml_configuration(mock_crawler, tmp_path):
