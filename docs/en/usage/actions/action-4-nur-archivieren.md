@@ -6,7 +6,7 @@ This action is used when no reply is required for an email, and it should simply
 
 The system performs the following steps during this action:
 
-1.  **Automatic Suggestions:** The system automatically suggests this action in the Gradio GUI in the following cases:  
+1.  **Automatic Suggestions:** The system automatically suggests this action in NiceGUI in the following cases:
     *   **Old Emails:** Emails older than the configured threshold (e.g., 6 months).  
     *   **Sent Items (`SentItems`):** Emails located in the `SentItems` folder never require a reply.  
     *   **Already Answered:** Emails where the system detects that no further action is necessary.  

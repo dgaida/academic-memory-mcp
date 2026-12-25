@@ -6,7 +6,7 @@ Diese Seite fasst zentrale Hilfsskripte zusammen. Details können je nach lokale
 
 | Skript | Zweck | Typischer Aufruf |
 |---|---|---|
-| `scripts/process_sorted_emails.py` | E-Mails klassifizieren, sortieren, archivieren und Antwortentwürfe prüfen | `python scripts/process_sorted_emails.py` |
+| `scripts/process_sorted_emails.py` | NiceGUI für Klassifikation, Archivierung, Antwortentwürfe und Live-Prozessgraph starten | `python scripts/process_sorted_emails.py` |
 | `scripts/email_search_gui.py` | lokale E-Mail-Schnellsuche mit Gradio-Oberfläche | `python scripts/email_search_gui.py` |
 | `scripts/generate_email_class_gui_nicegui.py` | synthetische E-Mails für eine E-Mail-Klasse als Outlook-MSG erzeugen | `python scripts/generate_email_class_gui_nicegui.py` |
 | `scripts/replenish_datasets.py` | Trainings- und Testdaten mit älteren E-Mails aus Klassen-Quellordnern auffüllen | `python scripts/replenish_datasets.py -n 100 --min-age-days 180` |
@@ -19,6 +19,8 @@ Zentrales Skript für den E-Mail-Bearbeitungsworkflow.
 ```bash
 python scripts/process_sorted_emails.py
 ```
+
+Die NiceGUI enthält einen interaktiven Prozessgraphen. Knoten und Kanten zeigen auf Klick ihre Laufzeitdaten; aktuelle und frühere Läufe werden aus `data/process_traces/` geladen.
 
 Typische Aufgaben:
 

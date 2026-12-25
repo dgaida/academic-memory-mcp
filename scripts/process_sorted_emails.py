@@ -489,7 +489,7 @@ def run_gradio_gui(controller: EmailController, source_dir: Path, method: str = 
     demo.launch(inbrowser=True)
 
 def main() -> None:
-    """Hauptfunktion zum Starten der Gradio GUI."""
+    """Hauptfunktion zum Starten der NiceGUI-Oberfläche."""
     config = get_config()
     config.log_path.mkdir(parents=True, exist_ok=True)
 
@@ -518,6 +518,9 @@ def main() -> None:
     parser.add_argument("--mode", default="combined", help="Merkmalsextraktion")
     parser.add_argument("--no-action-classifier", action="store_false", dest="use_action_classifier", default=True, help="Deaktiviert den neuen Aktions-Klassifizierer")
     parser.add_argument("--age-months", type=int, help="E-Mails älter als X Monate werden nur einsortiert.")
+    parser.add_argument("--port", type=int, default=8084, help="Port der NiceGUI-Anwendung.")
+    parser.add_argument("--native", action="store_true", help="Startet NiceGUI als Desktopfenster.")
+    parser.add_argument("--reload", action="store_true", help="Aktiviert den NiceGUI-Autoreload.")
     args = parser.parse_args()
 
     source_dir = Path(args.source_dir)
@@ -534,9 +537,22 @@ def main() -> None:
     )
 
     try:
-        run_gradio_gui(controller, source_dir, method=args.method, mode=args.mode, age_months=args.age_months)
+        from process_sorted_emails_nicegui import run_nicegui_gui
+
+        run_nicegui_gui(
+            controller,
+            source_dir,
+            method=args.method,
+            mode=args.mode,
+            age_months=args.age_months,
+            port=args.port,
+            native=args.native,
+            reload=args.reload,
+        )
+    except KeyboardInterrupt:
+        logger.info("E-Mail-Verarbeitung wurde durch Benutzerabbruch beendet.")
     except Exception as e:
-        logger.error(f"Fehler beim Starten der Gradio GUI: {e}")
+        logger.exception(f"Fehler beim Starten der NiceGUI-Oberfläche: {e}")
 
 if __name__ == "__main__":
     main()

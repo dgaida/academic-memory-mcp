@@ -6,7 +6,7 @@ This page summarizes central helper scripts. Details may vary depending on your 
 
 | Script | Purpose | Typical command |
 |---|---|---|
-| `scripts/process_sorted_emails.py` | classify, sort, archive, and review email drafts | `python scripts/process_sorted_emails.py` |
+| `scripts/process_sorted_emails.py` | start NiceGUI for classification, archiving, drafts, and the live process graph | `python scripts/process_sorted_emails.py` |
 | `scripts/email_search_gui.py` | quick local email search with a Gradio interface | `python scripts/email_search_gui.py` |
 | `scripts/generate_email_class_gui_nicegui.py` | generate synthetic emails for an email class as Outlook MSG files | `python scripts/generate_email_class_gui_nicegui.py` |
 | `scripts/replenish_datasets.py` | top up training and test datasets with older emails from class source folders | `python scripts/replenish_datasets.py -n 100 --min-age-days 180` |
@@ -19,6 +19,8 @@ Central script for the email processing workflow.
 ```bash
 python scripts/process_sorted_emails.py
 ```
+
+The NiceGUI includes an interactive process graph. Clicking nodes and edges reveals their runtime data; current and previous runs are loaded from `data/process_traces/`.
 
 Typical tasks:
 

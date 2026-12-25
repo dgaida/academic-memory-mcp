@@ -20,7 +20,7 @@ Eingehende E-Mails sollen nicht isoliert betrachtet werden. Das System verbindet
 - E-Mail-Klassifizierer für Aktions- und Themenklassen.  
 - Person Profiler für Hintergrundinformationen.  
 - lokaler Summarizer über Ollama.  
-- Gradio-GUI für Review, Korrektur und Versandentscheidung.  
+- NiceGUI für Review, Korrektur, Versandentscheidung und Live-Prozessdebugging.
 
 ## Ablauf
 

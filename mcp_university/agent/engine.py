@@ -869,17 +869,30 @@ class Agent:
 
                 if function_name in self.available_tools:
                     try:
+                        process_trace = getattr(self, "process_trace", None)
+                        if process_trace:
+                            process_trace.tool(function_name, args)
                         tool_result = self.available_tools[function_name](**args)
+                        if process_trace:
+                            process_trace.tool(function_name, args, result=tool_result)
+                            if function_name == "read_file" and str(args.get("path", "")).endswith("appointments.md"):
+                                process_trace.node("appointments", "appointments.md", "completed", tool_result, "source")
+                            if function_name == "get_appointment_slots":
+                                process_trace.node("free_slots", "free_slots.md", "completed", tool_result, "source")
                         if function_name == "manage_calendar_appointment" and "ERFOLG" in str(tool_result):
                             self.last_appointment_info = args
                     except TypeError as e:
                         tool_result = f"Fehler: Falsche Argumente für Tool '{function_name}'. Details: {e}. Bitte stelle sicher, dass ALLE erforderlichen Argumente korrekt übergeben werden."
                         logger.error(f"Tool-Argument-Fehler: {e}")
                         self.last_tool_error = tool_result
+                        if getattr(self, "process_trace", None):
+                            self.process_trace.tool(function_name, args, error=tool_result)
                     except Exception as e:
                         tool_result = f"Fehler bei Tool-Ausführung: {e}"
                         logger.error(f"Tool-Ausführungs-Fehler: {e}")
                         self.last_tool_error = tool_result
+                        if getattr(self, "process_trace", None):
+                            self.process_trace.tool(function_name, args, error=tool_result)
                 else:
                     tool_result = f"Tool {function_name} nicht verfügbar."
 

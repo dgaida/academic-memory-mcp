@@ -10,7 +10,7 @@ The email workflow describes the path from exported Outlook emails to classified
 ```mermaid
 graph TD
     A[Outlook export] --> B[Inbox / source folder]
-    B --> C[Gradio GUI]
+    B --> C[NiceGUI]
     C --> D[Classification]
     D --> E[Determine archive path]
     E --> F[Load context]
@@ -34,13 +34,30 @@ The Outlook macros are described under [Outlook Macros](outlook-macros.md).
 
 ## 2. Start the GUI
 
-The central workflow runs through the Gradio interface:
+The central workflow runs through the NiceGUI interface. `process_sorted_mails.bat` starts the same interface:
+
+Use **“Exit”** in the header to shut down the interface cleanly. Cancelling with Ctrl+C is also handled as a normal user cancellation without a Python traceback.
 
 ```bash
 python scripts/process_sorted_emails.py
 ```
 
 The GUI handles reading, classification, pre-sorting, detailed review, and execution of the selected actions. Manual pre-sorting scripts are normally not required.
+
+## Live process graph and debugging
+
+The **“Process graph”** tab displays the reply run as a directed graph in real time. A running step is blue, a completed step green, a skipped step gray, and a failed step red. Depending on the actual path taken, the graph includes:
+
+- the input email, previous conversation, and person profile,
+- generated retrieval questions and returned Memory chunks,
+- OKF artifacts and content from configured websites,
+- LLM calls including their prompts and responses,
+- tool calls including `appointments.md` and `free_slots.md`,
+- the email draft and final Outlook draft or file fallback.
+
+Clicking a node or edge displays its input, output, or transported data in the JSON inspector below the graph. Runs are persisted in `data/process_traces/`. The run selector therefore allows both the email currently being processed and previously completed or failed reply processes to be inspected.
+
+The **“Vector database”** node contains the index path, every individual query, `top_k`, hit count, hits with score, source, and complete chunk, plus the chunks actually selected for the LLM context. Unsuccessful queries are recorded with zero hits instead of producing an empty diagnostic node.
 
 ## 3. Automatic classification
 
@@ -105,6 +122,8 @@ It displays:
 
 Instructions are useful when the reply should have a specific tone or content, for example “short and friendly”, “suggest Zoom appointments”, or “refer to the examination regulations”.
 
+The **“Instructions”** field is visible only for **“1) Write reply”**. The skill selector is displayed exclusively for **“5) Use skill”**.
+
 ## 7. Context for reply generation
 
 Before generating a reply, the system collects several local context sources:
@@ -155,6 +174,7 @@ Calendar bookings are performed via `manage_calendar_appointment` in the `Europe
 | `.emails_summary.md` | Summary of previous communication in the person folder. |
 | `*_reply.md` | Fallback reply if no Outlook draft could be created. |
 | `process_emails.log` | Detailed processing log. |
+| `data/process_traces/*.json` | Persisted nodes, edges, statuses, and diagnostic payloads for reply runs. |
 
 ## Typical workflow
 

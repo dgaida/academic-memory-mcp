@@ -6,7 +6,7 @@ This overview describes MCP University from the perspective of concrete work pro
 
 | Workflow | Goal | Central components |
 |---|---|---|
-| [Reply to email](email-reply.md) | classify incoming emails, load context, and generate draft replies | parser, classifier, person profiler, summarizer, Gradio GUI |
+| [Reply to email](email-reply.md) | classify incoming emails, load context, and generate draft replies | parser, classifier, person profiler, summarizer, NiceGUI |
 | [Prepare a meeting](meeting-preparation.md) | collect relevant information about participants and topics | Outlook, person profiles, retrieval, summaries |
 | [Track theses](thesis-tracking.md) | manage theses, final submissions, and colloquia in a structured way | email workflow, calendar, ontology, file archive |
 | [Use local search](local-search.md) | make documents, emails, and notes searchable locally | crawler, parser, Qdrant, BM25, Metadata Store |
@@ -53,7 +53,7 @@ flowchart LR
     Index --> Workflows[Workflows]
     Metadata --> Workflows
     Outlook[Outlook & calendar] --> Workflows
-    Workflows --> GUI[Gradio GUI]
+    Workflows --> GUI[NiceGUI]
     Workflows --> MCP[MCP Server]
     MCP --> Agent[AI agent]
 ```

@@ -18,6 +18,13 @@ BachelorThesis:
   url: "https://dgaida.github.io/student_projects/"
   name: "Daniel Gaida - Studentische Projekte"
 
+BA_Kolloquium:
+BachelorThesis:
+MasterThesis:
+PraxisProjekt:
+  url: "https://dgaida.github.io/th_pav/"
+  name: "Daniel Gaida - FAQ"
+
 # Mehrere aufeinanderfolgende Klassen ohne Wert teilen sich die direkt
 # nachfolgende Quelle. Dadurch muss die URL nur einmal gepflegt werden.
 PAV_Anerkennung:
@@ -33,6 +40,10 @@ PAV_Divers:
   name: "Gesetz über die Hochschulen des Landes Nordrhein-Westfalen (Hochschulgesetz - HG)"
   url: "https://recht.nrw.de/gvnrw/2026-s552/"
   name: "Gesetz betreffend die Stärkung der Hochschullandschaft (Hochschulstärkungsgesetz)"
+
+PAV_Prüfungsanmeldung:
+  url: "https://dgaida.github.io/th_pav/"
+  name: "Daniel Gaida - FAQ"
 
 PAV_Anerkennung:
   url: "https://www.th-koeln.de/mam/downloads/deutsch/studium/rundumsstudium/organisation/th_koln_antrag_auf_anerkennung_von_prufungsleistungen_im_studium.pdf"

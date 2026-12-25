@@ -10,7 +10,7 @@ Der E-Mail Workflow beschreibt den Weg von exportierten Outlook-E-Mails bis zu k
 ```mermaid
 graph TD
     A[Outlook Export] --> B[Inbox / Quellordner]
-    B --> C[Gradio GUI]
+    B --> C[NiceGUI]
     C --> D[Klassifikation]
     D --> E[Archivpfad bestimmen]
     E --> F[Kontext laden]
@@ -34,13 +34,30 @@ Die Outlook-Makros sind unter [Outlook Makros](outlook-macros.md) beschrieben.
 
 ## 2. GUI starten
 
-Der zentrale Workflow läuft über die Gradio-Oberfläche:
+Der zentrale Workflow läuft über die NiceGUI-Oberfläche. Auch `process_sorted_mails.bat` startet diese Oberfläche:
+
+Über **„Beenden“** in der Kopfzeile lässt sich die Oberfläche kontrolliert herunterfahren. Auch ein Abbruch über Strg+C wird ohne Python-Traceback als normaler Benutzerabbruch behandelt.
 
 ```bash
 python scripts/process_sorted_emails.py
 ```
 
 Die GUI übernimmt Einlesen, Klassifikation, Vorsortierung, Detailprüfung und Ausführung der gewählten Aktionen. Manuelle Vorsortier-Skripte sind im Normalfall nicht erforderlich.
+
+## Live-Prozessgraph und Debugging
+
+Der Tab **„Prozessgraph“** stellt den Antwortlauf in Echtzeit als gerichteten Graphen dar. Ein laufender Schritt ist blau, ein abgeschlossener Schritt grün, ein übersprungener Schritt grau und ein fehlgeschlagener Schritt rot markiert. Der Graph enthält abhängig vom tatsächlichen Lauf unter anderem:
+
+- Eingangsmail, bisherige Konversation und Personen-Steckbrief,
+- erzeugte Suchfragen sowie gelieferte Memory-Chunks,
+- OKF-Artefakte und Inhalte aus konfigurierten Webseiten,
+- LLM-Aufrufe und die dabei verwendeten Prompts und Antworten,
+- Tool-Aufrufe einschließlich `appointments.md` und `free_slots.md`,
+- Mailentwurf und finalen Outlook-Entwurf oder Datei-Fallback.
+
+Ein Klick auf einen Knoten oder eine Kante zeigt die zugehörigen Ein-, Ausgabe- oder Transportdaten im JSON-Inspektor unterhalb des Graphen. Läufe werden in `data/process_traces/` persistiert. Über die Lauf-Auswahl können deshalb neben der aktuell verarbeiteten E-Mail auch bereits abgeschlossene oder fehlgeschlagene Antwortprozesse untersucht werden.
+
+Der Knoten **„Vektordatenbank“** enthält den Indexpfad, jede einzelne Suchanfrage, `top_k`, Trefferzahl, Treffer mit Score, Quelle und vollständigem Chunk sowie die tatsächlich für den LLM-Kontext ausgewählten Chunks. Erfolglose Anfragen werden mit null Treffern dokumentiert und nicht mehr als leerer Diagnoseknoten dargestellt.
 
 ## 3. Automatische Klassifikation
 
@@ -105,6 +122,8 @@ Angezeigt werden:
 
 Regieanweisungen sind sinnvoll, wenn die Antwort einen bestimmten Ton oder Inhalt haben soll, z. B. „kurz und freundlich“, „Termine per Zoom vorschlagen“ oder „auf Prüfungsordnung verweisen“.
 
+Das Feld **„Hinweise / Regieanweisungen“** ist nur bei **„1) Antwort schreiben“** sichtbar. Die Skill-Auswahl wird ausschließlich bei **„5) Nutze Skill“** eingeblendet.
+
 ## 7. Kontext für die Antwortgenerierung
 
 Vor einer Antwort sammelt das System mehrere lokale Kontextquellen:
@@ -155,6 +174,7 @@ Kalenderbuchungen erfolgen über `manage_calendar_appointment` in der Zeitzone `
 | `.emails_summary.md` | Zusammenfassung des bisherigen Verlaufs im Personenordner. |
 | `*_reply.md` | Fallback-Antwort, falls kein Outlook-Entwurf erstellt werden konnte. |
 | `process_emails.log` | Detailliertes Logging der Verarbeitung. |
+| `data/process_traces/*.json` | Persistierte Knoten, Kanten, Status und Diagnose-Payloads der Antwortläufe. |
 
 ## Typischer Arbeitsablauf
 

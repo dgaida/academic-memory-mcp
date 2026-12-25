@@ -34,6 +34,7 @@ from mcp_university.retrieval.index import SearchIndex, get_model
 from mcp_university.utils.memory import resolve_memory_index_names
 from mcp_university.utils.outlook import create_outlook_draft
 from email_classifier.report_mixin import ReportMixin
+from mcp_university.utils.process_trace import ProcessTrace
 
 # Globale Pfad-Konstante für Tests patchbar machen
 MEMORY_CONFIG_PATH = Path("config/classifier_memory_paths.yaml")
@@ -79,6 +80,7 @@ class EmailController(ReportMixin):
         self.debug = debug
         self.use_action_classifier = use_action_classifier
         self.processed_results = []
+        self.process_trace: Optional[ProcessTrace] = None
         self.mail_parser = MailParser()
         self.summarizer = Summarizer(
             model=self.config.llm.model, base_url=self.config.llm.base_url
@@ -125,6 +127,18 @@ class EmailController(ReportMixin):
         from mcp_university.crawler.web_crawler import WebCrawlerManager
         self.web_crawler_manager = WebCrawlerManager()
 
+    def set_process_trace(self, process_trace: Optional[ProcessTrace]) -> None:
+        """Aktiviert einen Laufzeit-Trace für den nächsten Antwortprozess.
+
+        Args:
+            process_trace: Trace-Instanz oder ``None`` zum Deaktivieren.
+
+        Returns:
+            None
+        """
+        self.process_trace = process_trace
+        setattr(self.agent, "process_trace", process_trace)
+
     def _generate_retrieval_queries(self, mail_content: str, email_class: str) -> List[str]:
         """Erzeugt gemeinsame Suchfragen für alle Wissensquellen.
 
@@ -136,6 +150,14 @@ class EmailController(ReportMixin):
             List[str]: Bis zu drei Suchfragen; bei einem Fehler der Mailtext als Fallback.
         """
         logger.info(f"Generiere gemeinsame Suchanfragen für Klasse {email_class}...")
+        if self.process_trace:
+            self.process_trace.node(
+                "questions",
+                "Suchfragen erzeugen",
+                "running",
+                {"email_class": email_class, "input": mail_content},
+                "retrieval",
+            )
         prompt = f"""Basierend auf der folgenden E-Mail, erstelle 3 präzise Fragen, die helfen würden, die Anfrage zu beantworten.
 Nutze dabei Informationen aus der Mail. Die Fragen werden an alle konfigurierten Wissensquellen gestellt.
 
@@ -156,11 +178,23 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
             ][:3]
             if questions:
                 logger.info(f"Gemeinsame Suchanfragen: {questions}")
+                if self.process_trace:
+                    self.process_trace.node(
+                        "questions", "Suchfragen erzeugen", "completed", questions, "retrieval"
+                    )
+                    self.process_trace.edge(
+                        "input_mail", "questions", "Mailinhalt", mail_content
+                    )
                 return questions
             logger.warning("Keine Suchanfragen generiert; verwende den E-Mail-Inhalt als Suchanfrage.")
         except Exception as exc:
             logger.error(f"Fehler bei der Suchanfragen-Generierung: {exc}")
-        return [mail_content]
+        fallback_questions = [mail_content]
+        if self.process_trace:
+            self.process_trace.node(
+                "questions", "Suchfragen erzeugen", "completed", fallback_questions, "retrieval"
+            )
+        return fallback_questions
 
     @staticmethod
     def _query_text(mail_content: str, queries: Optional[List[str]]) -> str:
@@ -273,16 +307,54 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
         Returns:
             str: Formatierter Retrieval-Kontext oder eine leere Zeichenkette.
         """
+        if self.process_trace:
+            self.process_trace.node(
+                "memory",
+                "Vektordatenbank",
+                "running",
+                {"email_class": email_class, "queries": queries or [], "searches": [], "selected_chunks": []},
+                "source",
+            )
         if email_class not in self.class_to_memory_index:
             logger.debug(
                 f"Keine Vektordatenbank für Klasse {email_class} konfiguriert."
             )
+            if self.process_trace:
+                self.process_trace.node(
+                    "memory",
+                    "Vektordatenbank",
+                    "skipped",
+                    {
+                        "email_class": email_class,
+                        "queries": queries or [],
+                        "searches": [],
+                        "selected_chunks": [],
+                        "reason": "Für diese E-Mail-Klasse ist kein Memory-Index konfiguriert.",
+                    },
+                    "source",
+                )
             return ""
 
         index_name = self.class_to_memory_index[email_class]
         index_dir = self.config.data_dir / "memory" / index_name
         if not index_dir.exists():
             logger.info(f"Vektordatenbank für Klasse {email_class} nicht gefunden: {index_dir}")
+            if self.process_trace:
+                self.process_trace.node(
+                    "memory",
+                    "Vektordatenbank",
+                    "skipped",
+                    {
+                        "email_class": email_class,
+                        "index": index_name,
+                        "index_path": str(index_dir),
+                        "queries": queries or [],
+                        "searches": [],
+                        "selected_chunks": [],
+                        "reason": "Das konfigurierte Indexverzeichnis existiert nicht.",
+                    },
+                    "source",
+                )
             return ""
 
         try:
@@ -293,6 +365,7 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
             )
             index = SearchIndex(location=index_dir)
             all_results = []
+            search_reports = []
             for query in retrieval_queries:
                 results = index.search(query, top_k=3)
                 logger.info(
@@ -305,6 +378,25 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
                         f"Vektortreffer {result_number}/{len(results)}: "
                         f"Score={float(result.get('score', 0)):.4f}, Quelle={result_path}, Text={preview}"
                     )
+                search_reports.append(
+                    {
+                        "query": query,
+                        "top_k": 3,
+                        "hit_count": len(results),
+                        "hits": [
+                            {
+                                "score": float(result.get("score", 0)),
+                                "path": str(
+                                    result.get("path")
+                                    or result.get("filename")
+                                    or "unbekannte Quelle"
+                                ),
+                                "content": result.get("content", ""),
+                            }
+                            for result in results
+                        ],
+                    }
+                )
                 all_results.extend(results)
 
             # Top 3 eindeutige Chunks basierend auf Score
@@ -320,6 +412,23 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
 
             if not unique_chunks:
                 logger.info(f"Keine verwertbaren Vektortreffer für Klasse {email_class}.")
+                if self.process_trace:
+                    retrieval_report = {
+                        "email_class": email_class,
+                        "index": index_name,
+                        "index_path": str(index_dir),
+                        "queries": retrieval_queries,
+                        "searches": search_reports,
+                        "total_hits": sum(report["hit_count"] for report in search_reports),
+                        "selected_chunks": [],
+                        "summary": "Die Suche wurde ausgeführt, lieferte aber keine verwertbaren Chunks.",
+                    }
+                    self.process_trace.node(
+                        "memory", "Vektordatenbank", "completed", retrieval_report, "source"
+                    )
+                    self.process_trace.edge(
+                        "questions", "memory", "Suchanfragen", retrieval_queries
+                    )
                 return ""
 
             logger.info(
@@ -330,10 +439,42 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
             context = "\n\n--- RELEVANTE INFORMATIONEN AUS DER DATENBANK ---\n"
             context += "\n\n".join(unique_chunks)
             context += "\n-------------------------------------------------\n"
+            if self.process_trace:
+                retrieval_report = {
+                    "email_class": email_class,
+                    "index": index_name,
+                    "index_path": str(index_dir),
+                    "queries": retrieval_queries,
+                    "searches": search_reports,
+                    "total_hits": sum(report["hit_count"] for report in search_reports),
+                    "selected_chunks": unique_chunks,
+                    "summary": f"{len(unique_chunks)} eindeutige Chunks wurden für den LLM-Kontext ausgewählt.",
+                }
+                self.process_trace.node(
+                    "memory",
+                    "Vektordatenbank",
+                    "completed",
+                    retrieval_report,
+                    "source",
+                )
+                self.process_trace.edge("questions", "memory", "Suchfragen", retrieval_queries)
             return context
 
         except Exception as e:
             logger.error(f"Fehler bei der Retrieval-Context-Generierung: {e}")
+            if self.process_trace:
+                self.process_trace.node(
+                    "memory",
+                    "Vektordatenbank",
+                    "failed",
+                    {
+                        "email_class": email_class,
+                        "queries": queries or [],
+                        "selected_chunks": [],
+                        "error": str(e),
+                    },
+                    "source",
+                )
             return ""
 
     def _get_okf_context(
@@ -354,11 +495,17 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
         Returns:
             str: Formatierter OKF-Kontext oder eine leere Zeichenkette.
         """
+        if self.process_trace:
+            self.process_trace.node("okf", "OKF", "running", {"email_class": email_class}, "source")
         okf_path = self._resolve_okf_path(email_class)
         if okf_path is None:
+            if self.process_trace:
+                self.process_trace.node("okf", "OKF", "skipped", "Nicht konfiguriert", "source")
             return ""
         if not (okf_path / "index.md").exists():
             logger.info(f"Kein OKF-Bundle für Klasse {email_class} gefunden: {okf_path}")
+            if self.process_trace:
+                self.process_trace.node("okf", "OKF", "skipped", str(okf_path), "source")
             return ""
 
         logger.info(f"Durchsuche OKF-Bundle für Klasse {email_class}: Pfad={okf_path}")
@@ -504,6 +651,8 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
                     artifacts.append((artifact_file, content, body, metadata, catalog_score, freshness, trust_tier))
         if not artifacts:
             logger.info(f"OKF-Bundle enthält keine verwendbaren relevanten Artefakte: {okf_path}")
+            if self.process_trace:
+                self.process_trace.node("okf", "OKF", "skipped", "Keine verwendbaren Artefakte", "source")
             return ""
 
         selected_scores: Dict[int, float] = {}
@@ -561,6 +710,17 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
                 f"{content}\n"
             )
         context += "-------------------------------------------------\n"
+        if self.process_trace:
+            selected_artifacts = [
+                {
+                    "path": str(artifacts[index][0]),
+                    "metadata": artifacts[index][3],
+                    "content": artifacts[index][1],
+                }
+                for index in selected_indices
+            ]
+            self.process_trace.node("okf", "OKF", "completed", selected_artifacts, "source")
+            self.process_trace.edge("questions", "okf", "Suchfragen", queries or [mail_content])
         return context
 
     def classify_action(
@@ -569,8 +729,6 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
         """Klassifiziert die E-Mail in eine der Aktions-Optionen."""
         mail_content = self.mail_parser.parse(mail_path)
         mail_content = self.mail_parser.extract_latest_message(mail_content)
-
-
         options_str = "\n".join(self.ACTION_OPTIONS)
 
         system_prompt = "Du bist ein erfahrener Assistent an der TH Köln, der E-Mails effizient verarbeitet."
@@ -755,7 +913,20 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
             str: Statusmeldung über das Ergebnis der Aktion.
         """
         latest_mail = mail_path
+        if self.process_trace:
+            self.process_trace.node(
+                "input_mail",
+                "Eingangsmail",
+                "completed",
+                {"path": str(mail_path), "metadata": email_data},
+                "input",
+            )
+            self.process_trace.node("profile", "Lebenslauf / Steckbrief", "running", category="context")
         if action_idx == 1:  # 2) Nur archivieren
+            if self.process_trace:
+                self.process_trace.node("profile", "Lebenslauf / Steckbrief", "skipped", "Nur archivieren", "context")
+                self.process_trace.node("archive", "E-Mail archivieren", "completed", str(latest_mail), "output")
+                self.process_trace.edge("input_mail", "archive", "Archivpfad", str(latest_mail))
             return "E-Mail archiviert."
 
         student_email = ""
@@ -771,6 +942,10 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
             self.profiler.get_profile(student_email) if student_email else None
         )
         user_profile = self.profiler.get_profile(self.config.user.emails[0])
+        if self.process_trace:
+            profile_data = {"person": person_profile, "tool_user": user_profile}
+            self.process_trace.node("profile", "Lebenslauf / Steckbrief", "completed", profile_data, "context")
+            self.process_trace.edge("input_mail", "profile", "Absender", student_email)
 
         first_name = "Unknown"
         try:
@@ -889,6 +1064,15 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
             email_class=email_data.get("new_class", email_data.get("class")),
             instructions=reply_instructions,
         )
+        if self.process_trace:
+            self.process_trace.node(
+                "mail_draft",
+                "Mailentwurf",
+                "completed",
+                {"subject": reply_subject, "body": reply, "attach": should_attach},
+                "output",
+            )
+            self.process_trace.edge("llm", "mail_draft", "LLM-Ausgabe", reply)
 
         if reply_subject == "NO_REPLY_NEEDED":
             return f"Keine Antwort erforderlich ({reply})"
@@ -939,6 +1123,15 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
             attachments=attachments,
         )
         if success:
+            if self.process_trace:
+                self.process_trace.node(
+                    "final_mail",
+                    "Finale Mail in Outlook",
+                    "completed",
+                    {"subject": reply_subject, "body": reply, "recipient": student_email, "cc": cc_list},
+                    "output",
+                )
+                self.process_trace.edge("mail_draft", "final_mail", "Geprüfter Entwurf", reply)
             return "Outlook Entwurf erstellt"
         else:
             identifier_path = (
@@ -948,6 +1141,9 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
             )
             r_path = identifier_path / f"{latest_mail.stem}_reply.md"
             r_path.write_text(reply, encoding="utf-8")
+            if self.process_trace:
+                self.process_trace.node("final_mail", "Finale Mail als Datei", "completed", str(r_path), "output")
+                self.process_trace.edge("mail_draft", "final_mail", "Fallback", reply)
             return f"Datei erstellt: {r_path.name}"
 
     def run_sort(
@@ -1182,6 +1378,21 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
         """
         mail_content = self.mail_parser.parse(mail_path)
         mail_content = self.mail_parser.extract_latest_message(mail_content)
+        if self.process_trace:
+            self.process_trace.node(
+                "input_mail",
+                "Eingangsmail",
+                "completed",
+                {"path": str(mail_path), "content": mail_content},
+                "input",
+            )
+            self.process_trace.node(
+                "conversation",
+                "Bisherige Konversation",
+                "completed" if summary_content else "skipped",
+                summary_content,
+                "context",
+            )
         if action_idx == 1:  # 2) Nur archivieren
             return "NO_REPLY_NEEDED", "Archivieren", False
 
@@ -1230,6 +1441,11 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
         # STEP 1: APPOINTMENT
         if not skip_step1:
             logger.info("Schritt 1: Prüfe Terminrelevanz...")
+            if self.process_trace:
+                self.process_trace.node("llm", "LLM", "running", {"model": self.config.llm.model}, "model")
+                self.process_trace.node("appointment", "Terminprüfung", "running", category="decision")
+                self.process_trace.node("appointments", "appointments.md", "pending", category="source")
+                self.process_trace.node("free_slots", "free_slots.md", "pending", category="source")
 
             forced_instr = ""
             if force_appointment_slots:
@@ -1292,6 +1508,16 @@ VERBOTE:
                     sender_name=sender_name,
                     sender_email=sender_email,
                 )
+                if self.process_trace:
+                    self.process_trace.node("appointment", "Terminprüfung", "completed", content, "decision")
+                    self.process_trace.edge("input_mail", "appointment", "Mail + Terminkontext", appointment_user_prompt)
+                    self.process_trace.node("llm", "LLM", "completed", content, "model")
+                    self.process_trace.skip_if_pending(
+                        "appointments", "appointments.md", "Vom LLM nicht benötigt", "source"
+                    )
+                    self.process_trace.skip_if_pending(
+                        "free_slots", "free_slots.md", "Vom LLM nicht benötigt", "source"
+                    )
                 if "APPOINTMENT_BOOKED" in content:
                     apt_info = self.agent.last_appointment_info
                     if apt_info and "start_time" in apt_info:
@@ -1329,6 +1555,8 @@ VERBOTE:
 
         if not skip_step12 and fs_skill_path.exists():
             logger.info("Schritt 1.2: Prüfe auf finale Abgabe...")
+            if self.process_trace:
+                self.process_trace.node("final_submission", "Finale Abgabe prüfen", "running", category="decision")
             fs_content = fs_skill_path.read_text(encoding="utf-8")
 
             forced_instr = ""
@@ -1357,6 +1585,10 @@ WICHTIGE ANWEISUNG:
                     sender_name=sender_name,
                     sender_email=sender_email,
                 )
+                if self.process_trace:
+                    self.process_trace.node("final_submission", "Finale Abgabe prüfen", "completed", content, "decision")
+                    self.process_trace.edge("input_mail", "final_submission", "Mail + Skill", fs_prompt)
+                    self.process_trace.node("llm", "LLM", "completed", content, "model")
                 if "NO_FINAL_SUBMISSION_RELEVANCE" not in content:
                     should_attach = "ANHANG: JA" in content
                     reply_subject = (
@@ -1428,6 +1660,8 @@ E-MAIL: {mail_content}
 
         # Web crawler source logic (crawled pages and PDFs)
         if email_class and self.web_crawler_manager.is_configured(email_class):
+            if self.process_trace:
+                self.process_trace.node("web", "Webseiten", "running", {"email_class": email_class}, "source")
             logger.info(f"Klasse {email_class} hat eine konfigurierte Web-Quelle. Rufe relevante Abschnitte ab...")
             web_context = self.web_crawler_manager.get_relevant_context(
                 email_class,
@@ -1436,9 +1670,24 @@ E-MAIL: {mail_content}
             )
             if web_context:
                 additional_context += web_context
+            if self.process_trace:
+                self.process_trace.node("web", "Webseiten", "completed" if web_context else "skipped", web_context, "source")
+                self.process_trace.edge("questions", "web", "Suchfragen", retrieval_queries)
+        elif self.process_trace:
+            self.process_trace.node("web", "Webseiten", "skipped", "Nicht konfiguriert", "source")
 
         # STEP 2: REGULAR REPLY
         logger.info("Schritt 2: Generiere reguläre Antwort...")
+        if self.process_trace:
+            self.process_trace.node(
+                "llm",
+                "LLM",
+                "running",
+                {"model": self.config.llm.model},
+                "model",
+            )
+            for source_node in ("profile", "conversation", "okf", "memory", "web"):
+                self.process_trace.edge(source_node, "llm", "Kontext", additional_context)
         skill_content = (
             skill_path.read_text(encoding="utf-8")
             if skill_path and skill_path.exists()
@@ -1502,6 +1751,8 @@ TEXT:
                 sender_name=sender_name,
                 sender_email=sender_email,
             )
+            if self.process_trace:
+                self.process_trace.node("llm", "LLM", "completed", {"prompt": reg_prompt, "response": content}, "model")
             should_attach = "ANHANG: JA" in content
             reply_subject = (
                 content.split("BETREFF:", 1)[1].split("TEXT:", 1)[0].strip()

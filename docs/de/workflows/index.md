@@ -6,7 +6,7 @@ Diese Übersicht beschreibt MCP University aus Sicht konkreter Arbeitsabläufe. 
 
 | Workflow | Ziel | Zentrale Komponenten |
 |---|---|---|
-| [E-Mail beantworten](email-reply.md) | eingehende E-Mails klassifizieren, Kontext laden und Antwortentwürfe erzeugen | Parser, Classifier, Person Profiler, Summarizer, Gradio GUI |
+| [E-Mail beantworten](email-reply.md) | eingehende E-Mails klassifizieren, Kontext laden und Antwortentwürfe erzeugen | Parser, Classifier, Person Profiler, Summarizer, NiceGUI |
 | [Meeting vorbereiten](meeting-preparation.md) | relevante Informationen zu Teilnehmenden und Themen bündeln | Outlook, Personenprofile, Retrieval, Zusammenfassungen |
 | [Abschlussarbeiten begleiten](thesis-tracking.md) | Abschlussarbeiten, finale Abgaben und Kolloquien strukturiert verwalten | E-Mail-Workflow, Kalender, Ontologie, Dateiablage |
 | [Lokale Suche nutzen](local-search.md) | Dokumente, E-Mails und Notizen lokal auffindbar machen | Crawler, Parser, Qdrant, BM25, Metadata Store |
@@ -53,7 +53,7 @@ flowchart LR
     Index --> Workflows[Workflows]
     Metadata --> Workflows
     Outlook[Outlook & Kalender] --> Workflows
-    Workflows --> GUI[Gradio GUI]
+    Workflows --> GUI[NiceGUI]
     Workflows --> MCP[MCP Server]
     MCP --> Agent[KI-Agent]
 ```

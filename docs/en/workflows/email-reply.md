@@ -20,7 +20,7 @@ Incoming emails should not be viewed in isolation. The system connects the messa
 - email classifier for action and topic classes.  
 - person profiler for background information.  
 - local summarizer via Ollama.  
-- Gradio GUI for review, correction, and sending decisions.  
+- NiceGUI for review, correction, sending decisions, and live process debugging.
 
 ## Process
 

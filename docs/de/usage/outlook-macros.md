@@ -14,7 +14,7 @@ Dieses Projekt enthält eine hochentwickelte Sammlung von Outlook VBA-Makros und
     *   *Interaktion:* Beim Start fragt das Makro interaktiv ab, wie viele Tage rückwärts (Standard: 7) nach neuen studentischen E-Mails gesucht werden soll.  
 *   **Was wird mit den Exports gemacht (Downstream-Nutzung):**  
     *   Die freien Zeitfenster werden in `D:\TH_Koeln\academic-memory-mcp\data\free_slots.md` abgelegt und vom LLM bei der Antwortgenerierung (Aktion 1) zur Erstellung von Terminvorschlägen herangezogen.  
-    *   Die E-Mails werden im Inbox-Ordner gespeichert und stehen direkt für die Gradio GUI zur Klassifizierung, Zusammenfassung und Verarbeitung bereit.  
+    *   Die E-Mails werden im Inbox-Ordner gespeichert und stehen direkt für die NiceGUI zur Klassifizierung, Zusammenfassung und Verarbeitung bereit.
 
 ---
 
@@ -26,7 +26,7 @@ Dieses Projekt enthält eine hochentwickelte Sammlung von Outlook VBA-Makros und
     *   Posteingang-Mails: `D:\TH_Koeln\StudentMails\Inbox\`  
     *   Gesendete Mails: `D:\TH_Koeln\StudentMails\SentItems\`  
     *   *Format des Dateinamens:* `YYYYMMDD_HHMMSS - Betreff.msg`  
-*   **Was wird mit den Exports gemacht (Downstream-Nutzung):** Dies sind die Rohdaten für den E-Mail-Verarbeitungsworkflow. Das Gradio GUI (`scripts/process_sorted_emails.py`) liest alle MSG-Dateien aus diesen Ordnern ein, klassifiziert sie mittels Machine Learning (Transformer) in Themengebiete, ermittelt den studentischen Nachnamen (Greedy Matching) und archiviert sie strukturiert im Zielpfad.  
+*   **Was wird mit den Exports gemacht (Downstream-Nutzung):** Dies sind die Rohdaten für den E-Mail-Verarbeitungsworkflow. Die NiceGUI (`scripts/process_sorted_emails.py`) liest alle MSG-Dateien aus diesen Ordnern ein, klassifiziert sie mittels Machine Learning (Transformer) in Themengebiete, ermittelt den studentischen Nachnamen (Greedy Matching) und archiviert sie strukturiert im Zielpfad.
 
 ---
 

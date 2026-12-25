@@ -6,7 +6,7 @@ Diese Aktion wird verwendet, wenn auf eine E-Mail keine Antwort erforderlich ist
 
 Das System führt bei dieser Aktion folgende Schritte aus:
 
-1.  **Automatische Vorschläge:** Das System schlägt diese Aktion in der Gradio GUI in folgenden Fällen automatisch vor:  
+1.  **Automatische Vorschläge:** Das System schlägt diese Aktion in der NiceGUI in folgenden Fällen automatisch vor:
     *   **Alte E-Mails:** E-Mails, die älter als der konfigurierte Schwellenwert (z. B. 6 Monate) sind.  
     *   **Gesendete Objekte (`SentItems`):** E-Mails, die sich im Ordner `SentItems` befinden, benötigen niemals eine Antwort.  
     *   **Bereits beantwortet:** E-Mails, bei denen das System erkennt, dass kein Handlungsbedarf mehr besteht.  

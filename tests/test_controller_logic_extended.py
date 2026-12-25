@@ -96,6 +96,34 @@ def test_memory_context_logs_index_and_results(mock_controller_deps, caplog):
     assert "Score=0.8750" in caplog.text
     assert "Quelle=D:/knowledge/exam.md" in caplog.text
 
+
+def test_memory_trace_contains_queries_and_zero_hit_reports(mock_controller_deps):
+    """Speichert auch erfolglose Suchanfragen strukturiert im Prozess-Trace."""
+    controller, cfg = mock_controller_deps
+    index_dir = cfg.data_dir / "memory" / "exam_memory"
+    index_dir.mkdir(parents=True)
+    controller.process_trace = MagicMock()
+
+    with patch("email_classifier.controller.SearchIndex") as mock_index_cls:
+        mock_index_cls.return_value.search.return_value = []
+        context = controller._get_memory_context(
+            "Prüfungsfrage",
+            "Exam",
+            queries=["Welche Dokumente sind erforderlich?"],
+        )
+
+    assert context == ""
+    completed_calls = [
+        call
+        for call in controller.process_trace.node.call_args_list
+        if call.args[0] == "memory" and call.args[2] == "completed"
+    ]
+    report = completed_calls[-1].args[3]
+    assert report["queries"] == ["Welche Dokumente sind erforderlich?"]
+    assert report["searches"][0]["hit_count"] == 0
+    assert report["searches"][0]["hits"] == []
+    assert report["selected_chunks"] == []
+
 def test_get_memory_context_exception(mock_controller_deps, tmp_path):
     """Test function docstring."""
     controller, cfg = mock_controller_deps
