@@ -1800,7 +1800,7 @@ class EmailClassApp:
                         ],
                         rows=[],
                         row_key='path',
-                        pagination={'rowsPerPage': 5}
+                        pagination={'rowsPerPage': 10}
                     ).classes('w-full cursor-pointer')
                     self.recent_inbox_table.on('rowClick', lambda e: self.display_email_details(e.args[1], tab=1))
 
