@@ -158,9 +158,9 @@ def run_watchdog_gui(
     watchdog_thread = threading.Thread(target=watcher.start, name="mcp-watchdog", daemon=True)
     watchdog_thread.start()
     app.on_shutdown(watcher.stop)
-    WatchdogGUI(watcher).build()
     logger.info("Watchdog-GUI erreichbar unter http://%s:%s", host, port)
     ui.run(
+        root=lambda: WatchdogGUI(watcher).build(),
         host=host,
         port=port,
         title="MCP University Watchdog",
