@@ -10,8 +10,8 @@ Das Manifest identifiziert eine E-Mail über einen SHA-256-Hash ihres unverände
 
 Zweitlabels können in zwei Arbeitsabläufen erfasst werden:
 
-- `classifier_analysis_gui.bat`: Wählen Sie eine E-Mail aus und verwenden Sie **Zweitlabel festlegen**. Das vom Klassifikator vorhergesagte Label ist vorausgewählt, sofern es sich von der Hauptklasse unterscheidet; das Label kann dort geändert oder wieder entfernt werden. Mit **Im Explorer öffnen** können Sie die ausgewählte Datei außerdem direkt im Dateimanager anzeigen.
-- `process_sorted_mails.bat`: Im zweiten Tab **Detail & Verarbeitung** steht pro E-Mail das Feld **Optionales Zweitlabel** zur Verfügung. Gespeichert wird die Annotation erst nach erfolgreicher Archivierung.
+- `classifier_analysis_gui.bat`: Wählen Sie eine E-Mail aus und verwenden Sie **Zweitlabel festlegen**. Das vom Klassifikator vorhergesagte Label ist vorausgewählt, sofern es sich von der Hauptklasse unterscheidet; das Label kann dort geändert oder wieder entfernt werden. Mit **Im Explorer öffnen** können Sie die ausgewählte Datei außerdem direkt im Dateimanager anzeigen.  
+- `process_sorted_mails.bat`: Im zweiten Tab **Detail & Verarbeitung** steht pro E-Mail das Feld **Optionales Zweitlabel** zur Verfügung. Gespeichert wird die Annotation erst nach erfolgreicher Archivierung.  
 
 Die klassenbasierte NiceGUI aus `email_class_nice_gui.bat` berücksichtigt sowohl die physische Hauptklasse als auch das Zweitlabel. Manifestbasierte Treffer werden in der Spalte **Zuordnung** als **Zweitlabel** gekennzeichnet. Dadurch erscheint eine Mail mit Hauptklasse `BachelorThesis` und Zweitlabel `PraxisProjekt` in beiden Klassenansichten, obwohl nur eine physische Datei existiert.
 
