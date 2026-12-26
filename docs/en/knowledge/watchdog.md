@@ -26,6 +26,21 @@ flowchart LR
 
 For changes, the Watchdog replaces all old chunks belonging to the source file. File or directory deletions remove the affected chunks. At startup it synchronizes every configured Memory folder, catching changes made while it was offline.
 
+## Student folders and semesters
+
+During a due update, the Watchdog checks every `Inbox` and `SentItems` folder
+of the configured email classes. For each student it determines the oldest
+mail. If that mail belongs to a semester newer than the current semester
+folder, the Watchdog moves the complete student folder and its
+`.Student_summary.md` into the matching semester. Empty older semester folders
+can then be detected by `suggest_temp_file_cleanup`.
+
+The student's `.emails_summary.md`, `.Inbox_summary.md`, and
+`.SentItems_summary.md` include matching messages from the configured training
+and test folders in addition to messages still present in the archive. Only
+messages whose mail date is no more than 365 days old are included. The
+Watchdog logs the search and the number of matching messages found and included.
+
 ## What does the GUI display?
 
 The GUI displays only successful persistent indexing results:
@@ -44,3 +59,6 @@ Displayed chunks are not separate previews. They are the same texts searched as 
 ## OKF updates
 
 For PDF changes, the Watchdog also rebuilds the adjacent OKF bundle. OKF and the Memory index are separate sources: the Memory index preserves original passages, whereas OKF extracts structured terms, rules, and tables.
+
+`suggest_temp_file_cleanup` recommends generated `.*_summary.md` files for
+deletion only if they have not been modified for at least one year.

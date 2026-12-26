@@ -18,8 +18,13 @@ COLLOQUIUM_PATTERN = re.compile(r"^kolloquium.*\.(ics|md)$", re.IGNORECASE)
 ASSESSMENT_PATTERN = re.compile(r"^bewertung.*\.md$", re.IGNORECASE)
 UNNAMED_ATTACHMENT_PATTERN = re.compile(r"^unbenannte\s+anlage.*\.htm$", re.IGNORECASE)
 GENERATED_MD_PATTERN = re.compile(r"^\..+\.md$", re.IGNORECASE)
+SUMMARY_FILE_PATTERN = re.compile(r"^\..+_summary\.md$", re.IGNORECASE)
 ORPHANED_FOLDER_SUMMARY_PATTERN = re.compile(r"^\.(?P<folder_name>.+)_summary\.md$", re.IGNORECASE)
 EXTRACTED_EMAIL_PATTERN = re.compile(r"^(?P<email_name>\d{8}_\d{6}.+)_extracted\.md$", re.IGNORECASE)
+FOLDER_SUMMARY_DEBUG_PATTERN = re.compile(
+    r"^\.folder_summary_(?:combined|items)_debug\.txt$",
+    re.IGNORECASE,
+)
 NON_FOLDER_SUMMARY_NAMES = {"emails", "inbox", "sentitems"}
 DEFAULT_EXCLUSIONS_PATH = Path("config/suggest_temp_file_cleanup_exclusions.txt")
 ARCHIVE_SUFFIXES = {
@@ -177,7 +182,7 @@ def scan_roots(roots: Iterable[Path], age_months: int, unnamed_attachment_kb: in
                     DeletionCandidate(path=current_folder, reason="Leerer Ordner", is_folder=True),
                 )
                 folder_is_deletion_candidate = True
-            elif current_folder != root and not dir_names and _only_generated_files(file_names):
+            elif current_folder != root and not dir_names and _only_generated_files(file_names, cutoff_date, current_folder):
                 candidates_by_path.setdefault(
                     _path_key(current_folder.resolve()),
                     DeletionCandidate(
@@ -208,7 +213,11 @@ def scan_roots(roots: Iterable[Path], age_months: int, unnamed_attachment_kb: in
     return candidates, hints
 
 
-def _only_generated_files(file_names: Iterable[str]) -> bool:
+def _only_generated_files(
+    file_names: Iterable[str],
+    cutoff_date: datetime | None = None,
+    folder_path: Path | None = None,
+) -> bool:
     """Prüft, ob eine nicht leere Dateiliste nur aus erzeugten Dateien (.*.md) besteht.
 
     Args:
@@ -218,7 +227,16 @@ def _only_generated_files(file_names: Iterable[str]) -> bool:
         bool: True, wenn mindestens eine Datei existiert und alle dem Muster ".*.md" entsprechen.
     """
     names = list(file_names)
-    return bool(names) and all(GENERATED_MD_PATTERN.match(name) for name in names)
+    if not names or not all(GENERATED_MD_PATTERN.match(name) for name in names):
+        return False
+    if cutoff_date is None:
+        return True
+    summary_cutoff = datetime.now() - timedelta(days=365)
+    return all(
+        not SUMMARY_FILE_PATTERN.match(name)
+        or _is_older_than((folder_path or Path.cwd()) / name, summary_cutoff)
+        for name in names
+    )
 
 
 def _delete_folder_with_generated_files(folder_path: Path) -> None:
@@ -288,6 +306,13 @@ def _find_folder_candidates(
             candidates.append(DeletionCandidate(path=file_path, reason="Kolloquium-Datei (.ics/.md)"))
         elif ASSESSMENT_PATTERN.match(file_name):
             candidates.append(DeletionCandidate(path=file_path, reason="Bewertungs-Markdown-Datei"))
+        elif _is_old_folder_summary_debug_file(file_path, cutoff_date):
+            candidates.append(
+                DeletionCandidate(
+                    path=file_path,
+                    reason="Alte Debug-Datei der Ordner-Zusammenfassung",
+                ),
+            )
         elif _is_old_temp_named_file(file_path, cutoff_date):
             candidates.append(
                 DeletionCandidate(
@@ -302,14 +327,14 @@ def _find_folder_candidates(
                     reason="Kleine unbenannte HTML-Anlage",
                 ),
             )
-        elif _is_okf_summary_in_email_class(file_path, folder_path):
+        elif _is_okf_summary_in_email_class(file_path, folder_path, cutoff_date):
             candidates.append(
                 DeletionCandidate(
                     path=file_path,
                     reason="OKF-Ordner-Zusammenfassung neben Memory und okf",
                 ),
             )
-        elif _is_orphaned_folder_summary(file_path, folder_path):
+        elif _is_orphaned_folder_summary(file_path, folder_path, cutoff_date):
             candidates.append(
                 DeletionCandidate(
                     path=file_path,
@@ -327,7 +352,20 @@ def _find_folder_candidates(
     return candidates
 
 
-def _is_okf_summary_in_email_class(path: Path, folder_path: Path) -> bool:
+def _is_old_folder_summary_debug_file(path: Path, cutoff_date: datetime) -> bool:
+    """Prüft eine alte, vom Crawler erzeugte Ordner-Summary-Debugdatei.
+
+    Args:
+        path (Path): Zu prüfende Datei.
+        cutoff_date (datetime): Mindestalter für temporäre Dateien.
+
+    Returns:
+        bool: True, wenn Dateiname und Änderungsdatum passen.
+    """
+    return FOLDER_SUMMARY_DEBUG_PATTERN.match(path.name) is not None and _is_older_than(path, cutoff_date)
+
+
+def _is_okf_summary_in_email_class(path: Path, folder_path: Path, cutoff_date: datetime | None = None) -> bool:
     """Prüft eine überflüssige ``.okf_summary.md`` im E-Mailklassen-Hauptordner.
 
     Args:
@@ -337,8 +375,10 @@ def _is_okf_summary_in_email_class(path: Path, folder_path: Path) -> bool:
     Returns:
         bool: True, wenn ``Memory`` und ``okf`` als Geschwisterordner existieren.
     """
+    summary_cutoff = datetime.now() - timedelta(days=365)
     return (
         path.name.casefold() == ".okf_summary.md"
+        and _is_older_than(path, summary_cutoff)
         and (folder_path / "Memory").is_dir()
         and (folder_path / "okf").is_dir()
     )
@@ -411,7 +451,7 @@ def _is_small_unnamed_attachment(path: Path, max_attachment_bytes: int) -> bool:
         return False
 
 
-def _is_orphaned_folder_summary(path: Path, folder_path: Path) -> bool:
+def _is_orphaned_folder_summary(path: Path, folder_path: Path, cutoff_date: datetime | None = None) -> bool:
     """Prüft, ob eine Ordner-Zusammenfassung ohne zugehörigen Ordner vorliegt.
 
     Args:
@@ -423,6 +463,8 @@ def _is_orphaned_folder_summary(path: Path, folder_path: Path) -> bool:
     """
     summary_match = ORPHANED_FOLDER_SUMMARY_PATTERN.match(path.name)
     if not summary_match:
+        return False
+    if not _is_older_than(path, datetime.now() - timedelta(days=365)):
         return False
     folder_name = summary_match.group("folder_name")
     if folder_name.lower() in NON_FOLDER_SUMMARY_NAMES:

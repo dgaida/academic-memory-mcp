@@ -1,5 +1,9 @@
 """Tests for test_crawler.py."""
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock
+
+import yaml
+
 from mcp_university.crawler.crawler import Crawler
 from mcp_university.config import Config
 
@@ -66,3 +70,95 @@ def test_crawler_folder_summary_file_creation(tmp_path):
     expected_summary_path = root_path / ".subdir_summary.md"
     assert expected_summary_path.exists()
     assert expected_summary_path.read_text() == "folder summary content"
+
+
+def test_dataset_email_collection_filters_one_year_and_logs_count(tmp_path, caplog):
+    """Testet die einjährige Train-/Test-Mailgrenze und die Konsolenausgabe.
+
+    Args:
+        tmp_path: Temporärer pytest-Pfad.
+        caplog: Pytest-Logging-Fixture.
+
+    Returns:
+        None
+    """
+    archive_root = tmp_path / "archive"
+    student_dir = archive_root / "ClassA" / "2026_SoSe" / "Student"
+    (student_dir / "Inbox").mkdir(parents=True)
+    dataset_root = tmp_path / "train"
+    dataset_inbox = dataset_root / "ClassA" / "Inbox" / "Student"
+    dataset_inbox.mkdir(parents=True)
+    recent_mail = dataset_inbox / "recent.msg"
+    old_mail = dataset_inbox / "old.msg"
+    recent_mail.write_text("recent")
+    old_mail.write_text("old")
+
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "classifier_paths.yaml").write_text(
+        yaml.safe_dump({"class_paths": {"ClassA": str(archive_root / "ClassA")}}),
+        encoding="utf-8",
+    )
+    (config_dir / "train_test_folders.yaml").write_text(
+        yaml.safe_dump({"train_path": str(dataset_root)}),
+        encoding="utf-8",
+    )
+
+    config = MagicMock()
+    config.config_dir = config_dir
+    parser = MagicMock()
+    parser.mail_parser.get_email_details.side_effect = lambda path: {
+        "date": datetime.now() - timedelta(days=30 if path.name == "recent.msg" else 366)
+    }
+    crawler = Crawler(config, MagicMock(), parser, MagicMock(), MagicMock())
+
+    with caplog.at_level("INFO"):
+        files = crawler._find_dataset_email_files(student_dir, "Inbox")
+
+    assert files == [recent_mail]
+    assert "1 passende Mails gefunden und berücksichtigt" in caplog.text
+
+
+def test_dataset_email_summary_is_added_to_inbox_summary(tmp_path):
+    """Testet, dass aktuelle Dataset-Mails in die Inbox-Zusammenfassung eingehen.
+
+    Args:
+        tmp_path: Temporärer pytest-Pfad.
+
+    Returns:
+        None
+    """
+    student_dir = tmp_path / "archive" / "ClassA" / "2026_SoSe" / "Student"
+    inbox_dir = student_dir / "Inbox"
+    inbox_dir.mkdir(parents=True)
+    dataset_mail = tmp_path / "train" / "ClassA" / "Inbox" / "Student" / "mail.msg"
+    dataset_mail.parent.mkdir(parents=True)
+    dataset_mail.write_text("mail")
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "classifier_paths.yaml").write_text(
+        yaml.safe_dump({"class_paths": {"ClassA": str(tmp_path / "archive" / "ClassA")}}),
+        encoding="utf-8",
+    )
+    (config_dir / "train_test_folders.yaml").write_text(
+        yaml.safe_dump({"train_path": str(tmp_path / "train")}),
+        encoding="utf-8",
+    )
+
+    config = MagicMock()
+    config.config_dir = config_dir
+    config.folders.exclude_patterns = []
+    config.folders.supported_extensions = [".msg"]
+    parser = MagicMock()
+    parser.mail_parser.get_email_details.return_value = {"date": datetime.now()}
+    parser.mail_parser.parse.return_value = "parsed dataset mail"
+    summarizer = MagicMock()
+    summarizer.summarize_file.return_value = "dataset summary"
+    summarizer.summarize_folder.return_value = "inbox summary"
+    store = MagicMock()
+    store.upsert_folder.return_value = 1
+    crawler = Crawler(config, store, parser, summarizer, MagicMock())
+
+    crawler._process_directory(inbox_dir)
+
+    assert "dataset summary" in summarizer.summarize_folder.call_args.args[1][0]

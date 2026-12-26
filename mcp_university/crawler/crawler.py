@@ -3,7 +3,9 @@ import os
 import logging
 import hashlib
 import subprocess
+import yaml
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 from typing import Tuple, Optional, List, Dict, Any
 from ..config import Config
 from ..metadata.store import MetadataStore
@@ -115,10 +117,6 @@ class Crawler:
                     )
                     continue
 
-                # Skip Inbox and SentItems if they were already handled as a conversation
-                if entry.name in ["Inbox", "SentItems"] and conv_summary is not None:
-                    continue
-
                 sub_summary, sub_changed = self._process_directory(entry_path, folder_id, relative_path / entry_path.name)
                 if sub_summary:
                     item_summaries.append(sub_summary)
@@ -138,6 +136,14 @@ class Crawler:
                     item_summaries.append(file_summary)
                 if file_changed:
                     any_changed = True
+
+        # Inbox-/SentItems-Zusammenfassungen müssen dieselben aktuellen Mails
+        # aus Train/Test berücksichtigen wie die Konversationszusammenfassung.
+        if dir_path.name in {"Inbox", "SentItems"} and dir_path.parent.is_dir():
+            external_summaries = self._collect_dataset_email_summaries(dir_path.parent, dir_path.name)
+            if external_summaries:
+                item_summaries.extend(external_summaries)
+                any_changed = True
 
         # Handle deleted files
         for db_file in db_files:
@@ -191,16 +197,19 @@ class Crawler:
         return folder_summary, any_changed
 
     def _process_email_conversation(self, dir_path: Path, folder_id: int, relative_path: Path) -> Tuple[Optional[str], bool]:
-        """Verarbeitet eine E-Mail-Konversation (Inbox & SentItems) gruppiert nach Personen."""
+        """Verarbeitet eine E-Mail-Konversation aus Archiv-, Trainings- und Testdaten.
+
+        Args:
+            dir_path (Path): Studentenordner mit Inbox und SentItems.
+            folder_id (int): Datenbank-ID des Studentenordners.
+            relative_path (Path): Relativer Pfad für die LLM-Zusammenfassung.
+
+        Returns:
+            Tuple[Optional[str], bool]: Zusammenfassung und Änderungsstatus.
+        """
+        email_files = self._collect_conversation_files(dir_path)
         inbox_path = dir_path / "Inbox"
         sent_path = dir_path / "SentItems"
-
-        email_files = []
-        for p in [inbox_path, sent_path]:
-            if p.exists():
-                for entry in os.scandir(p):
-                    if entry.is_file() and entry.name.lower().endswith((".eml", ".msg")):
-                        email_files.append(Path(entry.path))
 
         if not email_files:
             return None, False
@@ -209,7 +218,8 @@ class Crawler:
         email_files.sort()
         combined_data = ""
         for f in email_files:
-            combined_data += f"{f.name}:{f.stat().st_mtime}:{f.stat().st_size}|"
+            path_marker = f.name if f.parent in {inbox_path, sent_path} else str(f.resolve())
+            combined_data += f"{path_marker}:{f.stat().st_mtime}:{f.stat().st_size}|"
         combined_hash = hashlib.sha256(combined_data.encode()).hexdigest()
 
         summary_file_path = dir_path / ".emails_summary.md"
@@ -309,6 +319,186 @@ class Crawler:
             return combined_summary, True
 
         return None, False
+
+    def _collect_conversation_files(self, student_dir: Path) -> List[Path]:
+        """Sammelt Mails aus dem Studentenordner sowie passenden Train-/Testordnern.
+
+        Args:
+            student_dir (Path): Primärer Studentenordner.
+
+        Returns:
+            List[Path]: Eindeutige E-Mail-Dateien in stabiler Reihenfolge.
+        """
+        locations = [student_dir / "Inbox", student_dir / "SentItems"]
+        class_name = self._find_class_name(student_dir)
+        student_name = student_dir.name
+        dataset_files: list[Path] = []
+        for dataset_root in self._load_train_test_roots():
+            class_root = dataset_root / class_name if class_name else dataset_root
+            if not class_root.is_dir():
+                continue
+            dataset_locations = [
+                candidate
+                for candidate in class_root.rglob("*")
+                if candidate.is_dir()
+                and candidate.name == student_name
+                and candidate.parent.name in {"Inbox", "SentItems"}
+            ]
+            locations.extend(dataset_locations)
+            for location in dataset_locations:
+                dataset_files.extend(self._recent_email_files(location))
+
+        logger.info(
+            "Suche nach passenden Mails in Train/Testordnern für %s: %d passende Mails gefunden und berücksichtigt.",
+            student_dir,
+            len({str(path.resolve()).lower() for path in dataset_files}),
+        )
+
+        result: dict[str, Path] = {}
+        for location in locations:
+            if not location.is_dir():
+                continue
+            for file_path in location.iterdir():
+                if file_path.is_file() and file_path.suffix.lower() in {".eml", ".msg"}:
+                    if location not in {student_dir / "Inbox", student_dir / "SentItems"} and not self._is_recent_email(file_path):
+                        continue
+                    result[str(file_path.resolve()).lower()] = file_path
+        return sorted(result.values(), key=lambda item: str(item).lower())
+
+    def _collect_dataset_email_summaries(self, student_dir: Path, folder_name: str) -> List[str]:
+        """Erzeugt Einzelsummaries aktueller Train-/Testmails für einen Mailordner.
+
+        Args:
+            student_dir (Path): Primärer Studentenordner.
+            folder_name (str): ``Inbox`` oder ``SentItems``.
+
+        Returns:
+            List[str]: Zusammenfassungen der berücksichtigten Dataset-Mails.
+        """
+        dataset_files = self._find_dataset_email_files(student_dir, folder_name)
+        summaries: list[str] = []
+        for file_path in dataset_files:
+            content = self.academic_parser.mail_parser.parse(file_path)
+            if content:
+                summary = self.summarizer.summarize_file(file_path.name, content)
+                if summary:
+                    summaries.append(f"--- DATASET-MAIL ({file_path.name}) ---\n{summary}")
+        return summaries
+
+    def _find_dataset_email_files(self, student_dir: Path, folder_name: str) -> List[Path]:
+        """Findet höchstens ein Jahr alte passende Train-/Testmails.
+
+        Args:
+            student_dir (Path): Primärer Studentenordner.
+            folder_name (str): ``Inbox`` oder ``SentItems``.
+
+        Returns:
+            List[Path]: Eindeutige, aktuelle Dataset-Mails.
+        """
+        class_name = self._find_class_name(student_dir)
+        files: dict[str, Path] = {}
+        for dataset_root in self._load_train_test_roots():
+            class_root = dataset_root / class_name if class_name else dataset_root
+            if not class_root.is_dir():
+                continue
+            for candidate in class_root.rglob(folder_name):
+                student_path = candidate / student_dir.name
+                if not student_path.is_dir():
+                    continue
+                for file_path in self._recent_email_files(student_path):
+                    files[str(file_path.resolve()).lower()] = file_path
+        logger.info(
+            "Suche nach passenden Mails in Train/Testordnern für %s/%s: %d passende Mails gefunden und berücksichtigt.",
+            student_dir,
+            folder_name,
+            len(files),
+        )
+        return sorted(files.values(), key=lambda item: str(item).lower())
+
+    def _recent_email_files(self, folder: Path) -> List[Path]:
+        """Liefert höchstens ein Jahr alte E-Maildateien eines Ordners.
+
+        Args:
+            folder (Path): Zu durchsuchender Mailordner.
+
+        Returns:
+            List[Path]: Aktuelle E-Maildateien.
+        """
+        return [
+            path for path in folder.iterdir()
+            if path.is_file()
+            and path.suffix.lower() in {".eml", ".msg"}
+            and self._is_recent_email(path)
+        ]
+
+    def _is_recent_email(self, file_path: Path) -> bool:
+        """Prüft das Parserdatum einer Mail gegen die Einjahresgrenze.
+
+        Args:
+            file_path (Path): Zu prüfende Maildatei.
+
+        Returns:
+            bool: True, wenn die Mail nicht älter als 365 Tage ist.
+        """
+        try:
+            details = self.academic_parser.mail_parser.get_email_details(file_path)
+            value = details.get("date") if isinstance(details, dict) else None
+            if isinstance(value, datetime):
+                mail_date = value
+            else:
+                text = str(value or "").strip().replace("Z", "+00:00")
+                mail_date = datetime.fromisoformat(text)
+            if mail_date.tzinfo is None:
+                mail_date = mail_date.replace(tzinfo=timezone.utc)
+            cutoff = datetime.now(timezone.utc) - timedelta(days=365)
+            return mail_date >= cutoff
+        except (OSError, TypeError, ValueError):
+            logger.warning("Datum der Dataset-Mail konnte nicht gelesen werden; Mail wird ausgeschlossen: %s", file_path)
+            return False
+
+    def _find_class_name(self, student_dir: Path) -> Optional[str]:
+        """Ermittelt den Klassennamen aus dem konfigurierten Archivpfad.
+
+        Args:
+            student_dir (Path): Studentenordner im Klassenarchiv.
+
+        Returns:
+            Optional[str]: Name der E-Mailklasse oder None.
+        """
+        for class_name, raw_folder in self._load_classifier_paths().items():
+            try:
+                relative = student_dir.resolve().relative_to(Path(raw_folder).expanduser().resolve())
+            except ValueError:
+                continue
+            if len(relative.parts) >= 2:
+                return class_name
+        return None
+
+    def _load_classifier_paths(self) -> dict[str, str]:
+        """Lädt die Klassenpfade aus classifier_paths.yaml.
+
+        Returns:
+            dict[str, str]: Klassenname zu Archivpfad.
+        """
+        path = self.config.config_dir / "classifier_paths.yaml"
+        try:
+            raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            return {}
+        return raw.get("class_paths", {}) if isinstance(raw.get("class_paths", {}), dict) else {}
+
+    def _load_train_test_roots(self) -> list[Path]:
+        """Lädt die konfigurierten Trainings- und Testwurzeln.
+
+        Returns:
+            list[Path]: Existierende Dataset-Wurzeln.
+        """
+        path = self.config.config_dir / "train_test_folders.yaml"
+        try:
+            raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            return []
+        return [Path(value).expanduser() for key, value in raw.items() if key in {"train_path", "test_path"} and value]
 
     def _process_file(self, file_path: Path, folder_id: int) -> Tuple[Optional[str], bool]:
         """Verarbeitet eine einzelne Datei (Parsing -> Summarization -> Indexierung).

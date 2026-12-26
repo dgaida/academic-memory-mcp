@@ -26,6 +26,21 @@ flowchart LR
 
 Bei Änderungen ersetzt der Watchdog alle alten Chunks der Quelldatei. Bei Datei- oder Ordnerlöschungen entfernt er die betroffenen Chunks. Beim Start synchronisiert er alle konfigurierten Memory-Ordner, sodass Änderungen während einer Unterbrechung nachgeholt werden.
 
+## Studentenordner und Semester
+
+Bei einer fälligen Aktualisierung prüft der Watchdog alle `Inbox`- und
+`SentItems`-Ordner der konfigurierten E-Mailklassen. Für jeden Studenten wird
+die älteste Mail bestimmt. Liegt sie in einem neueren Semester als der aktuelle
+Semesterordner, verschiebt der Watchdog den gesamten Studentenordner und seine
+`.Student_summary.md` in das passende Semester. Dadurch können anschließend
+leere ältere Semesterordner durch `suggest_temp_file_cleanup` erkannt werden.
+
+Die `.emails_summary.md`, `.Inbox_summary.md` und `.SentItems_summary.md`
+berücksichtigen neben den Mails im Archiv auch passende Mails aus den
+konfigurierten Trainings- und Testordnern. Dabei werden nur Mails berücksichtigt,
+deren Maildatum höchstens 365 Tage zurückliegt. Der Watchdog protokolliert die
+Suche sowie die Anzahl der gefundenen und berücksichtigten Mails.
+
 ## Was zeigt die GUI?
 
 Die GUI zeigt ausschließlich Ergebnisse erfolgreicher persistenter Indexoperationen:
@@ -44,3 +59,6 @@ Die angezeigten Chunks sind keine separaten Vorschauen. Es sind dieselben Texte,
 ## OKF-Aktualisierung
 
 Bei PDF-Änderungen baut der Watchdog zusätzlich das benachbarte OKF-Bundle neu. OKF und Memory-Index sind getrennte Wissensquellen: Der Memory-Index bewahrt Originalpassagen, OKF extrahiert strukturierte Begriffe, Regeln und Tabellen.
+
+`suggest_temp_file_cleanup` empfiehlt generierte `.*_summary.md`-Dateien nur,
+wenn sie seit mindestens einem Jahr nicht geändert wurden.

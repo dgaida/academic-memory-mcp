@@ -5,8 +5,8 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -21,10 +21,159 @@ from watchdog.observers import Observer
 
 from mcp_university.retrieval.memory_indexer import MemoryIndexer
 from mcp_university.utils.memory import normalize_memory_class_paths, resolve_memory_index_names
+from mcp_university.utils.semester import get_semester
 
 from .crawler import Crawler
 
 logger = logging.getLogger(__name__)
+
+SEMESTER_FOLDER_PATTERN = re.compile(r"^(?P<year>\d{4})(?:_(?P<end_year>\d{2}))?_(?P<term>SoSe|WS)$", re.IGNORECASE)
+
+
+def migrate_students_to_mail_semester(
+    watch_roots: Iterable[Path],
+    academic_parser: Any,
+) -> int:
+    """Verschiebt Studentenordner in das Semester ihrer ältesten Archivmail.
+
+    Es werden ausschließlich Klassenarchive mit unmittelbaren Semesterordnern,
+    Studentenordnern sowie ``Inbox`` und ``SentItems`` betrachtet. Die zugehörige
+    ``.<Student>_summary.md`` wird gemeinsam mit dem Studentenordner verschoben.
+
+    Args:
+        watch_roots (Iterable[Path]): Konfigurierte Klassenarchiv-Wurzeln.
+        academic_parser (Any): Parser mit ``mail_parser.get_email_details``.
+
+    Returns:
+        int: Anzahl verschobener Studentenordner.
+    """
+    moved_count = 0
+    for root in watch_roots:
+        if not root.is_dir():
+            continue
+        semester_dirs = [path for path in root.iterdir() if path.is_dir() and _semester_sort_key(path.name)]
+        for semester_dir in semester_dirs:
+            for student_dir in (path for path in semester_dir.iterdir() if path.is_dir()):
+                oldest_date = _oldest_student_mail_date(student_dir, academic_parser)
+                if oldest_date is None:
+                    continue
+                target_name = _semester_for_date(oldest_date)
+                target_key = _semester_sort_key(target_name)
+                current_key = _semester_sort_key(semester_dir.name)
+                if target_key is None or current_key is None or target_key <= current_key:
+                    continue
+                target_semester = root / target_name
+                target_student = target_semester / student_dir.name
+                try:
+                    target_semester.mkdir(parents=True, exist_ok=True)
+                    _merge_or_move_student(student_dir, target_student)
+                    summary_path = semester_dir / f".{student_dir.name}_summary.md"
+                    target_summary = target_semester / summary_path.name
+                    if summary_path.exists() and not target_summary.exists():
+                        shutil.move(str(summary_path), str(target_summary))
+                    elif summary_path.exists():
+                        summary_path.unlink()
+                    moved_count += 1
+                    logger.info("Studentenordner nach %s verschoben: %s", target_name, student_dir)
+                except OSError as exc:
+                    logger.warning("Studentenordner konnte nicht verschoben werden: %s (%s)", student_dir, exc)
+    return moved_count
+
+
+def _semester_sort_key(name: str) -> Optional[tuple[int, int]]:
+    """Erzeugt einen chronologischen Vergleichsschlüssel für einen Semesternamen.
+
+    Args:
+        name (str): Semesterordnername.
+
+    Returns:
+        Optional[tuple[int, int]]: Jahr und Halbjahresindex oder None.
+    """
+    match = SEMESTER_FOLDER_PATTERN.match(name)
+    if not match:
+        return None
+    return int(match.group("year")), 1 if match.group("term").casefold() == "sose" else 0
+
+
+def _semester_for_date(value: Any) -> str:
+    """Wandelt ein Parserdatum in einen Semesterordnernamen um.
+
+    Args:
+        value (Any): Parserdatum als datetime oder ISO-/deutscher Datumsstring.
+
+    Returns:
+        str: Semestername.
+    """
+    if isinstance(value, datetime):
+        return get_semester(value)
+    text = str(value or "")
+    try:
+        return get_semester(datetime.fromisoformat(text.replace("Z", "+00:00")).replace(tzinfo=None))
+    except ValueError:
+        pass
+    for format_string in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d.%m.%Y"):
+        try:
+            return get_semester(datetime.strptime(text[:19], format_string))
+        except ValueError:
+            continue
+    return ""
+
+
+def _oldest_student_mail_date(student_dir: Path, academic_parser: Any) -> Optional[str]:
+    """Ermittelt das älteste Parserdatum aus Inbox und SentItems.
+
+    Args:
+        student_dir (Path): Studentenordner.
+        academic_parser (Any): Parser für Mailmetadaten.
+
+    Returns:
+        Optional[str]: Ältestes Datum als ISO-sortierbarer Text.
+    """
+    dates = []
+    for folder_name in ("Inbox", "SentItems"):
+        folder = student_dir / folder_name
+        if not folder.is_dir():
+            continue
+        for mail_path in folder.iterdir():
+            if mail_path.suffix.lower() not in {".eml", ".msg"}:
+                continue
+            try:
+                details = academic_parser.mail_parser.get_email_details(mail_path)
+                date_value = details.get("date") if isinstance(details, dict) else None
+                semester_name = _semester_for_date(date_value)
+                if semester_name:
+                    semester_key = _semester_sort_key(semester_name)
+                    if semester_key is not None:
+                        dates.append((semester_key, str(date_value)))
+            except (OSError, ValueError, TypeError) as exc:
+                logger.debug("Maildatum konnte nicht gelesen werden: %s (%s)", mail_path, exc)
+    if not dates:
+        return None
+    return min(dates, key=lambda item: item[0])[1]
+
+
+def _merge_or_move_student(source: Path, target: Path) -> None:
+    """Verschiebt einen Studentenordner oder führt ihn am Ziel zusammen.
+
+    Args:
+        source (Path): Ursprünglicher Studentenordner.
+        target (Path): Zielordner.
+
+    Returns:
+        None
+    """
+    if not target.exists():
+        shutil.move(str(source), str(target))
+        return
+    for child in list(source.iterdir()):
+        destination = target / child.name
+        if child.is_dir() and destination.exists():
+            for nested in list(child.iterdir()):
+                shutil.move(str(nested), str(destination / nested.name))
+            child.rmdir()
+        elif not destination.exists():
+            shutil.move(str(child), str(destination))
+    source.rmdir()
 
 
 @dataclass(frozen=True)
@@ -485,33 +634,36 @@ class OKFUpdateQueue:
 
         logger.info(f"Erzeuge OKF-Bundle neu: {memory_path} -> {okf_path}")
         okf_path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="okf-build-", dir=okf_path.parent) as temporary_directory:
-            temporary_okf_path = Path(temporary_directory)
-            okf_config = OKFConfig(
-                okf_dir=temporary_okf_path,
-                pdf_dir=memory_path,
-                spec_file=self.crawler.config.config_dir / "SPEC.md",
-                secrets_file=self.crawler.config.config_dir / "secrets.env",
-                api_choice=self.crawler.config.okf.provider,
-                llm=self.crawler.config.okf.model,
-                fallback_model=self.crawler.config.okf.fallback_model,
-                ollama_host=self.crawler.config.okf.base_url,
-                temperature=self.crawler.config.okf.temperature,
-                max_tokens=self.crawler.config.okf.max_tokens,
-                invalid_response_retries=self.crawler.config.okf.invalid_response_retries,
-            )
-            run_okf_pipeline(okf_config)
-            okf_path.mkdir(parents=True, exist_ok=True)
-            for directory_name in ("documents", "concepts", "entities", "definitions", "tables"):
-                generated_directory = okf_path / directory_name
-                if generated_directory.exists():
-                    shutil.rmtree(generated_directory)
-                temporary_generated_directory = temporary_okf_path / directory_name
-                if temporary_generated_directory.exists():
-                    shutil.move(str(temporary_generated_directory), str(generated_directory))
-            temporary_index = temporary_okf_path / "index.md"
-            if temporary_index.exists():
-                shutil.copy2(temporary_index, okf_path / "index.md")
+        # Persistentes Staging: Bei einem Abbruch bleiben Parser- und
+        # Extraktions-Checkpoints für den nächsten Lauf erhalten.
+        staging_path = okf_path.parent / f".{okf_path.name}.okf-build"
+        staging_path.mkdir(parents=True, exist_ok=True)
+        okf_config = OKFConfig(
+            okf_dir=staging_path,
+            pdf_dir=memory_path,
+            spec_file=self.crawler.config.config_dir / "SPEC.md",
+            secrets_file=self.crawler.config.config_dir / "secrets.env",
+            api_choice=self.crawler.config.okf.provider,
+            llm=self.crawler.config.okf.model,
+            fallback_model=self.crawler.config.okf.fallback_model,
+            ollama_host=self.crawler.config.okf.base_url,
+            temperature=self.crawler.config.okf.temperature,
+            max_tokens=self.crawler.config.okf.max_tokens,
+            invalid_response_retries=self.crawler.config.okf.invalid_response_retries,
+        )
+        run_okf_pipeline(okf_config)
+        okf_path.mkdir(parents=True, exist_ok=True)
+        for directory_name in ("documents", "concepts", "entities", "definitions", "tables"):
+            generated_directory = okf_path / directory_name
+            if generated_directory.exists():
+                shutil.rmtree(generated_directory)
+            staged_directory = staging_path / directory_name
+            if staged_directory.exists():
+                shutil.move(str(staged_directory), str(generated_directory))
+        staged_index = staging_path / "index.md"
+        if staged_index.exists():
+            shutil.copy2(staged_index, okf_path / "index.md")
+        shutil.rmtree(staging_path)
         logger.info(f"OKF-Bundle aktualisiert: {okf_path}")
 
 class ClassifierPathLoader:
@@ -685,6 +837,7 @@ class RecursiveSummaryQueue:
                 if self.runtime_state:
                     self.runtime_state.begin_task(task)
                 logger.info(f"Starte rekursive Aktualisierung der Zusammenfassungen: {root}")
+                migrate_students_to_mail_semester([root], self.crawler.academic_parser)
                 self.crawler._process_directory(root)
                 self._mark_done(root_key)
                 logger.info(f"Rekursive Aktualisierung abgeschlossen: {root}")

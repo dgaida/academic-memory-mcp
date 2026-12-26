@@ -1,5 +1,6 @@
 """Tests für die Ordnerbereinigung in suggest_temp_file_cleanup."""
 
+import os
 from pathlib import Path
 
 from pytest import CaptureFixture
@@ -186,6 +187,29 @@ def test_folder_with_only_generated_md_files_is_deleted(tmp_path: Path) -> None:
     assert (mixed / ".emails_summary.md").exists()
     assert (with_subfolder / ".emails_summary.md").exists()
     assert not empty.exists()
+
+
+def test_old_folder_summary_debug_files_are_suggested(tmp_path: Path) -> None:
+    """Prüft, dass alte Ordner-Summary-Debugdateien vorgeschlagen werden.
+
+    Args:
+        tmp_path (Path): Temporärer Testordner.
+
+    Returns:
+        None: Der Test prüft die erkannten Löschkandidaten.
+    """
+    debug_files = [
+        tmp_path / ".folder_summary_items_debug.txt",
+        tmp_path / ".folder_summary_combined_debug.txt",
+    ]
+    for debug_file in debug_files:
+        debug_file.write_text("debug", encoding="utf-8")
+        old_timestamp = debug_file.stat().st_mtime - 200 * 24 * 60 * 60
+        os.utime(debug_file, (old_timestamp, old_timestamp))
+
+    candidates, _ = scan_roots([tmp_path], age_months=4, unnamed_attachment_kb=10)
+
+    assert {candidate.path for candidate in candidates} == set(debug_files)
 
 
 def test_persistent_exclusions_are_saved_loaded_and_filtered(
