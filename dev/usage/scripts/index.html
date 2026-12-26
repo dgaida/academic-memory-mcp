@@ -2354,6 +2354,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#okf-bundles-visualisieren" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OKF-Bundles visualisieren
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3396,6 +3407,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#okf-bundles-visualisieren" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OKF-Bundles visualisieren
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3484,6 +3506,7 @@
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>scripts/email_class_gui_nicegui.py
 </code></pre></div></p>
 <p>Die klassenbasierte Anzeige berücksichtigt zusätzlich manuell bestätigte Zweitlabels aus <code>data/email_label_manifest.json</code>. Solche Treffer bleiben physisch in ihrem Hauptklassenordner und werden in den Mailtabellen als <strong>Zweitlabel</strong> gekennzeichnet. Zweitlabels werden in der Klassifikatoranalyse und im zweiten Tab der NiceGUI-E-Mail-Verarbeitung gepflegt; Einzelheiten stehen unter <a href="../../packages/email-classifier/training/#manuelle-zweitlabels-als-vorbereitung-auf-multilabel-training">Training &amp; Evaluierung</a>.</p>
+<p>Die Auswahl <strong>E-Mail-Klasse wählen</strong> übernimmt die Klassenlabels des aktuell geladenen Klassifikators. Historische Klassen, die nur noch in einem älteren Suchindex oder in einer Archivpfad-Konfiguration vorkommen, werden dadurch nicht mehr angeboten. Nur wenn kein Klassifikator geladen werden kann, dienen die aktuell konfigurierten Archivklassen als Fallback.</p>
 <h3 id="e-mail-ordnerstruktur-korrigieren">E-Mail-Ordnerstruktur korrigieren<a class="headerlink" href="#e-mail-ordnerstruktur-korrigieren" title="Permanent link">&para;</a></h3>
 <p>Migriert E-Mails in die Standardstruktur: <code>Semester/Nachname/Inbox|SentItems/</code>. Dies ist besonders wichtig für die korrekte Zuordnung im System.
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>scripts/fix_email_folders.py<span class="w"> </span>data/classifier_paths.yaml
@@ -3555,15 +3578,19 @@ Oder direkt über das Skript:
 <p>Baut den Wissensgraphen aus extrahierten E-Mail-Zusammenfassungen und anderen Quellen in <code>university.db</code> auf.
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>python<span class="w"> </span>scripts/build_knowledge_graph.py
 </code></pre></div></p>
+<h3 id="okf-bundles-visualisieren">OKF-Bundles visualisieren<a class="headerlink" href="#okf-bundles-visualisieren" title="Permanent link">&para;</a></h3>
+<p>Visualisiert alle konfigurierten <code>okf</code>-Ordner, die parallel zu einem <code>Memory</code>-Ordner liegen, als interaktive HTML-Seiten. Die Dateien werden in <code>data/okf/</code> gespeichert. Beim ersten Aufruf wird der offizielle <code>reference-agent</code> aus dem <a href="https://github.com/open-knowledge-format/open-knowledge-format#visualize">OKF-Repository</a> installiert.
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>visualize_all_okf.bat
+</code></pre></div></p>
 <hr />
 <h2 id="termine-kolloquien-sonstiges">Termine, Kolloquien &amp; Sonstiges<a class="headerlink" href="#termine-kolloquien-sonstiges" title="Permanent link">&para;</a></h2>
 <h3 id="kolloquiums-konfiguration-erstellen">Kolloquiums-Konfiguration erstellen<a class="headerlink" href="#kolloquiums-konfiguration-erstellen" title="Permanent link">&para;</a></h3>
 <p>Erstellt JSON-Konfigurationsdateien für den <code>colloquium-protocol-creator</code>.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>python<span class="w"> </span>scripts/create_colloquium_config.py<span class="w"> </span><span class="s2">"Name des Kandidaten"</span><span class="w"> </span>--date<span class="w"> </span><span class="s2">"2023-10-27"</span><span class="w"> </span>--time<span class="w"> </span><span class="s2">"10:00"</span><span class="w"> </span>--location-type<span class="w"> </span>campus<span class="w"> </span>--room<span class="w"> </span><span class="s2">"R3.14"</span>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>python<span class="w"> </span>scripts/create_colloquium_config.py<span class="w"> </span><span class="s2">"Name des Kandidaten"</span><span class="w"> </span>--date<span class="w"> </span><span class="s2">"2023-10-27"</span><span class="w"> </span>--time<span class="w"> </span><span class="s2">"10:00"</span><span class="w"> </span>--location-type<span class="w"> </span>campus<span class="w"> </span>--room<span class="w"> </span><span class="s2">"R3.14"</span>
 </code></pre></div></p>
 <h3 id="embeddings-visualisieren">Embeddings visualisieren<a class="headerlink" href="#embeddings-visualisieren" title="Permanent link">&para;</a></h3>
 <p>Erstellt eine 2D-Visualisierung der E-Mail-Embeddings mittels t-SNE zur Analyse der Trennbarkeit der E-Mail-Klassen.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>python<span class="w"> </span>scripts/visualize_embeddings.py
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>python<span class="w"> </span>scripts/visualize_embeddings.py
 </code></pre></div></p>
 
 

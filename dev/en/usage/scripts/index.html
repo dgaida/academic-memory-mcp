@@ -2356,6 +2356,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#visualize-okf-bundles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Visualize OKF bundles
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3398,6 +3409,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#visualize-okf-bundles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Visualize OKF bundles
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3486,6 +3508,7 @@
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>scripts/email_class_gui_nicegui.py
 </code></pre></div></p>
 <p>The class-based view also considers manually confirmed secondary labels from <code>data/email_label_manifest.json</code>. These results physically remain in their primary class folder and are marked as <strong>Secondary label</strong> in the email tables. Secondary labels are maintained in the classifier analysis and in the second tab of the NiceGUI email-processing workflow; see <a href="../../packages/email-classifier/training/#manual-secondary-labels-in-preparation-for-multilabel-training">Training &amp; Evaluation</a> for details.</p>
+<p>The <strong>Select email class</strong> dropdown uses the class labels of the currently loaded classifier. Historical classes that only remain in an older search index or archive-path configuration are therefore no longer offered. The currently configured archive classes are used only as a fallback when no classifier can be loaded.</p>
 <h3 id="fix-email-folder-structure">Fix Email Folder Structure<a class="headerlink" href="#fix-email-folder-structure" title="Permanent link">&para;</a></h3>
 <p>Migrates emails to the standard structure: <code>Semester/Lastname/Inbox|SentItems/</code>. This is particularly important for correct assignment within the system.
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>scripts/fix_email_folders.py<span class="w"> </span>data/classifier_paths.yaml
@@ -3557,15 +3580,19 @@ Or directly via the script:
 <p>Builds the knowledge graph from extracted email summaries and other sources in <code>university.db</code>.
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>python<span class="w"> </span>scripts/build_knowledge_graph.py
 </code></pre></div></p>
+<h3 id="visualize-okf-bundles">Visualize OKF bundles<a class="headerlink" href="#visualize-okf-bundles" title="Permanent link">&para;</a></h3>
+<p>Visualizes all configured <code>okf</code> directories that exist alongside a <code>Memory</code> directory as interactive HTML pages. The files are stored in <code>data/okf/</code>. On the first run, the official <code>reference-agent</code> is installed from the <a href="https://github.com/open-knowledge-format/open-knowledge-format#visualize">OKF repository</a>.
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>visualize_all_okf.bat
+</code></pre></div></p>
 <hr />
 <h2 id="appointments-colloquia-analytics">Appointments, Colloquia &amp; Analytics<a class="headerlink" href="#appointments-colloquia-analytics" title="Permanent link">&para;</a></h2>
 <h3 id="create-colloquium-configuration">Create Colloquium Configuration<a class="headerlink" href="#create-colloquium-configuration" title="Permanent link">&para;</a></h3>
 <p>Creates JSON configuration files for the <code>colloquium-protocol-creator</code>.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>python<span class="w"> </span>scripts/create_colloquium_config.py<span class="w"> </span><span class="s2">"Candidate Name"</span><span class="w"> </span>--date<span class="w"> </span><span class="s2">"2023-10-27"</span><span class="w"> </span>--time<span class="w"> </span><span class="s2">"10:00"</span><span class="w"> </span>--location-type<span class="w"> </span>campus<span class="w"> </span>--room<span class="w"> </span><span class="s2">"R3.14"</span>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>python<span class="w"> </span>scripts/create_colloquium_config.py<span class="w"> </span><span class="s2">"Candidate Name"</span><span class="w"> </span>--date<span class="w"> </span><span class="s2">"2023-10-27"</span><span class="w"> </span>--time<span class="w"> </span><span class="s2">"10:00"</span><span class="w"> </span>--location-type<span class="w"> </span>campus<span class="w"> </span>--room<span class="w"> </span><span class="s2">"R3.14"</span>
 </code></pre></div></p>
 <h3 id="visualize-embeddings">Visualize Embeddings<a class="headerlink" href="#visualize-embeddings" title="Permanent link">&para;</a></h3>
 <p>Creates a 2D visualization of email embeddings using t-SNE to analyze the separability of classes.
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>python<span class="w"> </span>scripts/visualize_embeddings.py
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>python<span class="w"> </span>scripts/visualize_embeddings.py
 </code></pre></div></p>
 
 
