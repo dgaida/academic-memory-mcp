@@ -680,34 +680,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../quickstart/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    In 15 Minuten zum ersten Ergebnis
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../installation/" class="md-nav__link">
         
   
@@ -3673,8 +3645,8 @@
 <h1 id="hybrid-memory-index-search">Hybrid Memory-index search<a class="headerlink" href="#hybrid-memory-index-search" title="Permanent link">&para;</a></h1>
 <p>Each Memory index combines two signals:</p>
 <ul>
-<li><strong>Qdrant/BGE-M3:</strong> finds semantically similar wording, including cross-language German/English matches.</li>
-<li><strong>BM25:</strong> favors exact terms, identifiers, names, and wording from original text.</li>
+<li><strong>Qdrant/BGE-M3:</strong> finds semantically similar wording, including cross-language German/English matches.  </li>
+<li><strong>BM25:</strong> favors exact terms, identifiers, names, and wording from original text.  </li>
 </ul>
 <p><code>SearchIndex._search_native()</code> merges the results. Each hit contains chunk text and source metadata. Email replies open only the index assigned to the classified topic.</p>
 <p>Global <code>qmd</code> search is disabled for Memory indexes so that unrelated collections cannot enter class-specific retrieval.</p>

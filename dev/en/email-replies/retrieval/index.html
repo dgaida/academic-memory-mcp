@@ -680,34 +680,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../quickstart/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    In 15 Minuten zum ersten Ergebnis
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../installation/" class="md-nav__link">
         
   
@@ -3808,14 +3780,14 @@
 <p>Retrieval Augmented Generation means that the reply model does not receive only the email. The system first finds relevant evidence in sources configured for the topic class and augments the prompt with it.</p>
 <h2 id="memory-retrieval-in-detail">Memory retrieval in detail<a class="headerlink" href="#memory-retrieval-in-detail" title="Permanent link">&para;</a></h2>
 <ol>
-<li>The classifier returns, for example, <code>PAV_Prüfungsanmeldung</code>.</li>
-<li><code>classifier_memory_paths.yaml</code> maps that class to <code>D:/TH_Koeln/PAV/Memory</code>.</li>
-<li>Shared source paths resolve to the index name <code>PAV</code>.</li>
-<li>The controller opens only <code>data/memory/PAV/</code>.</li>
-<li>Up to three generated questions each run a hybrid search with <code>top_k=3</code>.</li>
-<li>Qdrant supplies semantically similar chunks; BM25 adds lexical matches.</li>
-<li>Across all questions, the three highest-scoring unique chunk texts are selected.</li>
-<li>These texts enter the reply context as relevant database information.</li>
+<li>The classifier returns, for example, <code>PAV_Prüfungsanmeldung</code>.  </li>
+<li><code>classifier_memory_paths.yaml</code> maps that class to <code>D:/TH_Koeln/PAV/Memory</code>.  </li>
+<li>Shared source paths resolve to the index name <code>PAV</code>.  </li>
+<li>The controller opens only <code>data/memory/PAV/</code>.  </li>
+<li>Up to three generated questions each run a hybrid search with <code>top_k=3</code>.  </li>
+<li>Qdrant supplies semantically similar chunks; BM25 adds lexical matches.  </li>
+<li>Across all questions, the three highest-scoring unique chunk texts are selected.  </li>
+<li>These texts enter the reply context as relevant database information.  </li>
 </ol>
 <h2 id="what-is-not-searched">What is not searched?<a class="headerlink" href="#what-is-not-searched" title="Permanent link">&para;</a></h2>
 <p>The optional global index at <code>data/indexes/qdrant/</code> is not opened in this flow. It therefore cannot blur class boundaries or introduce unrelated general documents into the email prompt.</p>

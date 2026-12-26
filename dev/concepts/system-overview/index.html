@@ -392,18 +392,6 @@
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="../../quickstart/">
-<span class="md-ellipsis">
-    
-  
-    In 15 Minuten zum ersten Ergebnis
-  
-
-    
-  </span>
-</a>
-</li>
-<li class="md-nav__item">
 <a class="md-nav__link" href="../../installation/">
 <span class="md-ellipsis">
     
@@ -1728,6 +1716,7 @@
 <h1 id="system-in-10-minuten-verstehen">System in 10 Minuten verstehen<a class="headerlink" href="#system-in-10-minuten-verstehen" title="Permanent link">¶</a></h1>
 <h2 id="ziel-des-systems">Ziel des Systems<a class="headerlink" href="#ziel-des-systems" title="Permanent link">¶</a></h2>
 <p>MCP University soll eingehende E-Mails mit Informationen aus Ihren fachlichen Dokumenten beantworten. Eine E-Mail wird zunächst einer Themenklasse zugeordnet. Anschließend durchsucht das System nur die Wissensbestände, die für diese Klasse konfiguriert sind, und übergibt die besten Fundstellen an das Antwortmodell.</p>
+<p>Die technische Umsetzung ist in der <a href="../../architecture/">Architekturübersicht</a> beschrieben. Sie dient als Vertiefung; die Startseite bleibt auf Ziele und konkrete Einstiege konzentriert.</p>
 <div class="mermaid">flowchart LR
     A[E-Mail] --&gt; B[Themenklasse]
     B --&gt; C[Suchfragen]
@@ -1742,11 +1731,11 @@
 <h2 id="der-zentrale-datenbestand-der-memory-index">Der zentrale Datenbestand: der Memory-Index<a class="headerlink" href="#der-zentrale-datenbestand-der-memory-index" title="Permanent link">¶</a></h2>
 <p>Fachliche Originaldokumente liegen in konfigurierten <code>Memory</code>-Ordnern. Das System</p>
 <ol>
-<li>liest jedes Dokument mit dem passenden Parser,</li>
-<li>teilt den Text standardmäßig in <a href="../../knowledge/chunking-embeddings/">768 Tokens mit 128 Tokens Überlappung</a>,</li>
-<li>erzeugt mit <code>BAAI/bge-m3</code> einen Vektor pro Abschnitt,</li>
-<li>speichert Vektor und Text im <a href="../../knowledge/memory-index/">klassenspezifischen Memory-Index</a>,</li>
-<li>hält denselben Text zusätzlich für die BM25-Stichwortsuche vor.</li>
+<li>liest jedes Dokument mit dem passenden Parser,  </li>
+<li>teilt den Text standardmäßig in <a href="../../knowledge/chunking-embeddings/">768 Tokens mit 128 Tokens Überlappung</a>,  </li>
+<li>erzeugt mit <code>BAAI/bge-m3</code> einen Vektor pro Abschnitt,  </li>
+<li>speichert Vektor und Text im <a href="../../knowledge/memory-index/">klassenspezifischen Memory-Index</a>,  </li>
+<li>hält denselben Text zusätzlich für die BM25-Stichwortsuche vor.  </li>
 </ol>
 <p>Die Zuordnung von E-Mail-Klassen zu Memory-Ordnern steht in <code>config/classifier_memory_paths.yaml</code>. Mehrere Klassen dürfen denselben Index teilen.</p>
 <h2 id="was-geschieht-bei-einer-e-mail">Was geschieht bei einer E-Mail?<a class="headerlink" href="#was-geschieht-bei-einer-e-mail" title="Permanent link">¶</a></h2>
@@ -1789,10 +1778,10 @@
 <p><code>mcp-uni watch</code> überwacht die konfigurierten Memory-Ordner. Neue oder geänderte Dateien werden erneut geparst; ihre alten Chunks werden vollständig ersetzt. Bei Löschungen entfernt der Watchdog die zugehörigen Chunks aus Qdrant und BM25. Die Watchdog-GUI zeigt genau die persistent gespeicherten Chunks. Details: <a href="../../knowledge/watchdog/">Automatische Aktualisierung</a>.</p>
 <h2 id="nachste-schritte">Nächste Schritte<a class="headerlink" href="#nachste-schritte" title="Permanent link">¶</a></h2>
 <ol>
-<li><a href="../../knowledge/memory-index/">Memory-Index verstehen</a></li>
-<li><a href="../../configuration/">Memory-Ordner konfigurieren</a></li>
-<li><a href="../../knowledge/watchdog/">Watchdog starten</a></li>
-<li><a href="../../email-replies/process/">E-Mail-Antwortprozess nachvollziehen</a></li>
+<li><a href="../../knowledge/memory-index/">Memory-Index verstehen</a> </li>
+<li><a href="../../configuration/">Memory-Ordner konfigurieren</a> </li>
+<li><a href="../../knowledge/watchdog/">Watchdog starten</a> </li>
+<li><a href="../../email-replies/process/">E-Mail-Antwortprozess nachvollziehen</a> </li>
 </ol>
 </article>
 </div>

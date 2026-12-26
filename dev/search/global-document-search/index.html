@@ -678,34 +678,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../quickstart/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    In 15 Minuten zum ersten Ergebnis
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../installation/" class="md-nav__link">
         
   
@@ -3805,9 +3777,9 @@
 <h2 id="aktueller-zweck">Aktueller Zweck<a class="headerlink" href="#aktueller-zweck" title="Permanent link">&para;</a></h2>
 <p>Der globale Dokumentindex unter <code>data/indexes/qdrant/</code> wird durch <code>mcp-uni index</code> aus den allgemeinen Ordnern in <code>config/folders.yaml</code> aufgebaut. Der Crawler parst Dateien, erzeugt LLM-Zusammenfassungen und indexiert überwiegend diese Zusammenfassungen. Zugriff bieten:</p>
 <ul>
-<li><code>mcp-uni search</code>,</li>
-<li>das MCP-Tool <code>search_documents</code>,</li>
-<li>der interne Agent.</li>
+<li><code>mcp-uni search</code>,  </li>
+<li>das MCP-Tool <code>search_documents</code>,  </li>
+<li>der interne Agent.  </li>
 </ul>
 <h2 id="abgrenzung">Abgrenzung<a class="headerlink" href="#abgrenzung" title="Permanent link">&para;</a></h2>
 <p>Dieser Index wird <strong>nicht</strong> zur automatischen Beantwortung klassifizierter E-Mails verwendet. Dafür existieren die enger abgegrenzten <a href="../../knowledge/memory-index/">Memory-Indizes</a>. Er gehört deshalb nicht zum primären Einstieg und ist keine Voraussetzung für den E-Mail-Workflow.</p>
@@ -3815,10 +3787,10 @@
 <p>Er kann sinnvoll sein, wenn Sie über einen MCP-Client oder die CLI eine freie, klassenübergreifende Suche über viele lokale Dateien benötigen. Beispiele sind das Wiederfinden eines Projektdokuments oder eine agentenbasierte Recherche außerhalb des E-Mail-Workflows.</p>
 <h2 id="warum-steht-er-auf-dem-prufstand">Warum steht er auf dem Prüfstand?<a class="headerlink" href="#warum-steht-er-auf-dem-prufstand" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Es gibt derzeit keine prominente eigene Suchoberfläche dafür.</li>
-<li>Er dupliziert Teile der Memory-Infrastruktur.</li>
-<li>Zusammenfassungen statt Originalchunks können Detailfragen schlechter beantworten.</li>
-<li>Die optionale <code>qmd</code>-Vorschaltung besitzt einen anderen Suchbestand als der lokale Qdrant-Pfad und erschwert das mentale Modell.</li>
+<li>Es gibt derzeit keine prominente eigene Suchoberfläche dafür.  </li>
+<li>Er dupliziert Teile der Memory-Infrastruktur.  </li>
+<li>Zusammenfassungen statt Originalchunks können Detailfragen schlechter beantworten.  </li>
+<li>Die optionale <code>qmd</code>-Vorschaltung besitzt einen anderen Suchbestand als der lokale Qdrant-Pfad und erschwert das mentale Modell.  </li>
 </ul>
 <p>Empfehlung: Die Funktion vorerst als optionale CLI-/MCP-Funktion behalten, aber nicht als Kernversprechen dokumentieren. Vor einem Rückbau sollte geprüft werden, ob <code>search_documents</code> tatsächlich von MCP-Clients oder dem internen Agenten genutzt wird. Falls nicht, können globaler Crawler-Index, <code>mcp-uni search</code> und <code>search_documents</code> in einem eigenen Änderungsvorhaben entfernt oder auf die Memory-Indizes umgestellt werden.</p>
 

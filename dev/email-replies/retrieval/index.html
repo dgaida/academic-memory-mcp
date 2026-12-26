@@ -678,34 +678,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../quickstart/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    In 15 Minuten zum ersten Ergebnis
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../installation/" class="md-nav__link">
         
   
@@ -3806,14 +3778,14 @@
 <p>Retrieval Augmented Generation bedeutet, dass das Antwortmodell nicht nur die E-Mail erhält. Zuvor sucht das System passende Fundstellen aus den für die Themenklasse konfigurierten Wissensquellen und ergänzt damit den Prompt.</p>
 <h2 id="memory-retrieval-im-detail">Memory-Retrieval im Detail<a class="headerlink" href="#memory-retrieval-im-detail" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Der Klassifikator liefert beispielsweise <code>PAV_Prüfungsanmeldung</code>.</li>
-<li><code>classifier_memory_paths.yaml</code> ordnet diese Klasse <code>D:/TH_Koeln/PAV/Memory</code> zu.</li>
-<li>Aus gemeinsam genutzten Pfaden wird der Indexname <code>PAV</code> aufgelöst.</li>
-<li>Der Controller öffnet ausschließlich <code>data/memory/PAV/</code>.</li>
-<li>Bis zu drei generierte Fragen werden jeweils mit <code>top_k=3</code> hybrid gesucht.</li>
-<li>Qdrant liefert semantisch ähnliche Chunks; BM25 ergänzt lexikalisch passende Chunks.</li>
-<li>Über alle Fragen werden die drei höchstbewerteten eindeutigen Chunktexte ausgewählt.</li>
-<li>Diese Texte gelangen als „Relevante Informationen aus der Datenbank“ in den Antwortkontext.</li>
+<li>Der Klassifikator liefert beispielsweise <code>PAV_Prüfungsanmeldung</code>.  </li>
+<li><code>classifier_memory_paths.yaml</code> ordnet diese Klasse <code>D:/TH_Koeln/PAV/Memory</code> zu.  </li>
+<li>Aus gemeinsam genutzten Pfaden wird der Indexname <code>PAV</code> aufgelöst.  </li>
+<li>Der Controller öffnet ausschließlich <code>data/memory/PAV/</code>.  </li>
+<li>Bis zu drei generierte Fragen werden jeweils mit <code>top_k=3</code> hybrid gesucht.  </li>
+<li>Qdrant liefert semantisch ähnliche Chunks; BM25 ergänzt lexikalisch passende Chunks.  </li>
+<li>Über alle Fragen werden die drei höchstbewerteten eindeutigen Chunktexte ausgewählt.  </li>
+<li>Diese Texte gelangen als „Relevante Informationen aus der Datenbank“ in den Antwortkontext.  </li>
 </ol>
 <h2 id="was-wird-nicht-durchsucht">Was wird nicht durchsucht?<a class="headerlink" href="#was-wird-nicht-durchsucht" title="Permanent link">&para;</a></h2>
 <p>Der optionale globale Index unter <code>data/indexes/qdrant/</code> wird für diesen Ablauf nicht geöffnet. Er kann daher weder die Klassenabgrenzung verwässern noch unbeabsichtigt allgemeine Dokumente in den E-Mail-Prompt einbringen.</p>

@@ -680,34 +680,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../quickstart/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    In 15 Minuten zum ersten Ergebnis
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../installation/" class="md-nav__link">
         
   
@@ -3931,7 +3903,7 @@
 <ul>
 <li><strong>Metadata:</strong> File paths, hashes, timestamps, and the Markdown summaries are stored in the SQLite database.  </li>
 <li><strong>Vector Search:</strong> The <strong>summaries</strong> (not the full text) are vectorized (defaulting to <code>BAAI/bge-m3</code>) and stored in the Qdrant index.  </li>
-<li>When the separate Memory vector indexes are built by <code>scripts/index_memory.py</code>, parsed contents are split by tokens. <code>embeddings.chunk_size</code> and <code>embeddings.chunk_overlap</code> in <code>config/models.yaml</code> control this splitting (768 and 128 tokens by default).</li>
+<li>When the separate Memory vector indexes are built by <code>scripts/index_memory.py</code>, parsed contents are split by tokens. <code>embeddings.chunk_size</code> and <code>embeddings.chunk_overlap</code> in <code>config/models.yaml</code> control this splitting (768 and 128 tokens by default).  </li>
 </ul>
 </li>
 </ol>

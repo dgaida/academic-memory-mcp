@@ -680,34 +680,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../quickstart/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    In 15 Minuten zum ersten Ergebnis
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../installation/" class="md-nav__link">
         
   
@@ -3807,9 +3779,9 @@
 <h2 id="current-purpose">Current purpose<a class="headerlink" href="#current-purpose" title="Permanent link">&para;</a></h2>
 <p><code>mcp-uni index</code> builds the global document index at <code>data/indexes/qdrant/</code> from general folders in <code>config/folders.yaml</code>. The crawler parses files, generates LLM summaries, and predominantly indexes those summaries. It is exposed through:</p>
 <ul>
-<li><code>mcp-uni search</code>;</li>
-<li>the <code>search_documents</code> MCP tool;</li>
-<li>the internal agent.</li>
+<li><code>mcp-uni search</code>;  </li>
+<li>the <code>search_documents</code> MCP tool;  </li>
+<li>the internal agent.  </li>
 </ul>
 <h2 id="scope">Scope<a class="headerlink" href="#scope" title="Permanent link">&para;</a></h2>
 <p>This index is <strong>not</strong> used to answer classified emails automatically. Narrower <a href="../../knowledge/memory-index/">Memory indexes</a> serve that purpose. Global search is therefore not part of the primary onboarding path and is not required for email replies.</p>
@@ -3817,10 +3789,10 @@
 <p>It can be useful for free, cross-class search across many local files through an MCP client or the CLI—for example, locating a project document or running agent research outside the email workflow.</p>
 <h2 id="why-is-it-under-review">Why is it under review?<a class="headerlink" href="#why-is-it-under-review" title="Permanent link">&para;</a></h2>
 <ul>
-<li>It currently has no prominent dedicated search interface.</li>
-<li>It duplicates parts of the Memory infrastructure.</li>
-<li>Summaries rather than original chunks may answer detailed questions poorly.</li>
-<li>The optional <code>qmd</code> layer searches a different collection than the local Qdrant path, complicating the mental model.</li>
+<li>It currently has no prominent dedicated search interface.  </li>
+<li>It duplicates parts of the Memory infrastructure.  </li>
+<li>Summaries rather than original chunks may answer detailed questions poorly.  </li>
+<li>The optional <code>qmd</code> layer searches a different collection than the local Qdrant path, complicating the mental model.  </li>
 </ul>
 <p>Recommendation: retain it temporarily as an optional CLI/MCP feature, but do not present it as a core promise. Before removal, verify whether MCP clients or the internal agent actually use <code>search_documents</code>. If not, a separate change can remove the global crawler index, <code>mcp-uni search</code>, and <code>search_documents</code>, or redirect them to Memory indexes.</p>
 

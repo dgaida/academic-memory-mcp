@@ -318,18 +318,6 @@
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="../quickstart/">
-<span class="md-ellipsis">
-    
-  
-    In 15 Minuten zum ersten Ergebnis
-  
-
-    
-  </span>
-</a>
-</li>
-<li class="md-nav__item">
 <a class="md-nav__link" href="../installation/">
 <span class="md-ellipsis">
     
@@ -937,28 +925,59 @@
     </label>
 <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
 <li class="md-nav__item">
-<a class="md-nav__link" href="#systemubersicht">
+<a class="md-nav__link" href="#die-drei-verarbeitungspfade">
 <span class="md-ellipsis">
       
-        Systemübersicht
+        Die drei Verarbeitungspfade
       
     </span>
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#datenfluss">
+<a class="md-nav__link" href="#komponenten-des-primaren-workflows">
 <span class="md-ellipsis">
       
-        Datenfluss
+        Komponenten des primären Workflows
+      
+    </span>
+</a>
+<nav aria-label="Komponenten des primären Workflows" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#ingestion-und-aktualisierung">
+<span class="md-ellipsis">
+      
+        Ingestion und Aktualisierung
       
     </span>
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#prozesslebenszyklus">
+<a class="md-nav__link" href="#e-mail-retrieval-und-antwort">
 <span class="md-ellipsis">
       
-        Prozesslebenszyklus
+        E-Mail-Retrieval und Antwort
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#metadaten-und-optionale-funktionen">
+<span class="md-ellipsis">
+      
+        Metadaten und optionale Funktionen
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#lebenszyklus-einer-memory-datei">
+<span class="md-ellipsis">
+      
+        Lebenszyklus einer Memory-Datei
       
     </span>
 </a>
@@ -1638,28 +1657,59 @@
     </label>
 <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
 <li class="md-nav__item">
-<a class="md-nav__link" href="#systemubersicht">
+<a class="md-nav__link" href="#die-drei-verarbeitungspfade">
 <span class="md-ellipsis">
       
-        Systemübersicht
+        Die drei Verarbeitungspfade
       
     </span>
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#datenfluss">
+<a class="md-nav__link" href="#komponenten-des-primaren-workflows">
 <span class="md-ellipsis">
       
-        Datenfluss
+        Komponenten des primären Workflows
+      
+    </span>
+</a>
+<nav aria-label="Komponenten des primären Workflows" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#ingestion-und-aktualisierung">
+<span class="md-ellipsis">
+      
+        Ingestion und Aktualisierung
       
     </span>
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#prozesslebenszyklus">
+<a class="md-nav__link" href="#e-mail-retrieval-und-antwort">
 <span class="md-ellipsis">
       
-        Prozesslebenszyklus
+        E-Mail-Retrieval und Antwort
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#metadaten-und-optionale-funktionen">
+<span class="md-ellipsis">
+      
+        Metadaten und optionale Funktionen
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#lebenszyklus-einer-memory-datei">
+<span class="md-ellipsis">
+      
+        Lebenszyklus einer Memory-Datei
       
     </span>
 </a>
@@ -1672,70 +1722,80 @@
 <div class="md-content" data-md-component="content">
 <article class="md-content__inner md-typeset">
 <h1 id="architektur">Architektur<a class="headerlink" href="#architektur" title="Permanent link">¶</a></h1>
-<p>Das MCP University Memory System ist modular aufgebaut, um Flexibilität bei den Modellen und Robustheit bei der Datenverarbeitung zu gewährleisten.</p>
-<h2 id="systemubersicht">Systemübersicht<a class="headerlink" href="#systemubersicht" title="Permanent link">¶</a></h2>
-<p>Das folgende Diagramm zeigt die Interaktion zwischen den Kernkomponenten:</p>
-<div class="mermaid">graph TD
-    subgraph "Ingestion Layer"
-        C[Crawler] --&gt; P[Parser Factory]
-        P --&gt; P1[PDF Parser]
-        P --&gt; P2[Text Parser]
-        P --&gt; P3[Mail Parser]
+<p>Diese Seite beschreibt die technische Architektur hinter dem <a href="../concepts/system-overview/">Systemüberblick</a>. Die zentrale Architektur ist heute nicht ein einzelner globaler Dokumentindex, sondern das Zusammenspiel aus fachlichen Memory-Indizes, OKF, Webquellen und dem E-Mail-Antwortworkflow.</p>
+<h2 id="die-drei-verarbeitungspfade">Die drei Verarbeitungspfade<a class="headerlink" href="#die-drei-verarbeitungspfade" title="Permanent link">¶</a></h2>
+<div class="mermaid">flowchart TB
+    subgraph Knowledge["Fachwissen für E-Mail-Antworten"]
+        M[Memory-Ordner] --&gt; P[Parser]
+        P --&gt; C[768-Token-Chunks<br/>128 Token Overlap]
+        C --&gt; V[BGE-M3]
+        V --&gt; Q[Qdrant<br/>data/memory/index]
+        C --&gt; B[BM25<br/>corpus.json]
+        M --&gt; O[OKF-Pipeline für PDFs]
     end
 
-    subgraph "Intelligence Layer"
-        C --&gt; S[Summarizer]
-        S --&gt; LLM[Ollama / gemma4:e2b]
-        CL[Email Classifier] --&gt; P3
+    subgraph Reply["E-Mail-Antwort"]
+        E[Eingehende E-Mail] --&gt; K[Klassifikation]
+        K --&gt; R[Suchfragen]
+        R --&gt; Q
+        R --&gt; O
+        R --&gt; W[Web-Cache]
+        Q --&gt; X[Antwortkontext]
+        O --&gt; X
+        W --&gt; X
+        X --&gt; L[Antwortmodell]
     end
 
-    subgraph "Storage &amp; Index Layer"
-        C --&gt; IDX[Search Index]
-        C --&gt; DB[Metadata Store / SQLite]
-    end
-
-    subgraph "Interface Layer"
-        DB --&gt; MCP[FastMCP Server]
-        IDX --&gt; MCP
-        MCP --&gt; CLI[CLI / mcp-uni]
-        MCP --&gt; AGENT[AI Agent]
+    subgraph Optional["Optionale allgemeine Suche"]
+        D[Allgemeine Dateien] --&gt; S[Globaler Dokumentindex<br/>data/indexes/qdrant]
+        S --&gt; MCP[MCP / CLI]
     end
 </div>
-<h2 id="datenfluss">Datenfluss<a class="headerlink" href="#datenfluss" title="Permanent link">¶</a></h2>
+<p>Die drei Pfade sind bewusst getrennt:</p>
+<ul>
+<li><strong>Memory-Index:</strong> Volltext-Chunks aus fachlichen Originaldateien für klassenspezifisches Retrieval.</li>
+<li><strong>OKF:</strong> Strukturierte Artefakte wie Begriffe, Regeln, Entitäten und Tabellen. OKF ersetzt den Memory-Index nicht.</li>
+<li><strong>Globaler Dokumentindex:</strong> Optionale, klassenübergreifende CLI-/MCP-Suche. Er wird im automatischen E-Mail-Retrieval nicht verwendet.</li>
+</ul>
+<h2 id="komponenten-des-primaren-workflows">Komponenten des primären Workflows<a class="headerlink" href="#komponenten-des-primaren-workflows" title="Permanent link">¶</a></h2>
+<h3 id="ingestion-und-aktualisierung">Ingestion und Aktualisierung<a class="headerlink" href="#ingestion-und-aktualisierung" title="Permanent link">¶</a></h3>
 <ol>
-<li><strong>Crawling:</strong> Der Crawler scannt Verzeichnisse und vergleicht Dateihashes mit der SQLite-DB.  </li>
-<li><strong>Parsing:</strong> Neue oder geänderte Dateien werden durch die Factory an den passenden Parser übergeben.  </li>
-<li><strong>Klassifizierung:</strong> Der <code>EmailClassifier</code> kann optional verwendet werden, um E-Mails vor oder nach der Indexierung zu kategorisieren.  </li>
-<li><strong>Summarization:</strong> Der extrahierte Text wird (gekürzt auf das Kontextfenster) an Ollama gesendet, um eine strukturierte Zusammenfassung zu erhalten.  </li>
-<li><strong>Indexierung:</strong> Der Volltext wird im Suchindex für die BM25- und Vektorsuche hinterlegt.  </li>
-<li><strong>Bereitstellung:</strong> Über FastMCP werden Tools definiert, die auf die DB und den Index zugreifen, um Anfragen von Agenten zu beantworten.  </li>
+<li>Der <code>MemoryIndexPathLoader</code> liest <code>config/classifier_memory_paths.yaml</code> und löst Klassen auf gemeinsame Indexnamen auf.</li>
+<li>Die <code>ParserFactory</code> liest neue oder geänderte Dateien aus dem jeweiligen <code>Memory</code>-Ordner.</li>
+<li><code>MemoryIndexer</code> teilt den Volltext tokenbasiert in 768/128-Abschnitte und erzeugt BGE-M3-Embeddings.</li>
+<li><code>SearchIndex.replace_source_documents()</code> ersetzt die Chunks der Quelldatei in Qdrant und BM25 atomar.</li>
+<li>Bei Löschungen entfernt <code>remove_missing_source_documents()</code> die verwaisten Chunks.</li>
+<li>Der Watchdog zeigt danach genau die persistent gespeicherten Chunks in seiner GUI.</li>
 </ol>
-<h2 id="prozesslebenszyklus">Prozesslebenszyklus<a class="headerlink" href="#prozesslebenszyklus" title="Permanent link">¶</a></h2>
+<p>Der Watchdog kann parallel rekursive Ordnerzusammenfassungen und bei PDF-Änderungen eine vollständige OKF-Neuerzeugung ausführen. Diese Aufgaben sind nicht mit dem Memory-Index gleichzusetzen.</p>
+<h3 id="e-mail-retrieval-und-antwort">E-Mail-Retrieval und Antwort<a class="headerlink" href="#e-mail-retrieval-und-antwort" title="Permanent link">¶</a></h3>
+<ol>
+<li>Der <code>EmailClassifier</code> ordnet die E-Mail einer Themenklasse zu.</li>
+<li><code>EmailController</code> löst daraus den zugehörigen Memory-Index auf.</li>
+<li>Bis zu drei Suchfragen werden hybrid über Qdrant und BM25 ausgeführt.</li>
+<li>Die besten eindeutigen Chunks werden mit OKF-, Web- und Gesprächskontext zum Antwortkontext verbunden.</li>
+<li>Das Antwortmodell erzeugt einen Entwurf, der in der NiceGUI geprüft werden kann.</li>
+</ol>
+<p>Details stehen unter <a href="../email-replies/process/">Ablauf einer E-Mail-Antwort</a> und <a href="../email-replies/retrieval/">Retrieval und RAG</a>.</p>
+<h2 id="metadaten-und-optionale-funktionen">Metadaten und optionale Funktionen<a class="headerlink" href="#metadaten-und-optionale-funktionen" title="Permanent link">¶</a></h2>
+<ul>
+<li><strong>SQLite-Metadatenbank:</strong> Änderungsverfolgung, Dateihashes, Zusammenfassungen, Personen- und Ontologiedaten. Sie ist kein Ersatz für den Memory-Index.</li>
+<li><strong>FastMCP:</strong> Stellt ausgewählte Werkzeuge bereit, unter anderem die optionale globale Dokumentensuche.</li>
+<li><strong>Globaler Dokumentindex:</strong> LLM-Zusammenfassungen allgemeiner Dateien unter <code>data/indexes/qdrant/</code>; siehe <a href="../search/global-document-search/">Optionale globale Dokumentensuche</a>.</li>
+</ul>
+<h2 id="lebenszyklus-einer-memory-datei">Lebenszyklus einer Memory-Datei<a class="headerlink" href="#lebenszyklus-einer-memory-datei" title="Permanent link">¶</a></h2>
 <div class="mermaid">sequenceDiagram
-    participant FS as Dateisystem
-    participant CR as Crawler
-    participant CL as Email Classifier
-    participant SM as Summarizer
-    participant DB as SQLite
-    participant IX as SearchIndex
+    participant FS as Memory-Datei
+    participant WD as Watchdog
+    participant PI as Parser/MemoryIndexer
+    participant IX as Qdrant + BM25
+    participant GUI as Watchdog-GUI
 
-    CR-&gt;&gt;FS: Scan Directory
-    FS--&gt;&gt;CR: File List
-    loop For each file
-        CR-&gt;&gt;DB: Check Hash
-        DB--&gt;&gt;CR: Needs Update?
-        alt Yes
-            CR-&gt;&gt;FS: Read Content
-            opt If Email
-                CR-&gt;&gt;CL: Classify Email
-                CL--&gt;&gt;CR: Label
-            end
-            CR-&gt;&gt;SM: Generate Summary
-            SM--&gt;&gt;CR: Markdown Summary
-            CR-&gt;&gt;IX: Add to Index
-            CR-&gt;&gt;DB: Update Metadata &amp; Summary
-        end
-    end
+    FS-&gt;&gt;WD: Erstellen / Ändern / Löschen
+    WD-&gt;&gt;PI: Datei zur Synchronisierung
+    PI-&gt;&gt;IX: Alte Quelle ersetzen oder entfernen
+    IX--&gt;&gt;GUI: Persistierter Chunk-Bericht
+    GUI--&gt;&gt;WD: Status und Metadaten anzeigen
 </div>
 </article>
 </div>
