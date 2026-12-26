@@ -1493,6 +1493,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#manuelle-zweitlabels-als-vorbereitung-auf-multilabel-training" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Manuelle Zweitlabels als Vorbereitung auf Multilabel-Training
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#modell-trainieren-trainpy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3054,6 +3065,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#manuelle-zweitlabels-als-vorbereitung-auf-multilabel-training" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Manuelle Zweitlabels als Vorbereitung auf Multilabel-Training
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#modell-trainieren-trainpy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3167,11 +3189,26 @@
 
 <h1 id="training-evaluierung">Training &amp; Evaluierung<a class="headerlink" href="#training-evaluierung" title="Permanent link">&para;</a></h1>
 <p>Dieser Abschnitt beschreibt, wie Modelle trainiert, validiert und getestet werden.</p>
+<h2 id="manuelle-zweitlabels-als-vorbereitung-auf-multilabel-training">Manuelle Zweitlabels als Vorbereitung auf Multilabel-Training<a class="headerlink" href="#manuelle-zweitlabels-als-vorbereitung-auf-multilabel-training" title="Permanent link">&para;</a></h2>
+<p>Der Klassifikator bleibt vorerst ein Single-Label-Klassifikator. In den aktiven NiceGUI-Oberflächen können Sie einer fachlich gemischten E-Mail jedoch ein optionales Zweitlabel geben. Die Originaldatei bleibt ausschließlich im Ordner der Hauptklasse; die bestätigte zweite Zugehörigkeit wird im zentralen Manifest <code>data/email_label_manifest.json</code> gespeichert.</p>
+<p>Das Manifest identifiziert eine E-Mail über einen SHA-256-Hash ihres unveränderten Dateinamens. Der Verzeichnispfad fließt nicht in die ID ein. Dadurch bleibt die Annotation erhalten, wenn die E-Mail zwischen Quellarchiv, Trainingsdatensatz und Testdatensatz verschoben wird. Dateinamen müssen deshalb dauerhaft eindeutig und unverändert bleiben.</p>
+<p>Zweitlabels können in zwei Arbeitsabläufen erfasst werden:</p>
+<ul>
+<li><code>classifier_analysis_gui.bat</code>: Wählen Sie eine E-Mail aus und verwenden Sie <strong>Zweitlabel festlegen</strong>. Das Label kann dort auch wieder entfernt werden.</li>
+<li><code>process_sorted_mails.bat</code>: Im zweiten Tab <strong>Detail &amp; Verarbeitung</strong> steht pro E-Mail das Feld <strong>Optionales Zweitlabel</strong> zur Verfügung. Gespeichert wird die Annotation erst nach erfolgreicher Archivierung.</li>
+</ul>
+<p>Die klassenbasierte NiceGUI aus <code>email_class_nice_gui.bat</code> berücksichtigt sowohl die physische Hauptklasse als auch das Zweitlabel. Manifestbasierte Treffer werden in der Spalte <strong>Zuordnung</strong> als <strong>Zweitlabel</strong> gekennzeichnet. Dadurch erscheint eine Mail mit Hauptklasse <code>BachelorThesis</code> und Zweitlabel <code>PraxisProjekt</code> in beiden Klassenansichten, obwohl nur eine physische Datei existiert.</p>
+<p>Der Manifestpfad ist in <code>config/user.yaml</code> konfigurierbar und kann per Umgebungsvariable überschrieben werden:</p>
+<div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">email_label_manifest_path</span><span class="p">:</span><span class="w"> </span><span class="s">"data/email_label_manifest.json"</span>
+</code></pre></div>
+<div class="language-powershell highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nv">$env:MCP_UNIVERSITY_EMAIL_LABEL_MANIFEST_PATH</span> <span class="p">=</span> <span class="s2">"D:\Daten\email_label_manifest.json"</span>
+</code></pre></div>
+<p>Das Manifest ist die manuell bestätigte Datenbasis für eine spätere Multilabel-Umstellung. Es verändert weder das aktuelle Training noch die Vorhersagen des Single-Label-Modells.</p>
 <h2 id="modell-trainieren-trainpy">Modell trainieren (<code>train.py</code>)<a class="headerlink" href="#modell-trainieren-trainpy" title="Permanent link">&para;</a></h2>
 <p>Das Training erwartet eine Ordnerstruktur, in der Unterordner die Klassen repräsentieren. Innerhalb dieser Klassenordner sollten <code>Inbox</code> und <code>SentItems</code> liegen.</p>
 <p>Wenn Klassenordner vor dem Training zu wenige Beispiele enthalten, kann <code>scripts/replenish_datasets.py</code> die Trainings- und Testordner aus den konfigurierten Original-E-Mail-Ordnern auffüllen. Das Skript verschiebt nur E-Mails, deren extrahiertes E-Mail-Datum älter als die mit <code>--min-age-days</code> konfigurierte Mindestanzahl an Tagen ist; standardmäßig sind dies 180 Tage. Details stehen in der <a href="../../../reference/scripts/#replenish-datasets-script">Skript-Referenz</a>.</p>
 <p><strong>Befehl:</strong>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.train<span class="w"> </span>/pfad/zu/trainingsdaten<span class="w"> </span>--mode<span class="w"> </span>combined<span class="w"> </span>--method<span class="w"> </span>xgboost
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.train<span class="w"> </span>/pfad/zu/trainingsdaten<span class="w"> </span>--mode<span class="w"> </span>combined<span class="w"> </span>--method<span class="w"> </span>xgboost
 </code></pre></div></p>
 <h3 id="parameter">Parameter:<a class="headerlink" href="#parameter" title="Permanent link">&para;</a></h3>
 <ul>
@@ -3187,10 +3224,10 @@
 <li><code>--early-stopping-min-delta</code>: Minimale Verlustverbesserung, die als Fortschritt zählt.  </li>
 </ul>
 <p>Unter Windows reicht <code>train_classifier.bat</code> alle zusätzlichen Argumente weiter:</p>
-<div class="language-bat highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>train_classifier.bat --epochs 30 --learning-rate 0.0005 --lr-scheduler cosine --dropout-rate 0.2 --early-stopping --early-stopping-patience 4
+<div class="language-bat highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>train_classifier.bat --epochs 30 --learning-rate 0.0005 --lr-scheduler cosine --dropout-rate 0.2 --early-stopping --early-stopping-patience 4
 </code></pre></div>
 <p>Die Batch-Datei bleibt lokal und wird nicht versioniert. Dieselbe Scheduler-Auswahl steht beim direkten Python-Aufruf zur Verfügung:</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.train<span class="w"> </span>/pfad/zu/trainingsdaten<span class="w"> </span>--method<span class="w"> </span>transformer<span class="w"> </span>--epochs<span class="w"> </span><span class="m">30</span><span class="w"> </span>--learning-rate<span class="w"> </span><span class="m">0</span>.0005<span class="w"> </span>--lr-scheduler<span class="w"> </span>cosine
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.train<span class="w"> </span>/pfad/zu/trainingsdaten<span class="w"> </span>--method<span class="w"> </span>transformer<span class="w"> </span>--epochs<span class="w"> </span><span class="m">30</span><span class="w"> </span>--learning-rate<span class="w"> </span><span class="m">0</span>.0005<span class="w"> </span>--lr-scheduler<span class="w"> </span>cosine
 </code></pre></div>
 <h3 id="learning-rate-scheduler">Learning-Rate-Scheduler<a class="headerlink" href="#learning-rate-scheduler" title="Permanent link">&para;</a></h3>
 <p>Scheduler passen die Lernrate nach jeder Epoche automatisch an. Sie werden sowohl beim Transformer-Fine-Tuning als auch beim Training des Klassifikationskopfs auf Ollama-Embeddings angewendet. Die jeweils neue Lernrate wird protokolliert.</p>
@@ -3233,7 +3270,7 @@
 <h2 id="modell-evaluieren-evaluatepy">Modell evaluieren (<code>evaluate.py</code>)<a class="headerlink" href="#modell-evaluieren-evaluatepy" title="Permanent link">&para;</a></h2>
 <p>Berechnet detaillierte Metriken (Accuracy, Precision, Recall, F1) für ein existierendes Modell auf einem Testdatensatz.</p>
 <p><strong>Befehl:</strong>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.evaluate<span class="w"> </span>/pfad/zu/testdaten<span class="w"> </span>--mode<span class="w"> </span>combined
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>-m<span class="w"> </span>email_classifier.scripts.evaluate<span class="w"> </span>/pfad/zu/testdaten<span class="w"> </span>--mode<span class="w"> </span>combined
 </code></pre></div></p>
 <p><strong>Ergebnis:</strong><br />
 - Konsolenausgabe des <code>classification_report</code>.<br />
