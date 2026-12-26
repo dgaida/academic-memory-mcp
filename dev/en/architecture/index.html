@@ -1754,35 +1754,35 @@
 </div>
 <p>The three paths are intentionally separate:</p>
 <ul>
-<li><strong>Memory index:</strong> full-text chunks from domain originals for class-specific retrieval.</li>
-<li><strong>OKF:</strong> structured artifacts such as terms, rules, entities, and tables. OKF does not replace the Memory index.</li>
-<li><strong>Global document index:</strong> optional cross-class CLI/MCP search. Automated email retrieval does not use it.</li>
+<li><strong>Memory index:</strong> full-text chunks from domain originals for class-specific retrieval.  </li>
+<li><strong>OKF:</strong> structured artifacts such as terms, rules, entities, and tables. OKF does not replace the Memory index.  </li>
+<li><strong>Global document index:</strong> optional cross-class CLI/MCP search. Automated email retrieval does not use it.  </li>
 </ul>
 <h2 id="components-of-the-primary-workflow">Components of the primary workflow<a class="headerlink" href="#components-of-the-primary-workflow" title="Permanent link">¶</a></h2>
 <h3 id="ingestion-and-updates">Ingestion and updates<a class="headerlink" href="#ingestion-and-updates" title="Permanent link">¶</a></h3>
 <ol>
-<li><code>MemoryIndexPathLoader</code> reads <code>config/classifier_memory_paths.yaml</code> and resolves classes sharing an index name.</li>
-<li><code>ParserFactory</code> reads new or changed files from the relevant <code>Memory</code> folder.</li>
-<li><code>MemoryIndexer</code> splits full text into 768/128 token chunks and creates BGE-M3 embeddings.</li>
-<li><code>SearchIndex.replace_source_documents()</code> atomically replaces a source file's chunks in Qdrant and BM25.</li>
-<li>On deletion, <code>remove_missing_source_documents()</code> removes orphaned chunks.</li>
-<li>The Watchdog then displays exactly the persisted chunks in its GUI.</li>
+<li><code>MemoryIndexPathLoader</code> reads <code>config/classifier_memory_paths.yaml</code> and resolves classes sharing an index name.  </li>
+<li><code>ParserFactory</code> reads new or changed files from the relevant <code>Memory</code> folder.  </li>
+<li><code>MemoryIndexer</code> splits full text into 768/128 token chunks and creates BGE-M3 embeddings.  </li>
+<li><code>SearchIndex.replace_source_documents()</code> atomically replaces a source file's chunks in Qdrant and BM25.  </li>
+<li>On deletion, <code>remove_missing_source_documents()</code> removes orphaned chunks.  </li>
+<li>The Watchdog then displays exactly the persisted chunks in its GUI.  </li>
 </ol>
 <p>The Watchdog can also run recursive folder summaries and, for PDF changes, a complete OKF rebuild. These tasks are separate from the Memory index.</p>
 <h3 id="email-retrieval-and-reply">Email retrieval and reply<a class="headerlink" href="#email-retrieval-and-reply" title="Permanent link">¶</a></h3>
 <ol>
-<li><code>EmailClassifier</code> assigns the email to a topic class.</li>
-<li><code>EmailController</code> resolves the associated Memory index.</li>
-<li>Up to three questions run hybrid searches through Qdrant and BM25.</li>
-<li>The best unique chunks are combined with OKF, web, and conversation context.</li>
-<li>The reply model produces a draft that can be reviewed in NiceGUI.</li>
+<li><code>EmailClassifier</code> assigns the email to a topic class.  </li>
+<li><code>EmailController</code> resolves the associated Memory index.  </li>
+<li>Up to three questions run hybrid searches through Qdrant and BM25.  </li>
+<li>The best unique chunks are combined with OKF, web, and conversation context.  </li>
+<li>The reply model produces a draft that can be reviewed in NiceGUI.  </li>
 </ol>
 <p>See <a href="../email-replies/process/">Reply process</a> and <a href="../email-replies/retrieval/">Retrieval and RAG</a> for details.</p>
 <h2 id="metadata-and-optional-functions">Metadata and optional functions<a class="headerlink" href="#metadata-and-optional-functions" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>SQLite metadata store:</strong> change tracking, file hashes, summaries, person data, and ontology data. It is not a replacement for the Memory index.</li>
-<li><strong>FastMCP:</strong> exposes selected tools, including optional global document search.</li>
-<li><strong>Global document index:</strong> LLM summaries of general files at <code>data/indexes/qdrant/</code>; see <a href="../search/global-document-search/">Optional global document search</a>.</li>
+<li><strong>SQLite metadata store:</strong> change tracking, file hashes, summaries, person data, and ontology data. It is not a replacement for the Memory index.  </li>
+<li><strong>FastMCP:</strong> exposes selected tools, including optional global document search.  </li>
+<li><strong>Global document index:</strong> LLM summaries of general files at <code>data/indexes/qdrant/</code>; see <a href="../search/global-document-search/">Optional global document search</a>.  </li>
 </ul>
 <h2 id="memory-file-lifecycle">Memory-file lifecycle<a class="headerlink" href="#memory-file-lifecycle" title="Permanent link">¶</a></h2>
 <div class="mermaid">sequenceDiagram

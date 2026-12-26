@@ -574,6 +574,15 @@
 </a>
 </li>
 <li class="md-nav__item">
+<a class="md-nav__link" href="#student-folders-and-semesters">
+<span class="md-ellipsis">
+      
+        Student folders and semesters
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#what-does-the-gui-display">
 <span class="md-ellipsis">
       
@@ -1654,6 +1663,15 @@
 </a>
 </li>
 <li class="md-nav__item">
+<a class="md-nav__link" href="#student-folders-and-semesters">
+<span class="md-ellipsis">
+      
+        Student folders and semesters
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#what-does-the-gui-display">
 <span class="md-ellipsis">
       
@@ -1696,6 +1714,18 @@
     A --&gt; H[OKF for PDF]
 </div>
 <p>For changes, the Watchdog replaces all old chunks belonging to the source file. File or directory deletions remove the affected chunks. At startup it synchronizes every configured Memory folder, catching changes made while it was offline.</p>
+<h2 id="student-folders-and-semesters">Student folders and semesters<a class="headerlink" href="#student-folders-and-semesters" title="Permanent link">¶</a></h2>
+<p>During a due update, the Watchdog checks every <code>Inbox</code> and <code>SentItems</code> folder
+of the configured email classes. For each student it determines the oldest
+mail. If that mail belongs to a semester newer than the current semester
+folder, the Watchdog moves the complete student folder and its
+<code>.Student_summary.md</code> into the matching semester. Empty older semester folders
+can then be detected by <code>suggest_temp_file_cleanup</code>.</p>
+<p>The student's <code>.emails_summary.md</code>, <code>.Inbox_summary.md</code>, and
+<code>.SentItems_summary.md</code> include matching messages from the configured training
+and test folders in addition to messages still present in the archive. Only
+messages whose mail date is no more than 365 days old are included. The
+Watchdog logs the search and the number of matching messages found and included.</p>
 <h2 id="what-does-the-gui-display">What does the GUI display?<a class="headerlink" href="#what-does-the-gui-display" title="Permanent link">¶</a></h2>
 <p>The GUI displays only successful persistent indexing results:</p>
 <ul>
@@ -1711,6 +1741,8 @@
 <p>Displayed chunks are not separate previews. They are the same texts searched as Qdrant payloads and through BM25's <code>corpus.json</code>.</p>
 <h2 id="okf-updates">OKF updates<a class="headerlink" href="#okf-updates" title="Permanent link">¶</a></h2>
 <p>For PDF changes, the Watchdog also rebuilds the adjacent OKF bundle. OKF and the Memory index are separate sources: the Memory index preserves original passages, whereas OKF extracts structured terms, rules, and tables.</p>
+<p><code>suggest_temp_file_cleanup</code> recommends generated <code>.*_summary.md</code> files for
+deletion only if they have not been modified for at least one year.</p>
 </article>
 </div>
 <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>

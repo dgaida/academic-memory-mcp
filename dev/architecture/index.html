@@ -1753,35 +1753,35 @@
 </div>
 <p>Die drei Pfade sind bewusst getrennt:</p>
 <ul>
-<li><strong>Memory-Index:</strong> Volltext-Chunks aus fachlichen Originaldateien für klassenspezifisches Retrieval.</li>
-<li><strong>OKF:</strong> Strukturierte Artefakte wie Begriffe, Regeln, Entitäten und Tabellen. OKF ersetzt den Memory-Index nicht.</li>
-<li><strong>Globaler Dokumentindex:</strong> Optionale, klassenübergreifende CLI-/MCP-Suche. Er wird im automatischen E-Mail-Retrieval nicht verwendet.</li>
+<li><strong>Memory-Index:</strong> Volltext-Chunks aus fachlichen Originaldateien für klassenspezifisches Retrieval.  </li>
+<li><strong>OKF:</strong> Strukturierte Artefakte wie Begriffe, Regeln, Entitäten und Tabellen. OKF ersetzt den Memory-Index nicht.  </li>
+<li><strong>Globaler Dokumentindex:</strong> Optionale, klassenübergreifende CLI-/MCP-Suche. Er wird im automatischen E-Mail-Retrieval nicht verwendet.  </li>
 </ul>
 <h2 id="komponenten-des-primaren-workflows">Komponenten des primären Workflows<a class="headerlink" href="#komponenten-des-primaren-workflows" title="Permanent link">¶</a></h2>
 <h3 id="ingestion-und-aktualisierung">Ingestion und Aktualisierung<a class="headerlink" href="#ingestion-und-aktualisierung" title="Permanent link">¶</a></h3>
 <ol>
-<li>Der <code>MemoryIndexPathLoader</code> liest <code>config/classifier_memory_paths.yaml</code> und löst Klassen auf gemeinsame Indexnamen auf.</li>
-<li>Die <code>ParserFactory</code> liest neue oder geänderte Dateien aus dem jeweiligen <code>Memory</code>-Ordner.</li>
-<li><code>MemoryIndexer</code> teilt den Volltext tokenbasiert in 768/128-Abschnitte und erzeugt BGE-M3-Embeddings.</li>
-<li><code>SearchIndex.replace_source_documents()</code> ersetzt die Chunks der Quelldatei in Qdrant und BM25 atomar.</li>
-<li>Bei Löschungen entfernt <code>remove_missing_source_documents()</code> die verwaisten Chunks.</li>
-<li>Der Watchdog zeigt danach genau die persistent gespeicherten Chunks in seiner GUI.</li>
+<li>Der <code>MemoryIndexPathLoader</code> liest <code>config/classifier_memory_paths.yaml</code> und löst Klassen auf gemeinsame Indexnamen auf.  </li>
+<li>Die <code>ParserFactory</code> liest neue oder geänderte Dateien aus dem jeweiligen <code>Memory</code>-Ordner.  </li>
+<li><code>MemoryIndexer</code> teilt den Volltext tokenbasiert in 768/128-Abschnitte und erzeugt BGE-M3-Embeddings.  </li>
+<li><code>SearchIndex.replace_source_documents()</code> ersetzt die Chunks der Quelldatei in Qdrant und BM25 atomar.  </li>
+<li>Bei Löschungen entfernt <code>remove_missing_source_documents()</code> die verwaisten Chunks.  </li>
+<li>Der Watchdog zeigt danach genau die persistent gespeicherten Chunks in seiner GUI.  </li>
 </ol>
 <p>Der Watchdog kann parallel rekursive Ordnerzusammenfassungen und bei PDF-Änderungen eine vollständige OKF-Neuerzeugung ausführen. Diese Aufgaben sind nicht mit dem Memory-Index gleichzusetzen.</p>
 <h3 id="e-mail-retrieval-und-antwort">E-Mail-Retrieval und Antwort<a class="headerlink" href="#e-mail-retrieval-und-antwort" title="Permanent link">¶</a></h3>
 <ol>
-<li>Der <code>EmailClassifier</code> ordnet die E-Mail einer Themenklasse zu.</li>
-<li><code>EmailController</code> löst daraus den zugehörigen Memory-Index auf.</li>
-<li>Bis zu drei Suchfragen werden hybrid über Qdrant und BM25 ausgeführt.</li>
-<li>Die besten eindeutigen Chunks werden mit OKF-, Web- und Gesprächskontext zum Antwortkontext verbunden.</li>
-<li>Das Antwortmodell erzeugt einen Entwurf, der in der NiceGUI geprüft werden kann.</li>
+<li>Der <code>EmailClassifier</code> ordnet die E-Mail einer Themenklasse zu.  </li>
+<li><code>EmailController</code> löst daraus den zugehörigen Memory-Index auf.  </li>
+<li>Bis zu drei Suchfragen werden hybrid über Qdrant und BM25 ausgeführt.  </li>
+<li>Die besten eindeutigen Chunks werden mit OKF-, Web- und Gesprächskontext zum Antwortkontext verbunden.  </li>
+<li>Das Antwortmodell erzeugt einen Entwurf, der in der NiceGUI geprüft werden kann.  </li>
 </ol>
 <p>Details stehen unter <a href="../email-replies/process/">Ablauf einer E-Mail-Antwort</a> und <a href="../email-replies/retrieval/">Retrieval und RAG</a>.</p>
 <h2 id="metadaten-und-optionale-funktionen">Metadaten und optionale Funktionen<a class="headerlink" href="#metadaten-und-optionale-funktionen" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>SQLite-Metadatenbank:</strong> Änderungsverfolgung, Dateihashes, Zusammenfassungen, Personen- und Ontologiedaten. Sie ist kein Ersatz für den Memory-Index.</li>
-<li><strong>FastMCP:</strong> Stellt ausgewählte Werkzeuge bereit, unter anderem die optionale globale Dokumentensuche.</li>
-<li><strong>Globaler Dokumentindex:</strong> LLM-Zusammenfassungen allgemeiner Dateien unter <code>data/indexes/qdrant/</code>; siehe <a href="../search/global-document-search/">Optionale globale Dokumentensuche</a>.</li>
+<li><strong>SQLite-Metadatenbank:</strong> Änderungsverfolgung, Dateihashes, Zusammenfassungen, Personen- und Ontologiedaten. Sie ist kein Ersatz für den Memory-Index.  </li>
+<li><strong>FastMCP:</strong> Stellt ausgewählte Werkzeuge bereit, unter anderem die optionale globale Dokumentensuche.  </li>
+<li><strong>Globaler Dokumentindex:</strong> LLM-Zusammenfassungen allgemeiner Dateien unter <code>data/indexes/qdrant/</code>; siehe <a href="../search/global-document-search/">Optionale globale Dokumentensuche</a>.  </li>
 </ul>
 <h2 id="lebenszyklus-einer-memory-datei">Lebenszyklus einer Memory-Datei<a class="headerlink" href="#lebenszyklus-einer-memory-datei" title="Permanent link">¶</a></h2>
 <div class="mermaid">sequenceDiagram
