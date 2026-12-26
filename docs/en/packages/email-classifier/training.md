@@ -10,8 +10,8 @@ The manifest identifies an email using a SHA-256 hash of its unchanged file name
 
 Secondary labels can be captured in two workflows:
 
-- `classifier_analysis_gui.bat`: Select an email and use **Set secondary label**. The label can also be removed there.
-- `process_sorted_mails.bat`: The second **Detail & Processing** tab provides an **Optional secondary label** field for every email. The annotation is stored only after successful archiving.
+- `classifier_analysis_gui.bat`: Select an email and use **Set secondary label**. The label can also be removed there.  
+- `process_sorted_mails.bat`: The second **Detail & Processing** tab provides an **Optional secondary label** field for every email. The annotation is stored only after successful archiving.  
 
 The class-based NiceGUI started by `email_class_nice_gui.bat` considers both the physical primary class and the secondary label. Manifest-based results are marked as **Secondary label** in the **Assignment** column. An email with primary class `BachelorThesis` and secondary label `PraxisProjekt` therefore appears in both class views although only one physical file exists.
 
