@@ -35,38 +35,38 @@ flowchart TB
 
 Die drei Pfade sind bewusst getrennt:
 
-- **Memory-Index:** Volltext-Chunks aus fachlichen Originaldateien für klassenspezifisches Retrieval.
-- **OKF:** Strukturierte Artefakte wie Begriffe, Regeln, Entitäten und Tabellen. OKF ersetzt den Memory-Index nicht.
-- **Globaler Dokumentindex:** Optionale, klassenübergreifende CLI-/MCP-Suche. Er wird im automatischen E-Mail-Retrieval nicht verwendet.
+- **Memory-Index:** Volltext-Chunks aus fachlichen Originaldateien für klassenspezifisches Retrieval.  
+- **OKF:** Strukturierte Artefakte wie Begriffe, Regeln, Entitäten und Tabellen. OKF ersetzt den Memory-Index nicht.  
+- **Globaler Dokumentindex:** Optionale, klassenübergreifende CLI-/MCP-Suche. Er wird im automatischen E-Mail-Retrieval nicht verwendet.  
 
 ## Komponenten des primären Workflows
 
 ### Ingestion und Aktualisierung
 
-1. Der `MemoryIndexPathLoader` liest `config/classifier_memory_paths.yaml` und löst Klassen auf gemeinsame Indexnamen auf.
-2. Die `ParserFactory` liest neue oder geänderte Dateien aus dem jeweiligen `Memory`-Ordner.
-3. `MemoryIndexer` teilt den Volltext tokenbasiert in 768/128-Abschnitte und erzeugt BGE-M3-Embeddings.
-4. `SearchIndex.replace_source_documents()` ersetzt die Chunks der Quelldatei in Qdrant und BM25 atomar.
-5. Bei Löschungen entfernt `remove_missing_source_documents()` die verwaisten Chunks.
-6. Der Watchdog zeigt danach genau die persistent gespeicherten Chunks in seiner GUI.
+1. Der `MemoryIndexPathLoader` liest `config/classifier_memory_paths.yaml` und löst Klassen auf gemeinsame Indexnamen auf.  
+2. Die `ParserFactory` liest neue oder geänderte Dateien aus dem jeweiligen `Memory`-Ordner.  
+3. `MemoryIndexer` teilt den Volltext tokenbasiert in 768/128-Abschnitte und erzeugt BGE-M3-Embeddings.  
+4. `SearchIndex.replace_source_documents()` ersetzt die Chunks der Quelldatei in Qdrant und BM25 atomar.  
+5. Bei Löschungen entfernt `remove_missing_source_documents()` die verwaisten Chunks.  
+6. Der Watchdog zeigt danach genau die persistent gespeicherten Chunks in seiner GUI.  
 
 Der Watchdog kann parallel rekursive Ordnerzusammenfassungen und bei PDF-Änderungen eine vollständige OKF-Neuerzeugung ausführen. Diese Aufgaben sind nicht mit dem Memory-Index gleichzusetzen.
 
 ### E-Mail-Retrieval und Antwort
 
-1. Der `EmailClassifier` ordnet die E-Mail einer Themenklasse zu.
-2. `EmailController` löst daraus den zugehörigen Memory-Index auf.
-3. Bis zu drei Suchfragen werden hybrid über Qdrant und BM25 ausgeführt.
-4. Die besten eindeutigen Chunks werden mit OKF-, Web- und Gesprächskontext zum Antwortkontext verbunden.
-5. Das Antwortmodell erzeugt einen Entwurf, der in der NiceGUI geprüft werden kann.
+1. Der `EmailClassifier` ordnet die E-Mail einer Themenklasse zu.  
+2. `EmailController` löst daraus den zugehörigen Memory-Index auf.  
+3. Bis zu drei Suchfragen werden hybrid über Qdrant und BM25 ausgeführt.  
+4. Die besten eindeutigen Chunks werden mit OKF-, Web- und Gesprächskontext zum Antwortkontext verbunden.  
+5. Das Antwortmodell erzeugt einen Entwurf, der in der NiceGUI geprüft werden kann.  
 
 Details stehen unter [Ablauf einer E-Mail-Antwort](../email-replies/process.md) und [Retrieval und RAG](../email-replies/retrieval.md).
 
 ## Metadaten und optionale Funktionen
 
-- **SQLite-Metadatenbank:** Änderungsverfolgung, Dateihashes, Zusammenfassungen, Personen- und Ontologiedaten. Sie ist kein Ersatz für den Memory-Index.
-- **FastMCP:** Stellt ausgewählte Werkzeuge bereit, unter anderem die optionale globale Dokumentensuche.
-- **Globaler Dokumentindex:** LLM-Zusammenfassungen allgemeiner Dateien unter `data/indexes/qdrant/`; siehe [Optionale globale Dokumentensuche](../search/global-document-search.md).
+- **SQLite-Metadatenbank:** Änderungsverfolgung, Dateihashes, Zusammenfassungen, Personen- und Ontologiedaten. Sie ist kein Ersatz für den Memory-Index.  
+- **FastMCP:** Stellt ausgewählte Werkzeuge bereit, unter anderem die optionale globale Dokumentensuche.  
+- **Globaler Dokumentindex:** LLM-Zusammenfassungen allgemeiner Dateien unter `data/indexes/qdrant/`; siehe [Optionale globale Dokumentensuche](../search/global-document-search.md).  
 
 ## Lebenszyklus einer Memory-Datei
 
