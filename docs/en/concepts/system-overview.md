@@ -21,11 +21,11 @@ flowchart LR
 
 Original domain documents reside in configured `Memory` folders. The system
 
-1. reads each document with its matching parser,
-2. splits the text into [768-token chunks with a 128-token overlap](../knowledge/chunking-embeddings.md) by default,
-3. creates one vector per chunk with `BAAI/bge-m3`,
-4. stores vector and text in the [class-specific Memory index](../knowledge/memory-index.md), and
-5. retains the same text for BM25 keyword search.
+1. reads each document with its matching parser,  
+2. splits the text into [768-token chunks with a 128-token overlap](../knowledge/chunking-embeddings.md) by default,  
+3. creates one vector per chunk with `BAAI/bge-m3`,  
+4. stores vector and text in the [class-specific Memory index](../knowledge/memory-index.md), and  
+5. retains the same text for BM25 keyword search.  
 
 `config/classifier_memory_paths.yaml` maps email classes to Memory folders. Multiple classes may share an index.
 
@@ -52,7 +52,7 @@ The global document index at `data/indexes/qdrant/` is **not** part of this flow
 
 ## Next steps
 
-1. [Understand the Memory index](../knowledge/memory-index.md)
-2. [Configure Memory folders](../configuration.md)
-3. [Start the Watchdog](../knowledge/watchdog.md)
-4. [Follow the email reply process](../email-replies/process.md)
+1. [Understand the Memory index](../knowledge/memory-index.md)  
+2. [Configure Memory folders](../configuration.md)  
+3. [Start the Watchdog](../knowledge/watchdog.md)  
+4. [Follow the email reply process](../email-replies/process.md)  

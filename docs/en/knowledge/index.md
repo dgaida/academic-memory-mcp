@@ -2,8 +2,8 @@
 
 Knowledge for email replies starts in the `Memory` folders configured in `config/classifier_memory_paths.yaml`. Original files remain authoritative. Two complementary stores are derived from them:
 
-- the [Memory index](memory-index.md), containing searchable original-text chunks;
-- an optional [OKF bundle](../packages/okf/index.md), containing structured extracted knowledge.
+- the [Memory index](memory-index.md), containing searchable original-text chunks;  
+- an optional [OKF bundle](../packages/okf/index.md), containing structured extracted knowledge.  
 
 ```mermaid
 flowchart TD

@@ -32,9 +32,9 @@ Qdrant stores the BGE-M3 vector and the same payload. `corpus.json` retains text
 
 ## Update rules
 
-- New file: all chunks are created and stored.
-- Changed file: every old chunk from that source is removed and replaced.
-- Deleted file or directory: all related chunks are removed from Qdrant and BM25.
-- Watchdog restart: every configured Memory folder is synchronized, catching changes made while it was offline.
+- New file: all chunks are created and stored.  
+- Changed file: every old chunk from that source is removed and replaced.  
+- Deleted file or directory: all related chunks are removed from Qdrant and BM25.  
+- Watchdog restart: every configured Memory folder is synchronized, catching changes made while it was offline.  
 
 The [Watchdog GUI](watchdog.md) displays chunks actually persisted after a successful operation.

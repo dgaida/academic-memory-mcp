@@ -21,11 +21,11 @@ flowchart LR
 
 Fachliche Originaldokumente liegen in konfigurierten `Memory`-Ordnern. Das System
 
-1. liest jedes Dokument mit dem passenden Parser,
-2. teilt den Text standardmäßig in [768 Tokens mit 128 Tokens Überlappung](../knowledge/chunking-embeddings.md),
-3. erzeugt mit `BAAI/bge-m3` einen Vektor pro Abschnitt,
-4. speichert Vektor und Text im [klassenspezifischen Memory-Index](../knowledge/memory-index.md),
-5. hält denselben Text zusätzlich für die BM25-Stichwortsuche vor.
+1. liest jedes Dokument mit dem passenden Parser,  
+2. teilt den Text standardmäßig in [768 Tokens mit 128 Tokens Überlappung](../knowledge/chunking-embeddings.md),  
+3. erzeugt mit `BAAI/bge-m3` einen Vektor pro Abschnitt,  
+4. speichert Vektor und Text im [klassenspezifischen Memory-Index](../knowledge/memory-index.md),  
+5. hält denselben Text zusätzlich für die BM25-Stichwortsuche vor.  
 
 Die Zuordnung von E-Mail-Klassen zu Memory-Ordnern steht in `config/classifier_memory_paths.yaml`. Mehrere Klassen dürfen denselben Index teilen.
 
@@ -52,7 +52,7 @@ Der globale Dokumentindex unter `data/indexes/qdrant/` gehört **nicht** zu dies
 
 ## Nächste Schritte
 
-1. [Memory-Index verstehen](../knowledge/memory-index.md)
-2. [Memory-Ordner konfigurieren](../configuration.md)
-3. [Watchdog starten](../knowledge/watchdog.md)
-4. [E-Mail-Antwortprozess nachvollziehen](../email-replies/process.md)
+1. [Memory-Index verstehen](../knowledge/memory-index.md)  
+2. [Memory-Ordner konfigurieren](../configuration.md)  
+3. [Watchdog starten](../knowledge/watchdog.md)  
+4. [E-Mail-Antwortprozess nachvollziehen](../email-replies/process.md)  

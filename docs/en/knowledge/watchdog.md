@@ -30,14 +30,14 @@ For changes, the Watchdog replaces all old chunks belonging to the source file. 
 
 The GUI displays only successful persistent indexing results:
 
-- source file and target index;
-- `indexed` or `deleted` status;
-- path below `data/memory/<index-name>`;
-- embedding model;
-- chunk size and overlap;
-- Qdrant and BM25 persistence status;
-- count and contents of actually stored chunks;
-- processing time.
+- source file and target index;  
+- `indexed` or `deleted` status;  
+- path below `data/memory/<index-name>`;  
+- embedding model;  
+- chunk size and overlap;  
+- Qdrant and BM25 persistence status;  
+- count and contents of actually stored chunks;  
+- processing time.  
 
 Displayed chunks are not separate previews. They are the same texts searched as Qdrant payloads and through BM25's `corpus.json`.
 

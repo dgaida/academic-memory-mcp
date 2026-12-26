@@ -32,9 +32,9 @@ Qdrant speichert den BGE-M3-Vektor und denselben Payload. `corpus.json` hält Te
 
 ## Aktualisierungsregeln
 
-- Neue Datei: Alle Chunks werden erzeugt und gespeichert.
-- Geänderte Datei: Sämtliche alten Chunks dieser Quelle werden entfernt und durch die neuen ersetzt.
-- Gelöschte Datei oder Ordner: Alle zugehörigen Chunks werden aus Qdrant und BM25 entfernt.
-- Neustart des Watchdogs: Jeder konfigurierte Memory-Ordner wird synchronisiert; dadurch werden Änderungen während einer Ausfallzeit nachgezogen.
+- Neue Datei: Alle Chunks werden erzeugt und gespeichert.  
+- Geänderte Datei: Sämtliche alten Chunks dieser Quelle werden entfernt und durch die neuen ersetzt.  
+- Gelöschte Datei oder Ordner: Alle zugehörigen Chunks werden aus Qdrant und BM25 entfernt.  
+- Neustart des Watchdogs: Jeder konfigurierte Memory-Ordner wird synchronisiert; dadurch werden Änderungen während einer Ausfallzeit nachgezogen.  
 
 Die [Watchdog-GUI](watchdog.md) zeigt die Chunks, die nach einer erfolgreichen Operation tatsächlich gespeichert wurden.

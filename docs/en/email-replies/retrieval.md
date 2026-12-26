@@ -6,14 +6,14 @@ Retrieval Augmented Generation means that the reply model does not receive only 
 
 ## Memory retrieval in detail
 
-1. The classifier returns, for example, `PAV_Prüfungsanmeldung`.
-2. `classifier_memory_paths.yaml` maps that class to `D:/TH_Koeln/PAV/Memory`.
-3. Shared source paths resolve to the index name `PAV`.
-4. The controller opens only `data/memory/PAV/`.
-5. Up to three generated questions each run a hybrid search with `top_k=3`.
-6. Qdrant supplies semantically similar chunks; BM25 adds lexical matches.
-7. Across all questions, the three highest-scoring unique chunk texts are selected.
-8. These texts enter the reply context as relevant database information.
+1. The classifier returns, for example, `PAV_Prüfungsanmeldung`.  
+2. `classifier_memory_paths.yaml` maps that class to `D:/TH_Koeln/PAV/Memory`.  
+3. Shared source paths resolve to the index name `PAV`.  
+4. The controller opens only `data/memory/PAV/`.  
+5. Up to three generated questions each run a hybrid search with `top_k=3`.  
+6. Qdrant supplies semantically similar chunks; BM25 adds lexical matches.  
+7. Across all questions, the three highest-scoring unique chunk texts are selected.  
+8. These texts enter the reply context as relevant database information.  
 
 ## What is not searched?
 

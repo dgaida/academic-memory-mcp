@@ -176,14 +176,14 @@ The script `scripts/crawl_th_koeln_persons.py` is used to fetch personnel data.
 - **Attachment Handling:** The Gradio GUI (`scripts/process_sorted_emails.py`) must provide a checkbox for "Anhang speichern" on both Tab 1 and Tab 2. The selection state from Tab 1 must be preserved when moving a mail to Tab 2.  
 - **Reply Process Tracing:** `process_sorted_mails.bat` starts the NiceGUI workflow. Reply runs persist their nodes, edges, statuses, and diagnostic payloads in `data/process_traces/`; the GUI must keep current and previous runs selectable and expose node/edge data interactively.  
 - **Secondary Labels:** Manually confirmed secondary labels are metadata only. The physical email remains in its primary-class archive, while `EmailLabelManifest` stores at most one secondary label under a SHA-256 ID derived exclusively from the unchanged file name. Class-based searches must include and visibly mark these secondary matches.  
-- **Processed Detail Mails:** Nach einem erfolgreichen NiceGUI-Antwortprozess muss die Detailkarte den neuen Archivpfad verwenden, grün als verarbeitet markiert sein und darf weder einzeln noch über die Stapelaktion erneut verarbeitet werden. Fehlgeschlagene Läufe bleiben wiederholbar.
+- **Processed Detail Mails:** Nach einem erfolgreichen NiceGUI-Antwortprozess muss die Detailkarte den neuen Archivpfad verwenden, grün als verarbeitet markiert sein und darf weder einzeln noch über die Stapelaktion erneut verarbeitet werden. Fehlgeschlagene Läufe bleiben wiederholbar.  
 
-## Memory-Index und Watchdog (Update 2026-12)
-- Der Watchdog synchronisiert Änderungen in den über `classifier_memory_paths.yaml` konfigurierten `Memory`-Ordnern persistent mit dem klassenspezifischen Index unter `data/memory/<Indexname>`.
-- Memory-Dateien werden mit dem Tokenizer des Embedding-Modells in standardmäßig 768 Tokens große Chunks mit 128 Tokens Overlap geteilt und in Qdrant sowie BM25 gespeichert.
-- Änderungen ersetzen alle bisherigen Chunks derselben Quelldatei; Löschungen entfernen sie vollständig.
-- Die Watchdog-GUI zeigt ausschließlich die tatsächlich persistent gespeicherten Memory-Chunks und deren Indexierungsmetadaten. Separate flüchtige GUI-Chunks sind nicht zulässig.
-- Die globale Dokumentensuche unter `data/indexes/qdrant` ist eine optionale CLI-/MCP-Funktion und keine Wissensquelle des primären E-Mail-Antwortworkflows.
+## Memory-Index und Watchdog (Update 2026-12)  
+- Der Watchdog synchronisiert Änderungen in den über `classifier_memory_paths.yaml` konfigurierten `Memory`-Ordnern persistent mit dem klassenspezifischen Index unter `data/memory/<Indexname>`.  
+- Memory-Dateien werden mit dem Tokenizer des Embedding-Modells in standardmäßig 768 Tokens große Chunks mit 128 Tokens Overlap geteilt und in Qdrant sowie BM25 gespeichert.  
+- Änderungen ersetzen alle bisherigen Chunks derselben Quelldatei; Löschungen entfernen sie vollständig.  
+- Die Watchdog-GUI zeigt ausschließlich die tatsächlich persistent gespeicherten Memory-Chunks und deren Indexierungsmetadaten. Separate flüchtige GUI-Chunks sind nicht zulässig.  
+- Die globale Dokumentensuche unter `data/indexes/qdrant` ist eine optionale CLI-/MCP-Funktion und keine Wissensquelle des primären E-Mail-Antwortworkflows.  
 
 ### Honorific Determination (Du/Sie)
 The preferred honorific (Du/Sie) is determined by analyzing:  

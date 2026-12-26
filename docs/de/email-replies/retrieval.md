@@ -6,14 +6,14 @@ Retrieval Augmented Generation bedeutet, dass das Antwortmodell nicht nur die E-
 
 ## Memory-Retrieval im Detail
 
-1. Der Klassifikator liefert beispielsweise `PAV_Prüfungsanmeldung`.
-2. `classifier_memory_paths.yaml` ordnet diese Klasse `D:/TH_Koeln/PAV/Memory` zu.
-3. Aus gemeinsam genutzten Pfaden wird der Indexname `PAV` aufgelöst.
-4. Der Controller öffnet ausschließlich `data/memory/PAV/`.
-5. Bis zu drei generierte Fragen werden jeweils mit `top_k=3` hybrid gesucht.
-6. Qdrant liefert semantisch ähnliche Chunks; BM25 ergänzt lexikalisch passende Chunks.
-7. Über alle Fragen werden die drei höchstbewerteten eindeutigen Chunktexte ausgewählt.
-8. Diese Texte gelangen als „Relevante Informationen aus der Datenbank“ in den Antwortkontext.
+1. Der Klassifikator liefert beispielsweise `PAV_Prüfungsanmeldung`.  
+2. `classifier_memory_paths.yaml` ordnet diese Klasse `D:/TH_Koeln/PAV/Memory` zu.  
+3. Aus gemeinsam genutzten Pfaden wird der Indexname `PAV` aufgelöst.  
+4. Der Controller öffnet ausschließlich `data/memory/PAV/`.  
+5. Bis zu drei generierte Fragen werden jeweils mit `top_k=3` hybrid gesucht.  
+6. Qdrant liefert semantisch ähnliche Chunks; BM25 ergänzt lexikalisch passende Chunks.  
+7. Über alle Fragen werden die drei höchstbewerteten eindeutigen Chunktexte ausgewählt.  
+8. Diese Texte gelangen als „Relevante Informationen aus der Datenbank“ in den Antwortkontext.  
 
 ## Was wird nicht durchsucht?
 

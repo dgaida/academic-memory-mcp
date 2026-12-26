@@ -30,14 +30,14 @@ Bei Änderungen ersetzt der Watchdog alle alten Chunks der Quelldatei. Bei Datei
 
 Die GUI zeigt ausschließlich Ergebnisse erfolgreicher persistenter Indexoperationen:
 
-- Quelldatei und Zielindex,
-- Status `indexed` oder `deleted`,
-- Pfad unter `data/memory/<Indexname>`,
-- Embedding-Modell,
-- Chunkgröße und Overlap,
-- Speicherstatus von Qdrant und BM25,
-- Anzahl und Inhalt der tatsächlich gespeicherten Chunks,
-- Zeitpunkt der Verarbeitung.
+- Quelldatei und Zielindex,  
+- Status `indexed` oder `deleted`,  
+- Pfad unter `data/memory/<Indexname>`,  
+- Embedding-Modell,  
+- Chunkgröße und Overlap,  
+- Speicherstatus von Qdrant und BM25,  
+- Anzahl und Inhalt der tatsächlich gespeicherten Chunks,  
+- Zeitpunkt der Verarbeitung.  
 
 Die angezeigten Chunks sind keine separaten Vorschauen. Es sind dieselben Texte, die Qdrant als Payload und BM25 über `corpus.json` durchsuchen.
 

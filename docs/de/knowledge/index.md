@@ -2,8 +2,8 @@
 
 Fachwissen für E-Mail-Antworten beginnt in den `Memory`-Ordnern aus `config/classifier_memory_paths.yaml`. Die Originaldateien bleiben die maßgebliche Quelle. Daraus entstehen zwei ergänzende Bestände:
 
-- der [Memory-Index](memory-index.md) mit durchsuchbaren Originaltext-Chunks,
-- ein optionales [OKF-Bundle](../packages/okf/index.md) mit strukturiert extrahiertem Wissen.
+- der [Memory-Index](memory-index.md) mit durchsuchbaren Originaltext-Chunks,  
+- ein optionales [OKF-Bundle](../packages/okf/index.md) mit strukturiert extrahiertem Wissen.  
 
 ```mermaid
 flowchart TD

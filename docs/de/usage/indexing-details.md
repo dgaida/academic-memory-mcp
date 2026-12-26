@@ -45,7 +45,7 @@ Die Indexierung erfolgt in mehreren Phasen:
 8.  **Speicherung & Indexierung:**  
     - **Metadaten:** Dateipfade, Hashes, Zeitstempel und die Markdown-Zusammenfassungen werden in der SQLite-Datenbank gespeichert.  
     - **Vektorsuche:** Die **Zusammenfassungen** (nicht der Volltext) werden vektorisiert (standardmäßig mit `BAAI/bge-m3`) und im Qdrant-Index gespeichert.  
-    - Beim separaten Aufbau der Memory-Vektorindizes durch `scripts/index_memory.py` werden die geparsten Inhalte tokenbasiert aufgeteilt. `embeddings.chunk_size` und `embeddings.chunk_overlap` in `config/models.yaml` steuern diese Aufteilung (standardmäßig 768 beziehungsweise 128 Tokens).
+    - Beim separaten Aufbau der Memory-Vektorindizes durch `scripts/index_memory.py` werden die geparsten Inhalte tokenbasiert aufgeteilt. `embeddings.chunk_size` und `embeddings.chunk_overlap` in `config/models.yaml` steuern diese Aufteilung (standardmäßig 768 beziehungsweise 128 Tokens).  
 
 ## Beispiel: Vor und nach der Indexierung
 
