@@ -1797,6 +1797,7 @@ class EmailClassApp:
                             {'name': 'date', 'label': 'Datum', 'field': 'date', 'sortable': True, 'align': 'left'},
                             {'name': 'from', 'label': 'Von', 'field': 'from', 'sortable': True, 'align': 'left'},
                             {'name': 'subject', 'label': 'Betreff', 'field': 'subject', 'sortable': True, 'align': 'left'},
+                            {'name': 'assignment', 'label': 'Zuordnung', 'field': 'assignment', 'sortable': True, 'align': 'left'},
                         ],
                         rows=[],
                         row_key='path',
@@ -1812,6 +1813,7 @@ class EmailClassApp:
                             {'name': 'date', 'label': 'Datum', 'field': 'date', 'sortable': True, 'align': 'left'},
                             {'name': 'from', 'label': 'An/Von', 'field': 'from', 'sortable': True, 'align': 'left'},
                             {'name': 'subject', 'label': 'Betreff', 'field': 'subject', 'sortable': True, 'align': 'left'},
+                            {'name': 'assignment', 'label': 'Zuordnung', 'field': 'assignment', 'sortable': True, 'align': 'left'},
                         ],
                         rows=[],
                         row_key='path',
@@ -1871,6 +1873,7 @@ class EmailClassApp:
                                 columns=[
                                     {'name': 'date', 'label': 'Datum', 'field': 'date', 'sortable': True, 'align': 'left'},
                                     {'name': 'subject', 'label': 'Betreff', 'field': 'subject', 'sortable': True, 'align': 'left'},
+                                    {'name': 'assignment', 'label': 'Zuordnung', 'field': 'assignment', 'sortable': True, 'align': 'left'},
                                 ],
                                 rows=[],
                                 row_key='path',
@@ -1883,6 +1886,7 @@ class EmailClassApp:
                                 columns=[
                                     {'name': 'date', 'label': 'Datum', 'field': 'date', 'sortable': True, 'align': 'left'},
                                     {'name': 'subject', 'label': 'Betreff', 'field': 'subject', 'sortable': True, 'align': 'left'},
+                                    {'name': 'assignment', 'label': 'Zuordnung', 'field': 'assignment', 'sortable': True, 'align': 'left'},
                                 ],
                                 rows=[],
                                 row_key='path',
@@ -2621,6 +2625,7 @@ class EmailClassApp:
                     'date': str(m.get('date', ''))[:10],
                     'from': m.get('from_name') or m.get('from', ''),
                     'subject': m.get('subject', '(Kein Betreff)'),
+                    'assignment': 'Zweitlabel' if m.get('class_match_type') == 'secondary' else 'Primär',
                     'path': m.get('path', '')
                 }
                 for m in recent_inbox
@@ -2633,6 +2638,7 @@ class EmailClassApp:
                     'date': str(m.get('date', ''))[:10],
                     'from': m.get('from_name') or m.get('from', ''),
                     'subject': m.get('subject', '(Kein Betreff)'),
+                    'assignment': 'Zweitlabel' if m.get('class_match_type') == 'secondary' else 'Primär',
                     'path': m.get('path', '')
                 }
                 for m in recent_sent
@@ -2797,6 +2803,7 @@ class EmailClassApp:
                 {
                     'date': str(m.get('date', ''))[:10],
                     'subject': m.get('subject', '(Kein Betreff)'),
+                    'assignment': 'Zweitlabel' if m.get('class_match_type') == 'secondary' else 'Primär',
                     'path': m.get('path', '')
                 }
                 for m in inbox_mails
@@ -2808,6 +2815,7 @@ class EmailClassApp:
                 {
                     'date': str(m.get('date', ''))[:10],
                     'subject': m.get('subject', '(Kein Betreff)'),
+                    'assignment': 'Zweitlabel' if m.get('class_match_type') == 'secondary' else 'Primär',
                     'path': m.get('path', '')
                 }
                 for m in sent_mails

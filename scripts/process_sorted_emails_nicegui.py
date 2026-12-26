@@ -15,6 +15,7 @@ from nicegui import app, run, ui
 
 from email_classifier.controller import EmailController
 from mcp_university.config import get_config
+from mcp_university.utils.email_label_manifest import EmailLabelManifest
 from mcp_university.utils.process_trace import ProcessTrace, load_process_traces
 
 logger = logging.getLogger(__name__)
@@ -192,6 +193,7 @@ class SortedEmailNiceGUI:
         self.mode = mode
         self.age_months = age_months
         self.available_classes = sorted(controller.class_paths)
+        self.label_manifest = EmailLabelManifest()
         self.skill_action_label = "5) Nutze Skill"
         self.action_choices = list(controller.ACTION_OPTIONS) + [self.skill_action_label]
         self.overview_mails: List[Dict[str, Any]] = []
@@ -303,6 +305,9 @@ class SortedEmailNiceGUI:
             if selected_action is None:
                 selected_action = self.controller.ACTION_OPTIONS[0]
             mail["selected_action"] = selected_action
+            primary_label = mail.get("new_class", mail.get("class", ""))
+            if "secondary_label" not in mail:
+                mail["secondary_label"] = self.label_manifest.get_secondary_label(mail["path"])
             with ui.card().classes("w-full mb-3"):
                 ui.label(f"{mail.get('lastname')} · {Path(mail['path']).name}").classes("text-lg font-semibold")
                 ui.label(mail.get("summary", "Wird verarbeitet …")).classes("whitespace-pre-wrap")
@@ -310,9 +315,23 @@ class SortedEmailNiceGUI:
                 with ui.row().classes("w-full items-start"):
                     ui.select(
                         self.available_classes,
-                        value=mail.get("new_class", mail.get("class")),
+                        value=primary_label,
                         label="Korrektes Ziel",
-                        on_change=lambda event, item=mail: item.update(new_class=event.value),
+                        on_change=lambda event, item=mail: self._update_primary_label(event, item),
+                    ).classes("min-w-64")
+                    ui.select(
+                        [None]
+                        + [
+                            class_name
+                            for class_name in self.available_classes
+                            if class_name != primary_label
+                        ],
+                        value=mail.get("secondary_label"),
+                        label="Optionales Zweitlabel",
+                        clearable=True,
+                        on_change=lambda event, item=mail: item.update(
+                            secondary_label=event.value
+                        ),
                     ).classes("min-w-64")
                     action_select = ui.select(
                         self.action_choices,
@@ -351,6 +370,25 @@ class SortedEmailNiceGUI:
                 with ui.row():
                     ui.button("E-Mail öffnen", icon="email", on_click=lambda item=mail: self.open_mail(item["path"])).props("flat")
                     ui.button("Antwortprozess starten", icon="play_arrow", on_click=lambda item=mail: self.process_mail(item))
+
+    def _update_primary_label(self, event: Any, mail: Dict[str, Any]) -> None:
+        """Übernimmt eine Hauptklasse und verhindert identische Zweitlabels.
+
+        Args:
+            event: NiceGUI-Auswahlereignis.
+            mail: Veränderbarer Mail-Zustand.
+
+        Returns:
+            None.
+        """
+        new_class = _extract_event_text(event).strip()
+        mail["new_class"] = new_class
+        if mail.get("secondary_label") == new_class:
+            mail["secondary_label"] = None
+            ui.notify(
+                "Das Zweitlabel wurde entfernt, weil es der Hauptklasse entspricht.",
+                type="warning",
+            )
 
     def _build_graph_panel(self) -> None:
         """Erstellt Trace-Auswahl, interaktiven Graph und Payload-Inspektor."""
@@ -519,6 +557,14 @@ class SortedEmailNiceGUI:
     async def process_mail(self, mail: Dict[str, Any]) -> None:
         """Archiviert eine E-Mail und führt ihre Aktion mit Live-Trace aus."""
         original_path = Path(mail["path"])
+        primary_label = mail.get("new_class", mail.get("class"))
+        secondary_label = mail.get("secondary_label")
+        if secondary_label and secondary_label == primary_label:
+            self._status(
+                "Haupt- und Zweitlabel müssen unterschiedlich sein.",
+                negative=True,
+            )
+            return
         try:
             selected_action = self._selected_action(mail)
         except ValueError as exc:
@@ -539,6 +585,15 @@ class SortedEmailNiceGUI:
                 raise RuntimeError("; ".join(errors))
             current_path = Path(change.get("new_path") or original_path)
             mail.update(change)
+            await run.io_bound(
+                self.label_manifest.set_secondary_label,
+                current_path,
+                change["new_class"],
+                secondary_label,
+                "process_sorted_emails_nicegui",
+                mail.get("folder"),
+                None,
+            )
             if selected_action == self.skill_action_label:
                 result = await run.io_bound(
                     self.controller.execute_mail_skill,

@@ -128,6 +128,7 @@ class UserConfig(BaseModel):
     # Konfigurierbare Pfade (Defaults entsprechen den früher fest verdrahteten Werten)
     profiles_dir: str = r"D:\Steckbriefe"
     training_data_dir: str = r"D:\TH_Koeln\MailTrainingData"
+    email_label_manifest_path: str = "data/email_label_manifest.json"
     manual_reply_inbox_dir: str = r"D:\TH_Koeln\StudentMails2\manuell beantworten"
     manual_reply_sent_dir: str = r"D:\TH_Koeln\StudentMails2\manuell beantwortet"
     future_others_dir: str = r"D:\TH_Koeln\MailTrainingDataFuture\Others"
@@ -296,6 +297,21 @@ class Config:
             Path: Trainingsdaten-Verzeichnis.
         """
         return self._path_setting("MCP_UNIVERSITY_TRAINING_DATA_DIR", self.user.training_data_dir)
+
+    @property
+    def email_label_manifest_path(self) -> Path:
+        """Pfad des manuellen E-Mail-Zweitlabel-Manifests.
+
+        Returns:
+            Path: Aufgelöster Manifestpfad.
+        """
+        configured_path = self._path_setting(
+            "MCP_UNIVERSITY_EMAIL_LABEL_MANIFEST_PATH",
+            self.user.email_label_manifest_path,
+        )
+        if configured_path.is_absolute():
+            return configured_path
+        return self.config_dir.parent / configured_path
 
     @property
     def manual_reply_inbox_dir(self) -> Path:

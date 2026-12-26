@@ -40,6 +40,8 @@ Moderne NiceGUI-Oberfläche für E-Mail-Klassen, Schnellsuche und den Tab **„W
 python scripts/email_class_gui_nicegui.py
 ```
 
+Die klassenbasierte Anzeige berücksichtigt zusätzlich manuell bestätigte Zweitlabels aus `data/email_label_manifest.json`. Solche Treffer bleiben physisch in ihrem Hauptklassenordner und werden in den Mailtabellen als **Zweitlabel** gekennzeichnet. Zweitlabels werden in der Klassifikatoranalyse und im zweiten Tab der NiceGUI-E-Mail-Verarbeitung gepflegt; Einzelheiten stehen unter [Training & Evaluierung](../packages/email-classifier/training.md#manuelle-zweitlabels-als-vorbereitung-auf-multilabel-training).
+
 ### E-Mail-Ordnerstruktur korrigieren
 Migriert E-Mails in die Standardstruktur: `Semester/Nachname/Inbox|SentItems/`. Dies ist besonders wichtig für die korrekte Zuordnung im System.
 ```bash

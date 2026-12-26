@@ -2,6 +2,31 @@
 
 Dieser Abschnitt beschreibt, wie Modelle trainiert, validiert und getestet werden.
 
+## Manuelle Zweitlabels als Vorbereitung auf Multilabel-Training
+
+Der Klassifikator bleibt vorerst ein Single-Label-Klassifikator. In den aktiven NiceGUI-Oberflächen können Sie einer fachlich gemischten E-Mail jedoch ein optionales Zweitlabel geben. Die Originaldatei bleibt ausschließlich im Ordner der Hauptklasse; die bestätigte zweite Zugehörigkeit wird im zentralen Manifest `data/email_label_manifest.json` gespeichert.
+
+Das Manifest identifiziert eine E-Mail über einen SHA-256-Hash ihres unveränderten Dateinamens. Der Verzeichnispfad fließt nicht in die ID ein. Dadurch bleibt die Annotation erhalten, wenn die E-Mail zwischen Quellarchiv, Trainingsdatensatz und Testdatensatz verschoben wird. Dateinamen müssen deshalb dauerhaft eindeutig und unverändert bleiben.
+
+Zweitlabels können in zwei Arbeitsabläufen erfasst werden:
+
+- `classifier_analysis_gui.bat`: Wählen Sie eine E-Mail aus und verwenden Sie **Zweitlabel festlegen**. Das Label kann dort auch wieder entfernt werden.
+- `process_sorted_mails.bat`: Im zweiten Tab **Detail & Verarbeitung** steht pro E-Mail das Feld **Optionales Zweitlabel** zur Verfügung. Gespeichert wird die Annotation erst nach erfolgreicher Archivierung.
+
+Die klassenbasierte NiceGUI aus `email_class_nice_gui.bat` berücksichtigt sowohl die physische Hauptklasse als auch das Zweitlabel. Manifestbasierte Treffer werden in der Spalte **Zuordnung** als **Zweitlabel** gekennzeichnet. Dadurch erscheint eine Mail mit Hauptklasse `BachelorThesis` und Zweitlabel `PraxisProjekt` in beiden Klassenansichten, obwohl nur eine physische Datei existiert.
+
+Der Manifestpfad ist in `config/user.yaml` konfigurierbar und kann per Umgebungsvariable überschrieben werden:
+
+```yaml
+email_label_manifest_path: "data/email_label_manifest.json"
+```
+
+```powershell
+$env:MCP_UNIVERSITY_EMAIL_LABEL_MANIFEST_PATH = "D:\Daten\email_label_manifest.json"
+```
+
+Das Manifest ist die manuell bestätigte Datenbasis für eine spätere Multilabel-Umstellung. Es verändert weder das aktuelle Training noch die Vorhersagen des Single-Label-Modells.
+
 ## Modell trainieren (`train.py`)
 
 Das Training erwartet eine Ordnerstruktur, in der Unterordner die Klassen repräsentieren. Innerhalb dieser Klassenordner sollten `Inbox` und `SentItems` liegen.

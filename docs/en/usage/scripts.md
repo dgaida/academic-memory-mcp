@@ -40,6 +40,8 @@ Modern NiceGUI interface for email classes, quick search, and the **“Weekly Ap
 python scripts/email_class_gui_nicegui.py
 ```
 
+The class-based view also considers manually confirmed secondary labels from `data/email_label_manifest.json`. These results physically remain in their primary class folder and are marked as **Secondary label** in the email tables. Secondary labels are maintained in the classifier analysis and in the second tab of the NiceGUI email-processing workflow; see [Training & Evaluation](../packages/email-classifier/training.md#manual-secondary-labels-in-preparation-for-multilabel-training) for details.
+
 ### Fix Email Folder Structure
 Migrates emails to the standard structure: `Semester/Lastname/Inbox|SentItems/`. This is particularly important for correct assignment within the system.
 ```bash

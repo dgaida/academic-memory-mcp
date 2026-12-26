@@ -11,6 +11,7 @@ from datetime import datetime
 
 from mcp_university.config import get_config
 from academic_parser.mail_parser import MailParser
+from mcp_university.utils.email_label_manifest import EmailLabelManifest, email_filename_id
 
 logger = logging.getLogger(__name__)
 RECENT_EMAIL_CACHE_LIMIT = 50
@@ -49,6 +50,7 @@ class EmailSearchEngine:
 
         self.cache_file.parent.mkdir(parents=True, exist_ok=True)
         self.mail_parser = MailParser()
+        self.label_manifest = EmailLabelManifest()
         self.index: List[Dict[str, Any]] = []
         self._class_paths_cache: Optional[Dict[str, Path]] = None
         self._train_test_paths_cache: Optional[List[Path]] = None
@@ -430,6 +432,33 @@ class EmailSearchEngine:
         }
         return canonical_names.get(email_class.casefold(), email_class)
 
+    def _item_matches_class(self, item: Dict[str, Any], email_class: str) -> bool:
+        """Prüft primäre physische Klasse und manuelles Zweitlabel.
+
+        Args:
+            item: Indizierter E-Mail-Datensatz.
+            email_class: Gesuchte kanonische Klasse.
+
+        Returns:
+            ``True``, wenn Primär- oder Zweitlabel übereinstimmt.
+        """
+        requested_class = self._canonicalize_email_class(email_class)
+        item_class = item.get("email_class")
+        if not item_class:
+            item_class = self.determine_email_class(Path(item["path"]))
+        item_class = self._canonicalize_email_class(item_class)
+        item["email_class"] = item_class
+        secondary_label = self.label_manifest.get_secondary_label(item["path"])
+        item["secondary_label"] = secondary_label or ""
+        item.pop("class_match_type", None)
+        if item_class == requested_class:
+            item["class_match_type"] = "primary"
+            return True
+        if secondary_label and self._canonicalize_email_class(secondary_label) == requested_class:
+            item["class_match_type"] = "secondary"
+            return True
+        return False
+
     def _get_cached_train_test_paths(self) -> List[Path]:
         """Liest und cacht Pfade aus train_test_folders.yaml.
 
@@ -517,6 +546,9 @@ class EmailSearchEngine:
             item["email_class"] = canonical_class
             if canonical_class:
                 classes.add(canonical_class)
+            secondary_label = self.label_manifest.get_secondary_label(item["path"])
+            if secondary_label:
+                classes.add(self._canonicalize_email_class(secondary_label))
 
         if not classes:
             classes = {"BachelorThesis", "MasterThesis", "PraxisProjekt", "InformatikProjekt", "WASP", "Other"}
@@ -536,16 +568,15 @@ class EmailSearchEngine:
         user_emails = {e.lower() for e in self.config.user.emails} if self.config and self.config.user and self.config.user.emails else set()
 
         addr_map: Dict[str, Dict[str, Any]] = {}
+        seen_message_ids: Set[str] = set()
 
         for item in self.index:
-            item_class = item.get("email_class")
-            if not item_class:
-                item_class = self.determine_email_class(Path(item["path"]))
-            item_class = self._canonicalize_email_class(item_class)
-            item["email_class"] = item_class
-
-            if item_class != self._canonicalize_email_class(email_class):
+            if not self._item_matches_class(item, email_class):
                 continue
+            message_id = email_filename_id(item["path"])
+            if message_id in seen_message_ids:
+                continue
+            seen_message_ids.add(message_id)
 
             # Absender prüfen
             from_email = (item.get("from") or "").strip()
@@ -603,15 +634,13 @@ class EmailSearchEngine:
         addr_lower = email_address.strip().lower()
         inbox_mails = []
         sent_mails = []
+        seen_message_ids: Set[str] = set()
 
         for item in self.index:
-            item_class = item.get("email_class")
-            if not item_class:
-                item_class = self.determine_email_class(Path(item["path"]))
-            item_class = self._canonicalize_email_class(item_class)
-            item["email_class"] = item_class
-
-            if item_class != self._canonicalize_email_class(email_class):
+            if not self._item_matches_class(item, email_class):
+                continue
+            message_id = email_filename_id(item["path"])
+            if message_id in seen_message_ids:
                 continue
 
             matches = False
@@ -633,6 +662,7 @@ class EmailSearchEngine:
                         break
 
             if matches:
+                seen_message_ids.add(message_id)
                 if item.get("folder") == "SentItems":
                     sent_mails.append(item)
                 else:
@@ -645,11 +675,11 @@ class EmailSearchEngine:
     def get_recent_emails_for_class(
         self, email_class: str, limit: int = 10
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-        """Gibt die neuesten E-Mails für eine E-Mail-Klasse aus dem vorberechneten Cache zurück.
+        """Gibt die neuesten primär oder sekundär zugeordneten E-Mails zurück.
 
-        Liest ausschließlich aus ``_recent_emails_cache``, der beim Start und nach jedem
-        ``update_index``-Lauf via ``_build_recent_emails_cache`` befüllt wird. Damit ist
-        diese Methode nicht-blockierend und gibt sofort ein Ergebnis zurück.
+        Berücksichtigt das Zweitlabel-Manifest dynamisch, sodass Änderungen ohne
+        Neuaufbau des Suchindex sichtbar werden. Doppelte Dateien werden über ihre
+        stabile, aus dem Dateinamen gebildete E-Mail-ID zusammengeführt.
 
         Args:
             email_class (str): Der Name der E-Mail-Klasse.
@@ -663,9 +693,23 @@ class EmailSearchEngine:
             return [], []
 
         self._ensure_index_current()
-        canonical_class = self._canonicalize_email_class(email_class)
-        cached = self._recent_emails_cache.get(canonical_class, {"inbox": [], "sent": []})
-        return cached["inbox"][:limit], cached["sent"][:limit]
+        inbox_mails = []
+        sent_mails = []
+        seen_message_ids: Set[str] = set()
+        for item in self.index:
+            if not self._item_matches_class(item, email_class):
+                continue
+            message_id = email_filename_id(item["path"])
+            if message_id in seen_message_ids:
+                continue
+            seen_message_ids.add(message_id)
+            if item.get("folder") == "SentItems":
+                sent_mails.append(item)
+            else:
+                inbox_mails.append(item)
+        inbox_mails.sort(key=lambda item: item.get("date", ""), reverse=True)
+        sent_mails.sort(key=lambda item: item.get("date", ""), reverse=True)
+        return inbox_mails[:limit], sent_mails[:limit]
 
     def _build_recent_emails_cache(self, limit: int = RECENT_EMAIL_CACHE_LIMIT) -> None:
         """Baut den klassenweisen Cache der neuesten E-Mails aus dem aktuellen Index auf.

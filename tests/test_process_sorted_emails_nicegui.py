@@ -151,6 +151,26 @@ def test_skill_action_has_requested_number(tmp_path: Path) -> None:
     assert application.action_choices[-1] == "5) Nutze Skill"
 
 
+def test_primary_label_clears_identical_secondary_label(tmp_path: Path) -> None:
+    """Entfernt ein Zweitlabel, wenn es zur neuen Hauptklasse wird.
+
+    Args:
+        tmp_path: Temporäres Konfigurationsverzeichnis.
+
+    Returns:
+        None.
+    """
+    application = _application(tmp_path)
+    mail = {"secondary_label": "Other"}
+
+    with patch("scripts.process_sorted_emails_nicegui.ui.notify") as notify_mock:
+        application._update_primary_label("Other", mail)
+
+    assert mail["new_class"] == "Other"
+    assert mail["secondary_label"] is None
+    notify_mock.assert_called_once()
+
+
 def test_request_shutdown_stops_nicegui_server() -> None:
     """Fährt NiceGUI über den Beenden-Handler kontrolliert herunter.
 

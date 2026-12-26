@@ -19,6 +19,7 @@ from email_classifier.analysis import (
 )
 from email_classifier.engine import EmailClassifier, resolve_model_path
 from mcp_university.config import get_config
+from mcp_university.utils.email_label_manifest import EmailLabelManifest
 
 logger = logging.getLogger(__name__)
 
@@ -237,6 +238,7 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
     Returns:
         None.
     """
+    label_manifest = EmailLabelManifest()
     state: dict[str, Any] = {
         "evaluation": None,
         "selected_file_path": None,
@@ -300,6 +302,11 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
                     icon="label",
                     color="primary",
                 ).set_visibility(False)
+                secondary_label_button = ui.button(
+                    "Zweitlabel festlegen",
+                    icon="sell",
+                    color="secondary",
+                ).set_visibility(False)
             detail_text = ui.textarea(label="Formatierter Modell-Input").props("readonly autogrow").classes("w-full")
 
         with ui.dialog() as move_dialog, ui.card().classes("w-full max-w-2xl"):
@@ -336,6 +343,26 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
                     color="primary",
                 )
 
+        with ui.dialog() as secondary_label_dialog, ui.card().classes("w-full max-w-2xl"):
+            ui.label("Optionales Zweitlabel").classes("text-h6")
+            secondary_label_dialog_label = ui.label()
+            secondary_label_select = ui.select(
+                [],
+                label="Zweitlabel",
+                clearable=True,
+            ).classes("w-full")
+            ui.label(
+                "Die E-Mail bleibt ausschließlich in ihrer Hauptklasse gespeichert. "
+                "Das Zweitlabel wird im zentralen Manifest erfasst."
+            ).classes("text-body2")
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Abbrechen", on_click=secondary_label_dialog.close).props("flat")
+                confirm_secondary_label_button = ui.button(
+                    "Zweitlabel speichern",
+                    icon="save",
+                    color="secondary",
+                )
+
     def refresh_rows() -> None:
         """Aktualisiert die Tabelle entsprechend der aktiven Filter."""
         evaluation = state["evaluation"]
@@ -366,6 +393,7 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
         state["selected_file_path"] = row["file_path"]
         state["selected_row"] = row
         relabel_button.set_visibility(True)
+        secondary_label_button.set_visibility(True)
         can_move = (
             state["evaluated_dataset_name"] == "Testdatensatz"
             and not row["correct"]
@@ -393,6 +421,7 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
         open_button.set_visibility(False)
         move_button.set_visibility(False)
         relabel_button.set_visibility(False)
+        secondary_label_button.set_visibility(False)
         detail_text.value = ""
         refresh_rows()
 
@@ -461,6 +490,13 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
                 dataset_paths["Trainingsdatensatz"],
                 row["actual_class"],
             )
+            await run.io_bound(
+                label_manifest.update_location,
+                row["file_path"],
+                destination_path,
+                row["actual_class"],
+                "train",
+            )
             move_dialog.close()
             remove_row_after_move(row["file_path"])
             detail_label.text = f"Verschoben nach {destination_path}"
@@ -505,6 +541,68 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
         )
         relabel_dialog.open()
 
+    def request_secondary_label() -> None:
+        """Öffnet die Auswahl für ein optionales manuelles Zweitlabel.
+
+        Returns:
+            None.
+        """
+        row = state["selected_row"]
+        evaluation = state["evaluation"]
+        if not isinstance(row, dict) or evaluation is None:
+            ui.notify("Bitte zuerst eine E-Mail auswählen.", type="warning")
+            return
+        secondary_label_select.options = [
+            class_name
+            for class_name in sorted(evaluation.class_names)
+            if class_name != row["actual_class"]
+        ]
+        secondary_label_select.value = label_manifest.get_secondary_label(row["file_path"])
+        secondary_label_select.update()
+        secondary_label_dialog_label.text = (
+            f"Hauptlabel: {row['actual_class']} · Datei: {row['file_name']}"
+        )
+        secondary_label_dialog.open()
+
+    async def confirm_secondary_label() -> None:
+        """Speichert oder entfernt das Zweitlabel der ausgewählten E-Mail.
+
+        Returns:
+            None.
+        """
+        row = state["selected_row"]
+        if not isinstance(row, dict):
+            return
+        selected_label = secondary_label_select.value
+        dataset_name = state["evaluated_dataset_name"]
+        dataset_split = "train" if dataset_name == "Trainingsdatensatz" else "test"
+        confirm_secondary_label_button.disable()
+        try:
+            await run.io_bound(
+                label_manifest.set_secondary_label,
+                row["file_path"],
+                row["actual_class"],
+                selected_label,
+                "classifier_analysis_gui_nicegui",
+                Path(row["file_path"]).parent.name,
+                dataset_split,
+            )
+            secondary_label_dialog.close()
+            detail_label.text = (
+                f"{row['file_name']}: {row['actual_class']}"
+                + (f" + {selected_label}" if selected_label else "")
+                + f" → {row['predicted_class']}"
+            )
+            ui.notify(
+                "Zweitlabel gespeichert." if selected_label else "Zweitlabel entfernt.",
+                type="positive",
+            )
+        except Exception as error:
+            logger.exception("Zweitlabel konnte nicht gespeichert werden.")
+            ui.notify(str(error), type="negative", timeout=10000)
+        finally:
+            confirm_secondary_label_button.enable()
+
     async def confirm_relabel() -> None:
         """Verschiebt die ausgewählte E-Mail in die gewählte Klasse."""
         row = state["selected_row"]
@@ -523,6 +621,13 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
                 dataset_paths[evaluated_dataset_name],
                 row["actual_class"],
                 target_class,
+            )
+            await run.io_bound(
+                label_manifest.update_location,
+                row["file_path"],
+                destination_path,
+                target_class,
+                "train" if evaluated_dataset_name == "Trainingsdatensatz" else "test",
             )
             relabel_dialog.close()
             remove_row_after_move(row["file_path"])
@@ -600,6 +705,7 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
             open_button.set_visibility(False)
             move_button.set_visibility(False)
             relabel_button.set_visibility(False)
+            secondary_label_button.set_visibility(False)
             detail_label.text = "Zeile auswählen, um Details zu sehen."
             detail_text.value = ""
             summary_container.clear()
@@ -701,6 +807,8 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
     confirm_move_button.on_click(confirm_move)
     relabel_button.on_click(request_relabel)
     confirm_relabel_button.on_click(confirm_relabel)
+    secondary_label_button.on_click(request_secondary_label)
+    confirm_secondary_label_button.on_click(confirm_secondary_label)
     errors_only.on_value_change(lambda _: refresh_rows())
     class_filter.on_value_change(lambda _: refresh_rows())
     table.on("rowClick", show_row)

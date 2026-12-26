@@ -37,6 +37,7 @@ emails:
 |---|---|---|
 | `profiles_dir` | Storage location of person profiles (Steckbriefe) | `D:\Steckbriefe` |
 | `training_data_dir` | Mail training data | `D:\TH_Koeln\MailTrainingData` |
+| `email_label_manifest_path` | Manifest of manually confirmed secondary email labels | `data/email_label_manifest.json` |
 | `manual_reply_inbox_dir` | Target folder for mails to be answered manually | `D:\TH_Koeln\StudentMails2\manuell beantworten` |
 | `manual_reply_sent_dir` | Target folder for manually answered mails | `D:\TH_Koeln\StudentMails2\manuell beantwortet` |
 | `future_others_dir` | Future training data of class `Others` | `D:\TH_Koeln\MailTrainingDataFuture\Others` |

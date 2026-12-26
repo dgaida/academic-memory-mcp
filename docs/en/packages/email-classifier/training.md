@@ -2,6 +2,31 @@
 
 This section describes how models are trained, validated, and tested.
 
+## Manual Secondary Labels in Preparation for Multilabel Training
+
+The classifier remains a single-label classifier for now. In the active NiceGUI interfaces, however, you can assign an optional secondary label to an email that covers two subjects. The original file remains exclusively in the primary class folder; the confirmed second association is stored in the central `data/email_label_manifest.json` manifest.
+
+The manifest identifies an email using a SHA-256 hash of its unchanged file name. The directory path is not part of the ID. The annotation therefore remains valid when an email is moved between the source archive, training dataset, and test dataset. File names must consequently remain unique and unchanged.
+
+Secondary labels can be captured in two workflows:
+
+- `classifier_analysis_gui.bat`: Select an email and use **Set secondary label**. The label can also be removed there.
+- `process_sorted_mails.bat`: The second **Detail & Processing** tab provides an **Optional secondary label** field for every email. The annotation is stored only after successful archiving.
+
+The class-based NiceGUI started by `email_class_nice_gui.bat` considers both the physical primary class and the secondary label. Manifest-based results are marked as **Secondary label** in the **Assignment** column. An email with primary class `BachelorThesis` and secondary label `PraxisProjekt` therefore appears in both class views although only one physical file exists.
+
+The manifest path can be configured in `config/user.yaml` and overridden through an environment variable:
+
+```yaml
+email_label_manifest_path: "data/email_label_manifest.json"
+```
+
+```powershell
+$env:MCP_UNIVERSITY_EMAIL_LABEL_MANIFEST_PATH = "D:\Data\email_label_manifest.json"
+```
+
+The manifest is the manually confirmed data source for a future multilabel migration. It does not change the current training process or the predictions of the single-label model.
+
 ## Train Model (`train.py`)
 
 Training expects a folder structure where subfolders represent classes. Within these class folders, there should be `Inbox` and `SentItems`.
