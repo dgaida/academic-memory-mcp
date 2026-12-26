@@ -40,6 +40,10 @@ berücksichtigen neben den Mails im Archiv auch passende Mails aus den
 konfigurierten Trainings- und Testordnern. Dabei werden nur Mails berücksichtigt,
 deren Maildatum höchstens 365 Tage zurückliegt. Der Watchdog protokolliert die
 Suche sowie die Anzahl der gefundenen und berücksichtigten Mails.
+Die Zuordnung erfolgt über Mailadressen: Bei `Inbox` wird der Absender, bei
+`SentItems` werden die direkten Empfänger (`To` und `Cc`) verwendet. Pro
+Dataset, Klasse und Mailordner wird dafür ein JSON-Adressindex neben dem
+Klassenordner gepflegt.
 
 ## Was zeigt die GUI?
 

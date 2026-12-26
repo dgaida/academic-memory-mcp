@@ -85,6 +85,8 @@ def test_dataset_email_collection_filters_one_year_and_logs_count(tmp_path, capl
     archive_root = tmp_path / "archive"
     student_dir = archive_root / "ClassA" / "2026_SoSe" / "Student"
     (student_dir / "Inbox").mkdir(parents=True)
+    archive_mail = student_dir / "Inbox" / "archive.msg"
+    archive_mail.write_text("archive")
     dataset_root = tmp_path / "train"
     dataset_inbox = dataset_root / "ClassA" / "Inbox" / "Student"
     dataset_inbox.mkdir(parents=True)
@@ -108,7 +110,10 @@ def test_dataset_email_collection_filters_one_year_and_logs_count(tmp_path, capl
     config.config_dir = config_dir
     parser = MagicMock()
     parser.mail_parser.get_email_details.side_effect = lambda path: {
-        "date": datetime.now() - timedelta(days=30 if path.name == "recent.msg" else 366)
+        "date": datetime.now() - timedelta(days=30 if path.name == "recent.msg" else 366),
+        "from_email": "student@example.org",
+        "to": [],
+        "cc": [],
     }
     crawler = Crawler(config, MagicMock(), parser, MagicMock(), MagicMock())
 
@@ -131,6 +136,8 @@ def test_dataset_email_summary_is_added_to_inbox_summary(tmp_path):
     student_dir = tmp_path / "archive" / "ClassA" / "2026_SoSe" / "Student"
     inbox_dir = student_dir / "Inbox"
     inbox_dir.mkdir(parents=True)
+    archive_mail = inbox_dir / "archive.msg"
+    archive_mail.write_text("archive")
     dataset_mail = tmp_path / "train" / "ClassA" / "Inbox" / "Student" / "mail.msg"
     dataset_mail.parent.mkdir(parents=True)
     dataset_mail.write_text("mail")
@@ -150,7 +157,12 @@ def test_dataset_email_summary_is_added_to_inbox_summary(tmp_path):
     config.folders.exclude_patterns = []
     config.folders.supported_extensions = [".msg"]
     parser = MagicMock()
-    parser.mail_parser.get_email_details.return_value = {"date": datetime.now()}
+    parser.mail_parser.get_email_details.side_effect = lambda path: {
+        "date": datetime.now(),
+        "from_email": "student@example.org",
+        "to": [{"email": "student@example.org"}],
+        "cc": [],
+    }
     parser.mail_parser.parse.return_value = "parsed dataset mail"
     summarizer = MagicMock()
     summarizer.summarize_file.return_value = "dataset summary"

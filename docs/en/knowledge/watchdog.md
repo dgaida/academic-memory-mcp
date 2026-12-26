@@ -40,6 +40,9 @@ The student's `.emails_summary.md`, `.Inbox_summary.md`, and
 and test folders in addition to messages still present in the archive. Only
 messages whose mail date is no more than 365 days old are included. The
 Watchdog logs the search and the number of matching messages found and included.
+Matching is based on mail addresses: `Inbox` uses the sender, while `SentItems`
+uses direct recipients (`To` and `Cc`). A JSON address index is maintained next
+to each dataset class folder for every dataset, class, and mail folder.
 
 ## What does the GUI display?
 

@@ -2,6 +2,7 @@
 import os
 import logging
 import hashlib
+import json
 import subprocess
 import yaml
 from pathlib import Path
@@ -330,39 +331,19 @@ class Crawler:
             List[Path]: Eindeutige E-Mail-Dateien in stabiler Reihenfolge.
         """
         locations = [student_dir / "Inbox", student_dir / "SentItems"]
-        class_name = self._find_class_name(student_dir)
-        student_name = student_dir.name
-        dataset_files: list[Path] = []
-        for dataset_root in self._load_train_test_roots():
-            class_root = dataset_root / class_name if class_name else dataset_root
-            if not class_root.is_dir():
-                continue
-            dataset_locations = [
-                candidate
-                for candidate in class_root.rglob("*")
-                if candidate.is_dir()
-                and candidate.name == student_name
-                and candidate.parent.name in {"Inbox", "SentItems"}
-            ]
-            locations.extend(dataset_locations)
-            for location in dataset_locations:
-                dataset_files.extend(self._recent_email_files(location))
-
+        dataset_files = self._find_dataset_email_files_for_student(student_dir)
         logger.info(
             "Suche nach passenden Mails in Train/Testordnern für %s: %d passende Mails gefunden und berücksichtigt.",
             student_dir,
-            len({str(path.resolve()).lower() for path in dataset_files}),
+            len(dataset_files),
         )
 
         result: dict[str, Path] = {}
         for location in locations:
-            if not location.is_dir():
-                continue
-            for file_path in location.iterdir():
-                if file_path.is_file() and file_path.suffix.lower() in {".eml", ".msg"}:
-                    if location not in {student_dir / "Inbox", student_dir / "SentItems"} and not self._is_recent_email(file_path):
-                        continue
-                    result[str(file_path.resolve()).lower()] = file_path
+            for file_path in self._recent_email_files(location, apply_age_limit=False):
+                result[str(file_path.resolve()).lower()] = file_path
+        for file_path in dataset_files:
+            result[str(file_path.resolve()).lower()] = file_path
         return sorted(result.values(), key=lambda item: str(item).lower())
 
     def _collect_dataset_email_summaries(self, student_dir: Path, folder_name: str) -> List[str]:
@@ -395,18 +376,10 @@ class Crawler:
         Returns:
             List[Path]: Eindeutige, aktuelle Dataset-Mails.
         """
-        class_name = self._find_class_name(student_dir)
-        files: dict[str, Path] = {}
-        for dataset_root in self._load_train_test_roots():
-            class_root = dataset_root / class_name if class_name else dataset_root
-            if not class_root.is_dir():
-                continue
-            for candidate in class_root.rglob(folder_name):
-                student_path = candidate / student_dir.name
-                if not student_path.is_dir():
-                    continue
-                for file_path in self._recent_email_files(student_path):
-                    files[str(file_path.resolve()).lower()] = file_path
+        files = {
+            str(file_path.resolve()).lower(): file_path
+            for file_path in self._find_dataset_email_files_for_student(student_dir, folder_name)
+        }
         logger.info(
             "Suche nach passenden Mails in Train/Testordnern für %s/%s: %d passende Mails gefunden und berücksichtigt.",
             student_dir,
@@ -415,7 +388,106 @@ class Crawler:
         )
         return sorted(files.values(), key=lambda item: str(item).lower())
 
-    def _recent_email_files(self, folder: Path) -> List[Path]:
+    def _find_dataset_email_files_for_student(
+        self, student_dir: Path, only_folder: Optional[str] = None
+    ) -> List[Path]:
+        """Findet Dataset-Mails anhand der tatsächlichen Mailadressen.
+
+        Args:
+            student_dir (Path): Primärer Studentenordner.
+            only_folder (Optional[str]): Optional nur ``Inbox`` oder ``SentItems``.
+
+        Returns:
+            List[Path]: Eindeutige, aktuelle passende Dataset-Mails.
+        """
+        class_name = self._find_class_name(student_dir)
+        if not class_name:
+            logger.warning("Keine Emailklasse für Studentenordner gefunden: %s", student_dir)
+            return []
+        counterpart_addresses = self._collect_student_addresses(student_dir)
+        if not counterpart_addresses:
+            logger.info("Keine Mailadressen im Archiv für %s gefunden.", student_dir)
+            return []
+
+        files: dict[str, Path] = {}
+        for dataset_root in self._load_train_test_roots():
+            class_root = dataset_root / class_name
+            if not class_root.is_dir():
+                continue
+            folder_names = [only_folder] if only_folder else ["Inbox", "SentItems"]
+            for folder_name in folder_names:
+                index = self._load_or_build_dataset_address_index(class_root, folder_name)
+                for address in counterpart_addresses:
+                    for raw_path in index.get(address, []):
+                        file_path = Path(raw_path)
+                        if file_path.exists():
+                            files[str(file_path.resolve()).lower()] = file_path
+        return sorted(files.values(), key=lambda item: str(item).lower())
+
+    def _collect_student_addresses(self, student_dir: Path) -> set[str]:
+        """Ermittelt Gegenüberadressen aus Inbox und SentItems des Studenten.
+
+        Args:
+            student_dir (Path): Primärer Studentenordner.
+
+        Returns:
+            set[str]: Normalisierte Mailadressen der Kommunikationspartner.
+        """
+        addresses: set[str] = set()
+        user_email = str(getattr(getattr(self.config, "user", None), "email", "") or "").casefold()
+        for folder_name in ("Inbox", "SentItems"):
+            for file_path in self._recent_email_files(student_dir / folder_name, apply_age_limit=False):
+                try:
+                    details = self.academic_parser.mail_parser.get_email_details(file_path) or {}
+                    if folder_name == "Inbox":
+                        values = [details.get("from_email", "")]
+                    else:
+                        values = [item.get("email", "") for item in details.get("to", [])]
+                        values.extend(item.get("email", "") for item in details.get("cc", []))
+                    addresses.update(
+                        value.casefold().strip()
+                        for value in values
+                        if isinstance(value, str) and value.strip() and value.casefold().strip() != user_email
+                    )
+                except (OSError, TypeError, ValueError) as exc:
+                    logger.debug("Archivadresse konnte nicht gelesen werden: %s (%s)", file_path, exc)
+        return addresses
+
+    def _load_or_build_dataset_address_index(self, class_root: Path, folder_name: str) -> dict[str, list[str]]:
+        """Baut den Adressindex einer Datasetklasse und eines Mailordners.
+
+        Args:
+            class_root (Path): Klassenordner im Train- oder Testdataset.
+            folder_name (str): ``Inbox`` oder ``SentItems``.
+
+        Returns:
+            dict[str, list[str]]: Adresse zu den zugehörigen Maildateien.
+        """
+        folder = class_root / folder_name
+        index_path = class_root / f".{folder_name}_email_address_index.json"
+        index: dict[str, list[str]] = {}
+        for file_path in self._recent_email_files(folder, apply_age_limit=True, recursive=True):
+            try:
+                details = self.academic_parser.mail_parser.get_email_details(file_path) or {}
+                if folder_name == "Inbox":
+                    addresses = [details.get("from_email", "")]
+                else:
+                    addresses = [item.get("email", "") for item in details.get("to", [])]
+                    addresses.extend(item.get("email", "") for item in details.get("cc", []))
+                for address in addresses:
+                    if isinstance(address, str) and address.strip():
+                        index.setdefault(address.casefold().strip(), []).append(str(file_path.resolve()))
+            except (OSError, TypeError, ValueError) as exc:
+                logger.debug("Dataset-Mailadresse konnte nicht gelesen werden: %s (%s)", file_path, exc)
+        try:
+            index_path.write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError as exc:
+            logger.warning("Adressindex konnte nicht geschrieben werden: %s (%s)", index_path, exc)
+        return index
+
+    def _recent_email_files(
+        self, folder: Path, apply_age_limit: bool = True, recursive: bool = False
+    ) -> List[Path]:
         """Liefert höchstens ein Jahr alte E-Maildateien eines Ordners.
 
         Args:
@@ -424,11 +496,14 @@ class Crawler:
         Returns:
             List[Path]: Aktuelle E-Maildateien.
         """
+        if not folder.is_dir():
+            return []
+        candidate_paths = folder.rglob("*") if recursive else folder.iterdir()
         return [
-            path for path in folder.iterdir()
+            path for path in candidate_paths
             if path.is_file()
             and path.suffix.lower() in {".eml", ".msg"}
-            and self._is_recent_email(path)
+            and (not apply_age_limit or self._is_recent_email(path))
         ]
 
     def _is_recent_email(self, file_path: Path) -> bool:
