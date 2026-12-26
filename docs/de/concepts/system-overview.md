@@ -4,6 +4,8 @@
 
 MCP University soll eingehende E-Mails mit Informationen aus Ihren fachlichen Dokumenten beantworten. Eine E-Mail wird zunächst einer Themenklasse zugeordnet. Anschließend durchsucht das System nur die Wissensbestände, die für diese Klasse konfiguriert sind, und übergibt die besten Fundstellen an das Antwortmodell.
 
+Die technische Umsetzung ist in der [Architekturübersicht](../architecture/index.md) beschrieben. Sie dient als Vertiefung; die Startseite bleibt auf Ziele und konkrete Einstiege konzentriert.
+
 ```mermaid
 flowchart LR
     A[E-Mail] --> B[Themenklasse]

@@ -101,7 +101,6 @@ nav:
   - Einstieg:
       - System in 10 Minuten verstehen: concepts/system-overview.md
       - Anwendungsfälle: getting-started.md
-      - In 15 Minuten zum ersten Ergebnis: quickstart.md
       - Installation: installation.md
       - Einrichtung: setup.md
       - Datenschutz & Offline-First: privacy.md
@@ -189,6 +188,8 @@ nav:
       - Versionierung: development/versioning.md
 
 validation:
-  omitted_files: warn
+  # quickstart.md bleibt als historische Dokumentationsdatei erhalten, ist
+  # aber bewusst nicht mehr Bestandteil der primären Navigation.
+  omitted_files: ignore
   absolute_links: warn
   unrecognized_links: warn

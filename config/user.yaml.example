@@ -13,3 +13,6 @@ email: "daniel.gaida@th-koeln.de"
 
 # Explizite Liste aller E-Mail-Adressen (optional, wird automatisch befüllt falls email eine Liste ist)
 # emails: ["daniel.gaida@th-koeln.de", "daniel.gaida@fh-koeln.de"]
+
+# Manuell bestätigte Zweitlabels für E-Mails (relativ zum Projekt oder absolut)
+email_label_manifest_path: "data/email_label_manifest.json"

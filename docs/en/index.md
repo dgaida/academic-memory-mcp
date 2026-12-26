@@ -12,12 +12,6 @@ At its core is a **local cognitive layer**: documents and emails are parsed, ind
 
 <div class="grid cards" markdown>
 
--   :material-rocket-launch:{ .lg .middle } __Start quickly__  
-
-    Install, configure, build the first index, and run the first search.
-
-    [:octicons-arrow-right-24: Quickstart](quickstart.md)
-
 -   :material-email-fast:{ .lg .middle } __Process emails__  
 
     Classify emails, archive them, save attachments, and review draft replies.
@@ -58,42 +52,6 @@ At its core is a **local cognitive layer**: documents and emails are parsed, ind
 - **People and context memory:** Dossiers, ontology, alias resolution, and student context.  
 - **Outlook integration:** Macros, MSG export, calendar, and appointment workflows for Windows workstations.  
 - **MCP integration:** FastMCP server as a local tool layer for AI agents.  
-
-## Architecture at a glance
-
-```mermaid
-graph TD
-    A[Local files and emails] --> B[Crawler]
-    B --> C[Parser: PDF, DOCX, MSG, EML]
-    C --> D[Summarizer / Ollama]
-    C --> E[Hybrid search: Qdrant + BM25]
-    D --> F[Metadata Store / SQLite]
-    E --> F
-    F --> G[FastMCP Server]
-    G --> H[AI agents / clients]
-    F --> I[Gradio GUIs]
-```
-
-## Typical workflows
-
-| Workflow | Description | Entry point |
-|---|---|---|
-| Reply to email | classification, context search, and draft reply | [Open workflow](workflows/email-reply.md) |
-| Prepare a meeting | collect information about participants and topics | [Open workflow](workflows/meeting-preparation.md) |
-| Track theses | structure submissions, attachments, and colloquia | [Open workflow](workflows/thesis-tracking.md) |
-| Use local search | index and search documents and emails | [Open workflow](workflows/local-search.md) |
-| Connect an MCP agent | expose local tools to AI clients | [Open workflow](workflows/mcp-agent.md) |
-
-## Quickstart
-
-```bash
-pip install -e .
-mcp-uni index
-mcp-uni search "Bachelor thesis topic machine learning"
-mcp-uni serve-mcp
-```
-
-For the full introduction, see [Quickstart](quickstart.md).
 
 ## Privacy
 

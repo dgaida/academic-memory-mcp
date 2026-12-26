@@ -4,6 +4,8 @@
 
 MCP University uses your domain documents to answer incoming emails. It first assigns an email to a topic class, searches only the knowledge collections configured for that class, and supplies the best passages to the reply model.
 
+The technical implementation is described in the [architecture overview](../architecture/index.md). It is a deeper reference; the home page stays focused on goals and concrete entry points.
+
 ```mermaid
 flowchart LR
     A[Email] --> B[Topic class]

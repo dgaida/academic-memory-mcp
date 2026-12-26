@@ -12,12 +12,6 @@ Im Mittelpunkt steht ein **lokaler kognitiver Layer**: Dokumente und E-Mails wer
 
 <div class="grid cards" markdown>
 
--   :material-rocket-launch:{ .lg .middle } __Schnell starten__  
-
-    Installieren, konfigurieren, ersten Index bauen und erste Suche ausführen.
-
-    [:octicons-arrow-right-24: Schnellstart](quickstart.md)
-
 -   :material-email-fast:{ .lg .middle } __E-Mails bearbeiten__  
 
     E-Mails klassifizieren, archivieren, Anhänge speichern und Antwortentwürfe prüfen.
@@ -58,42 +52,6 @@ Im Mittelpunkt steht ein **lokaler kognitiver Layer**: Dokumente und E-Mails wer
 - **Personen- und Kontextgedächtnis:** Steckbriefe, Ontologie, Aliasauflösung und Studierendenkontext.  
 - **Outlook-Integration:** Makros, MSG-Export, Kalender- und Terminworkflows für Windows-Arbeitsplätze.  
 - **MCP-Integration:** FastMCP-Server als lokale Werkzeugschicht für KI-Agenten.  
-
-## Architektur auf einen Blick
-
-```mermaid
-graph TD
-    A[Lokale Dateien und E-Mails] --> B[Crawler]
-    B --> C[Parser: PDF, DOCX, MSG, EML]
-    C --> D[Summarizer / Ollama]
-    C --> E[Hybride Suche: Qdrant + BM25]
-    D --> F[Metadata Store / SQLite]
-    E --> F
-    F --> G[FastMCP Server]
-    G --> H[KI-Agenten / Clients]
-    F --> I[Gradio GUIs]
-```
-
-## Typische Workflows
-
-| Workflow | Beschreibung | Einstieg |
-|---|---|---|
-| E-Mail beantworten | Klassifikation, Kontextsuche und Antwortentwurf | [Workflow öffnen](workflows/email-reply.md) |
-| Meeting vorbereiten | Informationen zu Teilnehmenden und Themen bündeln | [Workflow öffnen](workflows/meeting-preparation.md) |
-| Abschlussarbeiten begleiten | Abgaben, Anhänge und Kolloquien strukturieren | [Workflow öffnen](workflows/thesis-tracking.md) |
-| Lokale Suche nutzen | Dokumente und E-Mails indexieren und durchsuchen | [Workflow öffnen](workflows/local-search.md) |
-| MCP-Agent anbinden | lokale Werkzeuge für KI-Clients bereitstellen | [Workflow öffnen](workflows/mcp-agent.md) |
-
-## Schnellstart
-
-```bash
-pip install -e .
-mcp-uni index
-mcp-uni search "Themenvorschlag Bachelorarbeit Machine Learning"
-mcp-uni serve-mcp
-```
-
-Für den vollständigen Einstieg siehe [Schnellstart](quickstart.md).
 
 ## Datenschutz
 
