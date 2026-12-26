@@ -119,7 +119,7 @@ Dieser Befehl verarbeitet die in `class_paths` definierten Memory-Ordner und leg
 
 ## Überwachung (`watch`)
 
-Der Watchdog überwacht konfigurierte Ordner und aktualisiert den Index bei Änderungen.
+Der Watchdog aktualisiert rekursive Zusammenfassungen für allgemeine Classifier-Ordner und synchronisiert fachliche Dateien aus konfigurierten Memory-Ordnern mit dem jeweiligen persistenten Memory-Index. [Die Unterschiede und der genaue Ablauf sind hier beschrieben.](../knowledge/watchdog.md)
 
 ```bash
 mcp-uni watch

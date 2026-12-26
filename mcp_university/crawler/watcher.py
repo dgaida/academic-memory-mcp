@@ -19,6 +19,9 @@ import yaml
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
+from mcp_university.retrieval.memory_indexer import MemoryIndexer
+from mcp_university.utils.memory import normalize_memory_class_paths, resolve_memory_index_names
+
 from .crawler import Crawler
 
 logger = logging.getLogger(__name__)
@@ -49,8 +52,7 @@ class WatchdogRuntimeState:
         self.started_at = time.time()
         self._lock = Lock()
         self._current_task: Optional[WatchdogTask] = None
-        self._pdf_chunks: dict[str, list[str]] = {}
-        self._chunked_at: dict[str, float] = {}
+        self._memory_files: dict[str, dict[str, Any]] = {}
 
     def begin_task(self, task: WatchdogTask) -> None:
         """Markiert eine Aufgabe als aktuell laufend.
@@ -77,37 +79,35 @@ class WatchdogRuntimeState:
             if self._current_task == task:
                 self._current_task = None
 
-    def store_pdf_chunks(self, pdf_path: Path, chunks: list[str]) -> None:
-        """Speichert PDF-Chunks ausschließlich im Arbeitsspeicher.
+    def store_memory_report(self, report: dict[str, Any]) -> None:
+        """Speichert den Bericht einer persistenten Memory-Indexierung für die GUI.
 
         Args:
-            pdf_path: Quelldatei der Chunks.
-            chunks: Erzeugte Textabschnitte.
+            report: Indexstatus, Konfiguration und tatsächlich persistierte Chunks.
 
         Returns:
             None
         """
-        normalized_path = str(pdf_path.resolve())
+        normalized_path = str(report["source_file"])
         with self._lock:
-            self._pdf_chunks[normalized_path] = list(chunks)
-            self._chunked_at[normalized_path] = time.time()
+            stored_report = dict(report)
+            stored_report["chunks"] = list(report.get("chunks", []))
+            stored_report["indexed_at"] = time.time()
+            self._memory_files[normalized_path] = stored_report
 
     def snapshot(self) -> dict[str, Any]:
         """Liefert eine vom internen Zustand unabhängige Momentaufnahme.
 
         Returns:
-            dict[str, Any]: Startzeit, aktuelle Aufgabe und PDF-Chunks.
+            dict[str, Any]: Startzeit, aktuelle Aufgabe und Memory-Indexberichte.
         """
         with self._lock:
             return {
                 "started_at": self.started_at,
                 "current_task": self._task_to_dict(self._current_task),
-                "pdf_chunks": {
-                    path: {
-                        "chunked_at": self._chunked_at[path],
-                        "chunks": list(chunks),
-                    }
-                    for path, chunks in self._pdf_chunks.items()
+                "memory_files": {
+                    path: {**report, "chunks": list(report.get("chunks", []))}
+                    for path, report in self._memory_files.items()
                 },
             }
 
@@ -129,38 +129,6 @@ class WatchdogRuntimeState:
             "label": task.label,
             "enqueued_at": task.enqueued_at,
         }
-
-
-def chunk_text_for_watchdog(text: str, chunk_size: int = 2000, overlap: int = 300) -> list[str]:
-    """Teilt extrahierten PDF-Text deterministisch in überlappende Abschnitte.
-
-    Args:
-        text: Zu teilender Markdown-Text.
-        chunk_size: Maximale Zeichenzahl pro Abschnitt.
-        overlap: Überlappung aufeinanderfolgender Abschnitte.
-
-    Returns:
-        list[str]: Nicht leere Textabschnitte.
-    """
-    if not text.strip():
-        return []
-    if chunk_size <= 0 or overlap < 0 or overlap >= chunk_size:
-        raise ValueError("chunk_size muss positiv und overlap kleiner als chunk_size sein.")
-    chunks = []
-    position = 0
-    while position < len(text):
-        end = min(position + chunk_size, len(text))
-        if end < len(text):
-            paragraph_boundary = text.rfind("\n\n", position, end)
-            if paragraph_boundary > position + chunk_size // 2:
-                end = paragraph_boundary
-        chunk = text[position:end].strip()
-        if chunk:
-            chunks.append(chunk)
-        if end >= len(text):
-            break
-        position = max(position + 1, end - overlap)
-    return chunks
 
 
 class MemoryOKFPathLoader:
@@ -214,6 +182,199 @@ class MemoryOKFPathLoader:
             else:
                 logger.warning(f"Memory-Pfad existiert nicht oder ist kein Ordner: {memory_path}")
         return dict(sorted(bundles.items(), key=lambda item: str(item[0]).lower()))
+
+
+class MemoryIndexPathLoader:
+    """Ordnet jedem konfigurierten Memory-Ordner seinen persistenten Index zu."""
+
+    def __init__(self, config: Any, paths_config: Optional[Path] = None) -> None:
+        """Initialisiert den Loader.
+
+        Args:
+            config: Anwendungskonfiguration mit ``config_dir``.
+            paths_config: Optionaler Pfad zu ``classifier_memory_paths.yaml``.
+
+        Returns:
+            None
+        """
+        self.config = config
+        self.paths_config = paths_config or config.config_dir / "classifier_memory_paths.yaml"
+
+    def load(self) -> dict[Path, str]:
+        """Lädt eindeutige Memory-Quellen und ihre aufgelösten Indexnamen.
+
+        Returns:
+            dict[Path, str]: Zuordnung eines Memory-Ordners zum Indexnamen.
+        """
+        if not self.paths_config.exists():
+            return {}
+        try:
+            raw_config = yaml.safe_load(self.paths_config.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError) as exc:
+            logger.error(f"Memory-Konfiguration konnte nicht geladen werden: {exc}")
+            return {}
+        normalized_paths = normalize_memory_class_paths(raw_config.get("class_paths", {}))
+        class_to_index = resolve_memory_index_names(normalized_paths)
+        result = {}
+        for class_name, memory_path in normalized_paths.items():
+            path = Path(memory_path)
+            if path.exists() and path.is_dir():
+                result[path.resolve()] = class_to_index[class_name]
+        return dict(sorted(result.items(), key=lambda item: str(item[0]).lower()))
+
+
+class MemoryIndexUpdateQueue:
+    """Indexiert geänderte Memory-Dateien persistent in Qdrant und BM25."""
+
+    def __init__(
+        self,
+        indexer: MemoryIndexer,
+        memory_indexes: dict[Path, str],
+        supported_extensions: Iterable[str],
+        debounce_seconds: float = 5.0,
+        runtime_state: Optional[WatchdogRuntimeState] = None,
+    ) -> None:
+        """Initialisiert die Memory-Index-Warteschlange.
+
+        Args:
+            indexer: Gemeinsame Memory-Ingestion.
+            memory_indexes: Zuordnung von Memory-Ordnern zu Indexnamen.
+            supported_extensions: Indexierbare Dateiendungen.
+            debounce_seconds: Ruhezeit vor der Verarbeitung.
+            runtime_state: Laufzeitstatus für die GUI.
+
+        Returns:
+            None
+        """
+        self.indexer = indexer
+        self.memory_indexes = {path.resolve(): name for path, name in memory_indexes.items()}
+        self.supported_extensions = {extension.lower() for extension in supported_extensions}
+        self.debounce_seconds = debounce_seconds
+        self.runtime_state = runtime_state
+        self._pending: dict[Path, float] = {}
+        self._lock = Lock()
+
+    def enqueue_path(self, changed_path: Path) -> None:
+        """Merkt eine geänderte oder gelöschte Memory-Datei vor.
+
+        Args:
+            changed_path: Betroffener Datei- oder Ordnerpfad.
+
+        Returns:
+            None
+        """
+        if changed_path.suffix and changed_path.suffix.lower() not in self.supported_extensions:
+            return
+        if self._find_memory_root(changed_path) is None:
+            return
+        with self._lock:
+            self._pending[changed_path.absolute()] = time.time()
+        logger.info(f"Memory-Indexierung vorgemerkt: {changed_path}")
+
+    def process_due(self, force: bool = False) -> None:
+        """Verarbeitet fällige Dateiänderungen und persistiert deren Chunks.
+
+        Args:
+            force: Ignoriert die Debounce-Zeit.
+
+        Returns:
+            None
+        """
+        now = time.time()
+        with self._lock:
+            due_paths = [
+                path for path, changed_at in self._pending.items()
+                if force or now - changed_at >= self.debounce_seconds
+            ]
+        for changed_path in due_paths:
+            memory_root = self._find_memory_root(changed_path)
+            if memory_root is None:
+                self._mark_done(changed_path)
+                continue
+            index_name = self.memory_indexes[memory_root]
+            task = WatchdogTask(
+                "memory_index",
+                str(changed_path),
+                "Memory-Chunks persistent indexieren",
+                now,
+            )
+            try:
+                if self.runtime_state:
+                    self.runtime_state.begin_task(task)
+                if changed_path.exists() and changed_path.is_dir():
+                    self._index_directory(index_name, changed_path)
+                elif changed_path.exists():
+                    report = self.indexer.index_file(index_name, changed_path)
+                    if self.runtime_state:
+                        self.runtime_state.store_memory_report(report)
+                elif changed_path.suffix:
+                    report = self.indexer.delete_file(index_name, changed_path)
+                    if self.runtime_state:
+                        self.runtime_state.store_memory_report(report)
+                else:
+                    self.indexer.delete_tree(index_name, changed_path)
+                self._mark_done(changed_path)
+            except Exception as exc:
+                logger.exception(f"Memory-Indexierung fehlgeschlagen für {changed_path}: {exc}")
+            finally:
+                if self.runtime_state:
+                    self.runtime_state.finish_task(task)
+
+    def pending_tasks_snapshot(self) -> list[WatchdogTask]:
+        """Liefert die vorgemerkten Memory-Indexierungen.
+
+        Returns:
+            list[WatchdogTask]: Sichtbare Aufgaben für die GUI.
+        """
+        with self._lock:
+            return [
+                WatchdogTask("memory_index", str(path), "Memory-Chunks persistent indexieren", changed_at)
+                for path, changed_at in sorted(self._pending.items(), key=lambda item: str(item[0]).lower())
+            ]
+
+    def _index_directory(self, index_name: str, directory: Path) -> None:
+        """Indexiert alle unterstützten Dateien eines geänderten Verzeichnisses.
+
+        Args:
+            index_name: Zielindex.
+            directory: Zu synchronisierendes Verzeichnis.
+
+        Returns:
+            None
+        """
+        reports = self.indexer.sync_directory(index_name, directory)
+        if self.runtime_state:
+            for report in reports:
+                self.runtime_state.store_memory_report(report)
+
+    def _find_memory_root(self, changed_path: Path) -> Optional[Path]:
+        """Findet den längsten passenden Memory-Wurzelordner.
+
+        Args:
+            changed_path: Zu prüfender Pfad.
+
+        Returns:
+            Optional[Path]: Passender Memory-Ordner oder None.
+        """
+        path_key = os.path.normcase(os.path.abspath(str(changed_path)))
+        matches = []
+        for memory_root in self.memory_indexes:
+            root_key = os.path.normcase(os.path.abspath(str(memory_root)))
+            if path_key == root_key or path_key.startswith(root_key + os.sep):
+                matches.append(memory_root)
+        return max(matches, key=lambda path: len(str(path))) if matches else None
+
+    def _mark_done(self, changed_path: Path) -> None:
+        """Entfernt einen erfolgreich verarbeiteten Pfad aus der Queue.
+
+        Args:
+            changed_path: Abgeschlossener Pfad.
+
+        Returns:
+            None
+        """
+        with self._lock:
+            self._pending.pop(changed_path, None)
 
 
 class OKFUpdateQueue:
@@ -282,7 +443,7 @@ class OKFUpdateQueue:
             task = WatchdogTask(
                 task_type="okf",
                 path=str(memory_path),
-                label="OKF-Bundle und PDF-Chunks erzeugen",
+                label="OKF-Bundle erzeugen",
                 enqueued_at=now,
             )
             try:
@@ -305,7 +466,7 @@ class OKFUpdateQueue:
         """
         with self._lock:
             return [
-                WatchdogTask("okf", str(path), "OKF-Bundle und PDF-Chunks erzeugen", changed_at)
+                WatchdogTask("okf", str(path), "OKF-Bundle erzeugen", changed_at)
                 for path, changed_at in sorted(self._pending.items(), key=lambda item: str(item[0]).lower())
             ]
 
@@ -340,7 +501,6 @@ class OKFUpdateQueue:
                 invalid_response_retries=self.crawler.config.okf.invalid_response_retries,
             )
             run_okf_pipeline(okf_config)
-            self._capture_pdf_chunks(memory_path, temporary_okf_path / "documents")
             okf_path.mkdir(parents=True, exist_ok=True)
             for directory_name in ("documents", "concepts", "entities", "definitions", "tables"):
                 generated_directory = okf_path / directory_name
@@ -353,30 +513,6 @@ class OKFUpdateQueue:
             if temporary_index.exists():
                 shutil.copy2(temporary_index, okf_path / "index.md")
         logger.info(f"OKF-Bundle aktualisiert: {okf_path}")
-
-    def _capture_pdf_chunks(self, memory_path: Path, document_path: Path) -> None:
-        """Übernimmt erzeugte PDF-Textabschnitte in den flüchtigen GUI-Status.
-
-        Args:
-            memory_path: Wurzelordner der PDF-Sammlung.
-            document_path: Temporärer Ordner mit geparsten Markdown-Dokumenten.
-
-        Returns:
-            None
-        """
-        if not self.runtime_state or not document_path.exists():
-            return
-        for markdown_path in document_path.rglob("*.md"):
-            relative_path = markdown_path.relative_to(document_path).with_suffix(".pdf")
-            pdf_path = memory_path / relative_path
-            try:
-                text = markdown_path.read_text(encoding="utf-8")
-                chunks = chunk_text_for_watchdog(text)
-                self.runtime_state.store_pdf_chunks(pdf_path, chunks)
-                logger.info(f"{len(chunks)} flüchtige GUI-Chunks erfasst: {pdf_path}")
-            except OSError as exc:
-                logger.warning(f"PDF-Chunks konnten nicht erfasst werden: {markdown_path}: {exc}")
-
 
 class ClassifierPathLoader:
     """Lädt die zu überwachenden Wurzelordner aus classifier_paths.yaml."""
@@ -692,6 +828,7 @@ class IndexingHandler(FileSystemEventHandler):
         crawler: Crawler,
         summary_queue: RecursiveSummaryQueue,
         okf_queue: Optional[OKFUpdateQueue] = None,
+        memory_index_queue: Optional[MemoryIndexUpdateQueue] = None,
     ) -> None:
         """Initialisiert den Handler.
 
@@ -699,6 +836,7 @@ class IndexingHandler(FileSystemEventHandler):
             crawler (Crawler): Crawler mit Konfiguration und unterstützten Dateitypen.
             summary_queue (RecursiveSummaryQueue): Queue für rekursive Root-Aktualisierungen.
             okf_queue (Optional[OKFUpdateQueue]): Queue für OKF-Neuerzeugungen.
+            memory_index_queue: Queue für persistente Memory-Chunks.
 
         Returns:
             None
@@ -706,6 +844,7 @@ class IndexingHandler(FileSystemEventHandler):
         self.crawler = crawler
         self.summary_queue = summary_queue
         self.okf_queue = okf_queue
+        self.memory_index_queue = memory_index_queue
 
     def on_modified(self, event: FileSystemEvent) -> None:
         """Behandelt geänderte Dateien.
@@ -754,6 +893,8 @@ class IndexingHandler(FileSystemEventHandler):
             self.summary_queue.enqueue_path(directory_path)
             if self.okf_queue:
                 self.okf_queue.enqueue_path(directory_path)
+            if self.memory_index_queue:
+                self.memory_index_queue.enqueue_path(directory_path)
             return
         self._handle_path(Path(event.src_path), allow_missing=allow_missing)
 
@@ -774,6 +915,8 @@ class IndexingHandler(FileSystemEventHandler):
             return
         logger.info(f"Dateiänderung erkannt, rekursive Zusammenfassung wird vorgemerkt: {path}")
         self.summary_queue.enqueue_path(path)
+        if self.memory_index_queue:
+            self.memory_index_queue.enqueue_path(path)
         if self.okf_queue and path.suffix.lower() == ".pdf":
             self.okf_queue.enqueue_path(path)
 
@@ -803,6 +946,7 @@ class Watcher:
         self.crawler = crawler
         self.watch_roots = watch_roots or ClassifierPathLoader(crawler.config).load()
         self.okf_bundles = MemoryOKFPathLoader(crawler.config).load()
+        self.memory_indexes = MemoryIndexPathLoader(crawler.config).load()
         self.observer = Observer()
         self.runtime_state = runtime_state or WatchdogRuntimeState()
         self.queue = RecursiveSummaryQueue(
@@ -811,20 +955,34 @@ class Watcher:
         self.okf_queue = OKFUpdateQueue(
             crawler, self.okf_bundles, debounce_seconds, self.runtime_state
         )
+        self.memory_index_queue = MemoryIndexUpdateQueue(
+            MemoryIndexer(crawler.config, crawler.academic_parser),
+            self.memory_indexes,
+            crawler.config.folders.supported_extensions,
+            debounce_seconds,
+            self.runtime_state,
+        )
         self.poll_interval_seconds = poll_interval_seconds
         self._stop_event = Event()
 
     def start(self) -> None:
         """Startet die rekursive Überwachung und Queue-Verarbeitung."""
-        handler = IndexingHandler(self.crawler, self.queue, self.okf_queue)
+        handler = IndexingHandler(
+            self.crawler,
+            self.queue,
+            self.okf_queue,
+            self.memory_index_queue,
+        )
         initial_okf_builds = self._enqueue_initial_okf_builds()
+        initial_memory_files = self._enqueue_initial_memory_indexing()
         scheduled_roots = 0
         all_roots = set(self.watch_roots) | set(self.okf_bundles)
         existing_okf_count = sum(1 for path in set(self.okf_bundles.values()) if (path / "index.md").exists())
         print(
             f"Watchdog startet: {len(all_roots)} Ordner, "
             f"{len(self.okf_bundles)} Memory-Ordner, {existing_okf_count} vorhandene OKF-Bundles, "
-            f"{initial_okf_builds} initiale OKF-Erzeugungen vorgemerkt."
+            f"{initial_memory_files} Memory-Ordner und "
+            f"{initial_okf_builds} OKF-Erzeugungen initial vorgemerkt."
         )
         for folder in sorted(all_roots, key=lambda item: str(item).lower()):
             path = Path(folder)
@@ -846,6 +1004,7 @@ class Watcher:
                 now = time.time()
                 if now >= next_queue_check:
                     self.queue.process_due()
+                    self.memory_index_queue.process_due()
                     self.okf_queue.process_due()
                     next_queue_check = now + self.poll_interval_seconds
                 time.sleep(1)
@@ -870,7 +1029,11 @@ class Watcher:
             dict[str, Any]: Laufzeitstatus einschließlich aller offenen Aufgaben.
         """
         snapshot = self.runtime_state.snapshot()
-        pending_tasks = self.queue.pending_tasks_snapshot() + self.okf_queue.pending_tasks_snapshot()
+        pending_tasks = (
+            self.queue.pending_tasks_snapshot()
+            + self.memory_index_queue.pending_tasks_snapshot()
+            + self.okf_queue.pending_tasks_snapshot()
+        )
         snapshot["pending_tasks"] = [
             {
                 "task_type": task.task_type,
@@ -882,6 +1045,18 @@ class Watcher:
             for task in sorted(pending_tasks, key=lambda item: (item.enqueued_at, item.path))
         ]
         return snapshot
+
+    def _enqueue_initial_memory_indexing(self) -> int:
+        """Stellt vorhandene Memory-Dateien beim Start zur Synchronisierung ein.
+
+        Returns:
+            int: Anzahl der initial vorgemerkten Quelldateien.
+        """
+        scheduled_count = 0
+        for memory_path in self.memory_indexes:
+            self.memory_index_queue.enqueue_path(memory_path)
+            scheduled_count += 1
+        return scheduled_count
 
     def _enqueue_initial_okf_builds(self) -> int:
         """Stellt fehlende OKF-Bundles vorhandener PDF-Sammlungen in die Queue.

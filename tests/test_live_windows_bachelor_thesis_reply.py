@@ -15,6 +15,7 @@ import pytest
 from email_classifier.engine import EmailClassifier
 from email_classifier.controller import EmailController
 from mcp_university.config import get_config
+from mcp_university.utils.process_trace import ProcessTrace
 
 
 pytestmark = pytest.mark.skipif(
@@ -175,6 +176,17 @@ def test_live_windows_bachelor_thesis_reply_uses_real_pipeline(tmp_path: Path) -
 
     print("[LIVE] 4/7 Initialisiere Controller und prüfe lokalen Memory-Index ...", flush=True)
     controller = EmailController(use_action_classifier=False)
+    trace = ProcessTrace(
+        storage_dir=config.data_dir / "process_traces",
+        mail_path=mail_path,
+        mail_data={
+            "email_class": classification["prediction"],
+            "subject": "Bewertungskriterien für eine Bachelorarbeit",
+            "test": "live_windows_bachelor_thesis_reply",
+        },
+    )
+    controller.set_process_trace(trace)
+    print(f"[LIVE] Prozess-Trace: {trace.path}", flush=True)
     assert "BachelorThesis" in controller.memory_paths
     assert "BachelorThesis" in controller.class_to_memory_index
     memory_index = config.data_dir / "memory" / controller.class_to_memory_index["BachelorThesis"]
@@ -189,13 +201,21 @@ def test_live_windows_bachelor_thesis_reply_uses_real_pipeline(tmp_path: Path) -
     assert web_data["pages"] or web_data["pdfs"]
 
     print("[LIVE] 6/7 Erzeuge Antwort mit lokalem LLM, Memory, OKF und Webkontext ...", flush=True)
-    subject, reply, attach = controller.generate_reply(
-        mail_path=mail_path,
-        email_class=classification["prediction"],
-        action_idx=0,
-        sender_name="Max Mustermann",
-        sender_email="max.mustermann@example.org",
-        honorific="Sie",
+    try:
+        subject, reply, attach = controller.generate_reply(
+            mail_path=mail_path,
+            email_class=classification["prediction"],
+            action_idx=0,
+            sender_name="Max Mustermann",
+            sender_email="max.mustermann@example.org",
+            honorific="Sie",
+        )
+    except Exception as exc:
+        trace.finish("failed", {"error": str(exc)})
+        raise
+    trace.finish(
+        "completed",
+        {"subject": subject, "reply": reply, "attach": attach},
     )
 
     print(f"[LIVE] Antwort erzeugt. Betreff: {subject}", flush=True)

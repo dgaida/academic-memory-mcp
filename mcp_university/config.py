@@ -15,7 +15,7 @@ from urllib.request import urlopen
 from dotenv import load_dotenv
 from typing import List, Dict, Any, Type, TypeVar, Union
 import yaml
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 T = TypeVar("T", bound=BaseModel)
 logger = logging.getLogger(__name__)
@@ -96,6 +96,22 @@ class OKFLLMConfig(BaseModel):
 class EmbeddingConfig(BaseModel):
     """Konfiguration für das Embedding-Modell."""
     model: str = "BAAI/bge-m3"
+    chunk_size: int = Field(default=768, gt=0)
+    chunk_overlap: int = Field(default=128, ge=0)
+
+    @model_validator(mode="after")
+    def validate_chunking(self) -> "EmbeddingConfig":
+        """Validiert die tokenbasierte Chunk-Konfiguration.
+
+        Returns:
+            EmbeddingConfig: Validierte Embedding-Konfiguration.
+
+        Raises:
+            ValueError: Wenn der Overlap nicht kleiner als die Chunkgröße ist.
+        """
+        if self.chunk_overlap >= self.chunk_size:
+            raise ValueError("embeddings.chunk_overlap muss kleiner als embeddings.chunk_size sein.")
+        return self
 
 class RerankerConfig(BaseModel):
     """Konfiguration für das Reranker-Modell."""

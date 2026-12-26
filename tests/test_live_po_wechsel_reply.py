@@ -115,6 +115,18 @@ def test_live_po_wechsel_reply_uses_llm_okf_vector_database_and_web(
     controller = EmailController(use_action_classifier=False)
     email_class = "PAV_PO-Wechsel"
 
+    trace = ProcessTrace(
+        storage_dir=config.data_dir / "process_traces",
+        mail_path=mail_path,
+        mail_data={
+            "email_class": email_class,
+            "subject": MAIL_SUBJECT,
+            "test": "live_po_wechsel_reply",
+        },
+    )
+    controller.set_process_trace(trace)
+    print(f"[LIVE] Prozess-Trace: {trace.path}", flush=True)
+
     assert email_class in controller.memory_paths
     assert email_class in controller.class_to_memory_index
 
@@ -131,22 +143,22 @@ def test_live_po_wechsel_reply_uses_llm_okf_vector_database_and_web(
     assert web_data is not None
     assert web_data.get("pages") or web_data.get("pdfs")
 
-    trace = ProcessTrace(
-        storage_dir=config.data_dir / "process_traces",
-        mail_path=mail_path,
-        mail_data={"email_class": email_class, "subject": MAIL_SUBJECT},
+    try:
+        subject, reply, attach = controller.generate_reply(
+            mail_path=mail_path,
+            email_class=email_class,
+            action_idx=0,
+            sender_name="Max Mustermann",
+            sender_email="max.mustermann@example.org",
+            honorific="Sie",
+        )
+    except Exception as exc:
+        trace.finish("failed", {"error": str(exc)})
+        raise
+    trace.finish(
+        "completed",
+        {"subject": subject, "reply": reply, "attach": attach},
     )
-    controller.set_process_trace(trace)
-
-    subject, reply, attach = controller.generate_reply(
-        mail_path=mail_path,
-        email_class=email_class,
-        action_idx=0,
-        sender_name="Max Mustermann",
-        sender_email="max.mustermann@example.org",
-        honorific="Sie",
-    )
-    trace.finish("completed")
 
     print(f"[LIVE] Betreff: {subject}", flush=True)
     print("[LIVE] Antwort:\n" + reply, flush=True)

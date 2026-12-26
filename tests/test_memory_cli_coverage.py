@@ -88,6 +88,8 @@ def test_memory_update_partial_exists(
         "class1": "index1",
         "class2": "index2"
     }
+    mock_config.return_value.embeddings.chunk_size = 768
+    mock_config.return_value.embeddings.chunk_overlap = 96
 
     original_exists = pathlib.Path.exists
 
@@ -115,3 +117,12 @@ def test_memory_update_partial_exists(
                 result = runner.invoke(app, ["memory", "update", "-c", "some_config.yaml"])
 
     assert result.exit_code == 0
+    mock_process.assert_called_once_with(
+        "index1",
+        pathlib.Path("/existent_path"),
+        mock_idx.return_value,
+        mock_pf.return_value,
+        mock_tokenizer.from_pretrained.return_value,
+        chunk_size=768,
+        chunk_overlap=96,
+    )

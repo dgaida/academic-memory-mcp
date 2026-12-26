@@ -44,6 +44,8 @@ python scripts/process_sorted_emails.py
 
 Die GUI übernimmt Einlesen, Klassifikation, Vorsortierung, Detailprüfung und Ausführung der gewählten Aktionen. Manuelle Vorsortier-Skripte sind im Normalfall nicht erforderlich.
 
+Nach einem erfolgreich abgeschlossenen Antwortprozess verwendet die Detailkarte den neuen Archivpfad für **„E-Mail öffnen“**. Die Karte erhält einen grünen Rahmen und die Kennzeichnung **„Verarbeitet“**; **„Antwortprozess starten“** ist anschließend deaktiviert. Sind alle Detailkarten verarbeitet, wird auch die Stapelaktion **„Alle E-Mails im Detail-Tab verarbeiten“** deaktiviert. Fehlgeschlagene Läufe bleiben für einen erneuten Versuch aktiv.
+
 ## Live-Prozessgraph und Debugging
 
 Der Tab **„Prozessgraph“** stellt den Antwortlauf in Echtzeit als gerichteten Graphen dar. Ein laufender Schritt ist blau, ein abgeschlossener Schritt grün, ein übersprungener Schritt grau und ein fehlgeschlagener Schritt rot markiert. Der Graph enthält abhängig vom tatsächlichen Lauf unter anderem:

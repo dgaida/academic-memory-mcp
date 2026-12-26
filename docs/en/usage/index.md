@@ -119,7 +119,7 @@ This command processes the memory folders defined in `class_paths` and stores th
 
 ## Watch mode (`watch`)
 
-The watchdog monitors configured folders and updates the index when files change.
+The Watchdog updates recursive summaries for general classifier folders and synchronizes domain files from configured Memory folders with their persistent Memory index. [See the detailed distinction and process.](../knowledge/watchdog.md)
 
 ```bash
 mcp-uni watch

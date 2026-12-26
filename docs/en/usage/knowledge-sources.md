@@ -34,6 +34,8 @@ class_paths:
 
 Both forms identify the same knowledge collection. `.../Memory` implies `.../okf`, and `.../okf` implies `.../Memory`. Multiple classes may share a collection. Build the vector index with `mcp-uni memory update`.
 
+### Web sources
+
 ```yaml
 # config/web_sources.yaml
 PAV_Divers:
@@ -78,15 +80,15 @@ Recommendation: use both local sources. OKF is especially useful for small struc
 
 ## Watchdog
 
-Run `mcp-uni watch`. For a local live view of the queue, current task, and PDF chunks created during this run, start the NiceGUI interface:
+Run `mcp-uni watch`. For a local live view of the queue, current task, and persistently indexed Memory chunks, start the NiceGUI interface:
 
 ```bash
 mcp-uni watch --gui
 ```
 
-The interface is available at `http://127.0.0.1:8088` by default. Use `--host`, `--port`, and `--no-open-browser` to control its bind address, port, and automatic browser launch. It displays both recursive summary tasks and OKF rebuilds. PDF chunks are shown only for PDFs from configured `Memory` folders that have been processed since the current watchdog process started. Chunk text remains exclusively in memory and is discarded when the process exits; it is written neither to the persistent watchdog queue nor to a separate file.
+The interface is available at `http://127.0.0.1:8088` by default. Use `--host`, `--port`, and `--no-open-browser` to control its bind address, port, and automatic browser launch. It displays recursive summary tasks, Memory indexing operations, and OKF rebuilds. For Memory files processed since startup, it shows exactly the chunks stored in Qdrant and BM25 below `data/memory/<index-name>/`, including model, chunk size, overlap, target index, and status. The GUI creates no separate preview chunks.
 
-The existing watchdog also monitors every unique Memory folder in `classifier_memory_paths.yaml`. A PDF change triggers a complete rebuild of the affected OKF bundle after debouncing. A rebuild is intentional because the current pipeline cannot reliably update and delete individual artifacts incrementally.
+The Watchdog monitors every unique Memory folder in `classifier_memory_paths.yaml`. New and changed supported files replace their previous chunks in the class-specific Memory index; deletions remove them. A PDF change additionally triggers a complete rebuild of the affected OKF bundle after debouncing. A rebuild is intentional because the current OKF pipeline cannot reliably update and delete individual artifacts incrementally.
 
 At startup, the watchdog prints coarse counts for monitored folders, Memory folders, and existing OKF bundles. Further messages report detected changes and update outcomes.
 

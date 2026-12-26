@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from nicegui import app, run, ui
+from nicegui import app, context, run, ui
 
 from email_classifier.controller import EmailController
 from mcp_university.config import get_config
@@ -206,6 +206,7 @@ class SortedEmailNiceGUI:
         self.trace_detail: Any = None
         self.main_tabs: Any = None
         self.detail_tab: Any = None
+        self.processing_all_detail_mails = False
 
     def build(self) -> None:
         """Baut die vollständige NiceGUI-Seite auf.
@@ -293,12 +294,16 @@ class SortedEmailNiceGUI:
         if not self.detail_mails:
             ui.label("Keine E-Mails zur Detailansicht ausgewählt.").classes("text-slate-500 p-4")
             return
-        ui.button(
+        process_all_button = ui.button(
             "Alle E-Mails im Detail-Tab verarbeiten",
             icon="playlist_play",
             on_click=self.process_all_detail_mails,
         ).classes("mb-3")
+        if self.processing_all_detail_mails or not self._pending_detail_mails():
+            process_all_button.disable()
         for mail in self.detail_mails:
+            is_processed = mail.get("processing_status") == "completed"
+            is_processing = mail.get("processing_status") == "running"
             selected_action = self._resolve_action(mail.get("selected_action")) or self._resolve_action(
                 mail.get("suggested_action")
             )
@@ -308,7 +313,12 @@ class SortedEmailNiceGUI:
             primary_label = mail.get("new_class", mail.get("class", ""))
             if "secondary_label" not in mail:
                 mail["secondary_label"] = self.label_manifest.get_secondary_label(mail["path"])
-            with ui.card().classes("w-full mb-3"):
+            card_classes = "w-full mb-3"
+            if is_processed:
+                card_classes += " border-2 border-green-500 bg-green-50"
+            with ui.card().classes(card_classes):
+                if is_processed:
+                    ui.badge("Verarbeitet", color="positive").props("outline")
                 ui.label(f"{mail.get('lastname')} · {Path(mail['path']).name}").classes("text-lg font-semibold")
                 ui.label(mail.get("summary", "Wird verarbeitet …")).classes("whitespace-pre-wrap")
                 ui.markdown(mail.get("similarity_info", ""))
@@ -369,7 +379,25 @@ class SortedEmailNiceGUI:
                 )
                 with ui.row():
                     ui.button("E-Mail öffnen", icon="email", on_click=lambda item=mail: self.open_mail(item["path"])).props("flat")
-                    ui.button("Antwortprozess starten", icon="play_arrow", on_click=lambda item=mail: self.process_mail(item))
+                    process_button = ui.button(
+                        "Antwortprozess starten",
+                        icon="play_arrow",
+                        on_click=lambda item=mail: self.process_mail(item),
+                    )
+                    if is_processed or is_processing:
+                        process_button.disable()
+
+    def _pending_detail_mails(self) -> List[Dict[str, Any]]:
+        """Gibt noch nicht erfolgreich verarbeitete Detail-Mails zurück.
+
+        Returns:
+            List[Dict[str, Any]]: Erneut oder erstmals ausführbare E-Mails.
+        """
+        return [
+            mail
+            for mail in self.detail_mails
+            if mail.get("processing_status") != "completed"
+        ]
 
     def _update_primary_label(self, event: Any, mail: Dict[str, Any]) -> None:
         """Übernimmt eine Hauptklasse und verhindert identische Zweitlabels.
@@ -554,8 +582,23 @@ class SortedEmailNiceGUI:
             mail["similarity_info"] = ""
             mail["suggested_action"] = self.controller.ACTION_OPTIONS[1]
 
-    async def process_mail(self, mail: Dict[str, Any]) -> None:
-        """Archiviert eine E-Mail und führt ihre Aktion mit Live-Trace aus."""
+    async def process_mail(self, mail: Dict[str, Any], client: Any = None) -> None:
+        """Archiviert eine E-Mail und führt ihre Aktion mit Live-Trace aus.
+
+        Args:
+            mail: Zustand und Metadaten der zu verarbeitenden E-Mail.
+            client: Vor einem Refresh gesicherter NiceGUI-Client.
+
+        Returns:
+            None
+        """
+        client = client or self._current_client()
+        if mail.get("processing_status") in {"running", "completed"}:
+            logger.info(
+                "Bereits gestartete oder abgeschlossene E-Mail wird übersprungen: %s",
+                mail.get("path"),
+            )
+            return
         original_path = Path(mail["path"])
         primary_label = mail.get("new_class", mail.get("class"))
         secondary_label = mail.get("secondary_label")
@@ -563,20 +606,23 @@ class SortedEmailNiceGUI:
             self._status(
                 "Haupt- und Zweitlabel müssen unterschiedlich sein.",
                 negative=True,
+                client=client,
             )
             return
         try:
             selected_action = self._selected_action(mail)
         except ValueError as exc:
             logger.warning("E-Mail wird vor dem Verschieben nicht verarbeitet: %s", exc)
-            self._status(str(exc), negative=True)
+            self._status(str(exc), negative=True, client=client)
             return
         trace = ProcessTrace(self.trace_dir, original_path, mail)
         self.controller.set_process_trace(trace)
         self.selected_trace = trace.snapshot()
         self.refresh_trace_list(trace.trace_id)
-        self._render_graph(self.selected_trace)
-        self._status(f"Verarbeite {mail.get('lastname')} …")
+        self._render_graph(self.selected_trace, client=client)
+        mail["processing_status"] = "running"
+        self.render_details.refresh()
+        self._status(f"Verarbeite {mail.get('lastname')} …", client=client)
         try:
             change = dict(mail)
             change["new_class"] = mail.get("new_class", mail.get("class"))
@@ -585,6 +631,8 @@ class SortedEmailNiceGUI:
                 raise RuntimeError("; ".join(errors))
             current_path = Path(change.get("new_path") or original_path)
             mail.update(change)
+            mail["path"] = str(current_path)
+            logger.info("Aktueller E-Mail-Pfad nach Archivierung: %s", current_path)
             await run.io_bound(
                 self.label_manifest.set_secondary_label,
                 current_path,
@@ -611,17 +659,20 @@ class SortedEmailNiceGUI:
                     mail.get("instructions"),
                 )
             trace.finish("completed", result)
-            self._status(f"{mail.get('lastname')}: {result}")
+            mail["processing_status"] = "completed"
+            self._status(f"{mail.get('lastname')}: {result}", client=client)
         except Exception as exc:
             logger.exception("Antwortprozess fehlgeschlagen: %s", original_path)
+            mail["processing_status"] = "failed"
             trace.node("error", "Fehler", "failed", str(exc), "error")
             trace.finish("failed", str(exc))
-            self._status(f"Fehler: {exc}", negative=True)
+            self._status(f"Fehler: {exc}", negative=True, client=client)
         finally:
             self.selected_trace = trace.snapshot()
             self.controller.set_process_trace(None)
-            self._render_graph(self.selected_trace)
+            self._render_graph(self.selected_trace, client=client)
             self.refresh_trace_list(trace.trace_id)
+            self.render_details.refresh()
 
     async def process_all_detail_mails(self) -> None:
         """Verarbeitet alle im Detail-Tab sichtbaren E-Mails nacheinander.
@@ -629,8 +680,17 @@ class SortedEmailNiceGUI:
         Returns:
             None
         """
-        for mail in list(self.detail_mails):
-            await self.process_mail(mail)
+        if self.processing_all_detail_mails:
+            return
+        client = self._current_client()
+        self.processing_all_detail_mails = True
+        self.render_details.refresh()
+        try:
+            for mail in list(self._pending_detail_mails()):
+                await self.process_mail(mail, client=client)
+        finally:
+            self.processing_all_detail_mails = False
+            self.render_details.refresh()
 
     async def archive_remaining(self) -> None:
         """Archiviert alle vorhandenen E-Mails der Übersicht."""
@@ -708,17 +768,65 @@ class SortedEmailNiceGUI:
             self.trace_detail.set_content(json.dumps(selected, ensure_ascii=False, indent=2))
             await ui.run_javascript("window.mailProcessSelection = null")
 
-    def _render_graph(self, trace: Dict[str, Any]) -> None:
-        """Sendet einen Trace sicher an die vis-network-Komponente."""
-        payload = json.dumps(trace, ensure_ascii=False).replace("</", "<\\/")
-        ui.run_javascript(f"window.renderMailProcessTrace({payload})")
+    @staticmethod
+    def _current_client() -> Any:
+        """Liefert den aktiven NiceGUI-Client, sofern der UI-Kontext gültig ist.
 
-    def _status(self, message: str, negative: bool = False) -> None:
-        """Setzt Kopfzeilenstatus und zeigt eine Benachrichtigung."""
+        Returns:
+            Any: Aktiver NiceGUI-Client oder ``None`` außerhalb eines UI-Kontexts.
+        """
+        try:
+            return context.client
+        except RuntimeError:
+            logger.debug("NiceGUI-Client konnte nicht aus dem Kontext gelesen werden.", exc_info=True)
+            return None
+
+    def _render_graph(self, trace: Dict[str, Any], client: Any = None) -> None:
+        """Sendet einen Trace sicher an die vis-network-Komponente.
+
+        Args:
+            trace: Zu visualisierender Prozess-Trace.
+            client: Vor einem Refresh gesicherter NiceGUI-Client.
+
+        Returns:
+            None
+        """
+        payload = json.dumps(trace, ensure_ascii=False).replace("</", "<\\/")
+        try:
+            if client is None:
+                ui.run_javascript(f"window.renderMailProcessTrace({payload})")
+            else:
+                client.run_javascript(f"window.renderMailProcessTrace({payload})")
+        except RuntimeError:
+            logger.debug("Prozessgraph konnte nicht aktualisiert werden.", exc_info=True)
+
+    def _status(
+        self,
+        message: str,
+        negative: bool = False,
+        client: Any = None,
+    ) -> None:
+        """Setzt Kopfzeilenstatus und zeigt eine Benachrichtigung.
+
+        Args:
+            message: Anzuzeigender Statustext.
+            negative: Kennzeichnet eine Fehlermeldung.
+            client: Vor einem Refresh gesicherter NiceGUI-Client.
+
+        Returns:
+            None
+        """
         logger.warning(message) if negative else logger.info(message)
         if self.status_label is not None:
             self.status_label.set_text(message)
-        ui.notify(message, type="negative" if negative else "info")
+        try:
+            if client is None:
+                ui.notify(message, type="negative" if negative else "info")
+            else:
+                with client:
+                    ui.notify(message, type="negative" if negative else "info")
+        except RuntimeError:
+            logger.debug("Statusbenachrichtigung konnte nicht angezeigt werden.", exc_info=True)
 
     @staticmethod
     def open_mail(path: Any) -> None:

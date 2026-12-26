@@ -24,6 +24,9 @@ okf:
 
 embeddings:
   model: "BAAI/bge-m3"
+  # Tokenbasierte Aufteilung beim Aufbau der Memory-Vektorindizes.
+  chunk_size: 768
+  chunk_overlap: 128
 
 reranker:
   model: "BAAI/bge-reranker-v2-m3"

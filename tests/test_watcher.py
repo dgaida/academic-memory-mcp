@@ -10,12 +10,13 @@ import yaml
 from mcp_university.crawler.watcher import (
     ClassifierPathLoader,
     IndexingHandler,
+    MemoryIndexPathLoader,
+    MemoryIndexUpdateQueue,
     MemoryOKFPathLoader,
     OKFUpdateQueue,
     RecursiveSummaryQueue,
     WatchdogRuntimeState,
     Watcher,
-    chunk_text_for_watchdog,
     enforce_primary_ollama_config,
     install_windows_startup_task,
 )
@@ -44,6 +45,10 @@ def mock_crawler(tmp_path):
     crawler.config.okf.temperature = 1.0
     crawler.config.okf.max_tokens = 8192
     crawler.config.okf.invalid_response_retries = 1
+    crawler.config.embeddings.model = "BAAI/bge-m3"
+    crawler.config.embeddings.chunk_size = 768
+    crawler.config.embeddings.chunk_overlap = 128
+    crawler.academic_parser = MagicMock()
     return crawler
 
 
@@ -155,30 +160,90 @@ def test_okf_queue_exposes_pending_and_current_task(mock_crawler, tmp_path):
     assert queue.pending_tasks_snapshot() == []
 
 
-def test_runtime_state_keeps_pdf_chunks_only_in_memory(tmp_path):
-    """Testet die flüchtige und defensiv kopierte Speicherung von PDF-Chunks."""
+def test_runtime_state_keeps_persisted_memory_report(tmp_path):
+    """Testet die defensiv kopierte Anzeige tatsächlich persistierter Chunks."""
     pdf_path = tmp_path / "Memory" / "rules.pdf"
     pdf_path.parent.mkdir()
     pdf_path.write_bytes(b"pdf")
     runtime_state = WatchdogRuntimeState()
     chunks = ["Erster Abschnitt", "Zweiter Abschnitt"]
 
-    runtime_state.store_pdf_chunks(pdf_path, chunks)
+    runtime_state.store_memory_report(
+        {
+            "source_file": str(pdf_path.resolve()),
+            "index_name": "PAV",
+            "index_path": str(tmp_path / "data" / "memory" / "PAV"),
+            "embedding_model": "BAAI/bge-m3",
+            "chunk_size": 768,
+            "chunk_overlap": 128,
+            "chunks": chunks,
+            "status": "indexed",
+            "qdrant_status": "persisted",
+            "bm25_status": "persisted",
+        }
+    )
     chunks.append("Nachträgliche Änderung")
     snapshot = runtime_state.snapshot()
 
-    assert snapshot["pdf_chunks"][str(pdf_path.resolve())]["chunks"] == [
+    assert snapshot["memory_files"][str(pdf_path.resolve())]["chunks"] == [
         "Erster Abschnitt",
         "Zweiter Abschnitt",
     ]
-    assert list(tmp_path.rglob("*chunk*")) == []
+    assert snapshot["memory_files"][str(pdf_path.resolve())]["status"] == "indexed"
 
 
-def test_chunk_text_for_watchdog_creates_overlapping_chunks():
-    """Testet die deterministische Chunk-Erzeugung für die GUI."""
-    chunks = chunk_text_for_watchdog("abcdefghijklmnopqrstuvwxyz", chunk_size=10, overlap=2)
+def test_memory_index_path_loader_resolves_shared_index(tmp_path):
+    """Testet die Zuordnung geteilter Klassen zu einem Memory-Index."""
+    memory_path = tmp_path / "pav" / "Memory"
+    memory_path.mkdir(parents=True)
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "classifier_memory_paths.yaml").write_text(
+        yaml.safe_dump(
+            {"class_paths": {"PAV_A": str(memory_path), "PAV_B": str(memory_path.parent / "okf")}}
+        ),
+        encoding="utf-8",
+    )
+    config = MagicMock()
+    config.config_dir = config_dir
 
-    assert chunks == ["abcdefghij", "ijklmnopqr", "qrstuvwxyz"]
+    assert MemoryIndexPathLoader(config).load() == {memory_path.resolve(): "PAV"}
+
+
+def test_memory_index_queue_persists_changed_file(mock_crawler, tmp_path):
+    """Testet die persistente Indexierung und den GUI-Bericht einer Änderung."""
+    memory_path = tmp_path / "subject" / "Memory"
+    memory_path.mkdir(parents=True)
+    changed_pdf = memory_path / "rules.pdf"
+    changed_pdf.write_bytes(b"pdf")
+    runtime_state = WatchdogRuntimeState()
+    indexer = MagicMock()
+    indexer.index_file.return_value = {
+        "source_file": str(changed_pdf.resolve()),
+        "index_name": "Subject",
+        "index_path": str(tmp_path / "data" / "memory" / "Subject"),
+        "embedding_model": "BAAI/bge-m3",
+        "chunk_size": 768,
+        "chunk_overlap": 128,
+        "chunks": ["Persistierter Chunk"],
+        "status": "indexed",
+        "qdrant_status": "persisted",
+        "bm25_status": "persisted",
+    }
+    queue = MemoryIndexUpdateQueue(
+        indexer,
+        {memory_path: "Subject"},
+        [".pdf"],
+        debounce_seconds=0,
+        runtime_state=runtime_state,
+    )
+
+    queue.enqueue_path(changed_pdf)
+    queue.process_due(force=True)
+
+    indexer.index_file.assert_called_once_with("Subject", changed_pdf.absolute())
+    report = runtime_state.snapshot()["memory_files"][str(changed_pdf.resolve())]
+    assert report["chunks"] == ["Persistierter Chunk"]
 
 
 def test_okf_rebuild_uses_dedicated_models_yaml_configuration(mock_crawler, tmp_path):
@@ -370,6 +435,24 @@ def test_watcher_enqueues_initial_okf_build_for_existing_pdf(mock_crawler, tmp_p
     assert scheduled_count == 1
     enqueue_path.assert_called_once_with(memory_path / "regeln.pdf")
     assert not okf_path.exists()
+
+
+def test_watcher_enqueues_existing_memory_files_for_initial_sync(mock_crawler, tmp_path):
+    """Testet die initiale Synchronisierung vorhandener Memory-Dateien."""
+    memory_path = tmp_path / "module" / "Memory"
+    memory_path.mkdir(parents=True)
+    existing_pdf = memory_path / "regeln.pdf"
+    ignored_file = memory_path / "bild.png"
+    existing_pdf.write_bytes(b"pdf")
+    ignored_file.write_bytes(b"png")
+    watcher = Watcher(mock_crawler, watch_roots=[memory_path], debounce_seconds=0)
+    watcher.memory_indexes = {memory_path: "BA_CPS"}
+
+    with patch.object(watcher.memory_index_queue, "enqueue_path") as enqueue_path:
+        scheduled_count = watcher._enqueue_initial_memory_indexing()
+
+    assert scheduled_count == 1
+    enqueue_path.assert_called_once_with(memory_path)
 
 
 def test_watcher_does_not_enqueue_existing_or_non_pdf_okf(mock_crawler, tmp_path):

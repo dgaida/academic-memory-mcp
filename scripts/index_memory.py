@@ -11,33 +11,16 @@ from transformers import AutoTokenizer
 from mcp_university.retrieval.index import SearchIndex
 from academic_parser.factory import ParserFactory
 from mcp_university.config import get_config
-from mcp_university.utils.memory import resolve_memory_index_names
+from mcp_university.utils.memory import (
+    chunk_text,
+    normalize_memory_class_paths,
+    resolve_memory_index_names,
+)
 from mcp_university.utils.shortcuts import resolve_path
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
-
-def chunk_text(text: str, tokenizer: Any, chunk_size: int = 512, overlap: int = 100) -> List[str]:
-    """Splits text into chunks using a tokenizer.
-
-    Args:
-        text (str): The text to chunk.
-        tokenizer (Any): Tokenizer instance.
-        chunk_size (int): Max number of tokens per chunk.
-        overlap (int): Number of tokens to overlap between chunks.
-
-    Returns:
-        List[str]: List of text chunks.
-    """
-    tokens = tokenizer.encode(text, add_special_tokens=False)
-    chunks = []
-    for i in range(0, len(tokens), chunk_size - overlap):
-        chunk_tokens = tokens[i : i + chunk_size]
-        chunks.append(tokenizer.decode(chunk_tokens))
-        if i + chunk_size >= len(tokens):
-            break
-    return chunks
 
 def get_all_files(base_path: Path, supported_extensions: List[str]) -> List[Path]:
     """
@@ -82,7 +65,15 @@ def get_all_files(base_path: Path, supported_extensions: List[str]) -> List[Path
     _collect(base_path)
     return files_to_process
 
-def process_memory_folder(index_name: str, base_path: Path, index: SearchIndex, parser_factory: ParserFactory, tokenizer: Any) -> None:
+def process_memory_folder(
+    index_name: str,
+    base_path: Path,
+    index: SearchIndex,
+    parser_factory: ParserFactory,
+    tokenizer: Any,
+    chunk_size: int = 768,
+    chunk_overlap: int = 128,
+) -> None:
     """Traverses a folder, parses files, chunks them and adds to the index.
 
     Args:
@@ -91,6 +82,8 @@ def process_memory_folder(index_name: str, base_path: Path, index: SearchIndex, 
         index (SearchIndex): Search index instance.
         parser_factory (ParserFactory): Parser factory instance.
         tokenizer (Any): Tokenizer instance.
+        chunk_size (int): Maximale Anzahl Tokens pro Abschnitt.
+        chunk_overlap (int): Anzahl überlappender Tokens zwischen Abschnitten.
     """
     logger.info(f"Processing memory index '{index_name}' from path: {base_path}")
 
@@ -100,20 +93,27 @@ def process_memory_folder(index_name: str, base_path: Path, index: SearchIndex, 
 
     if not files_to_process:
         logger.warning(f"No supported files found in {base_path}")
+        index.remove_missing_source_documents(base_path, [])
         return
 
-    all_chunks = []
     for file_path in tqdm(files_to_process, desc=f"Parsing {index_name}"):
         try:
             content = parser_factory.parse(file_path)
             if not content:
+                index.replace_source_documents(str(file_path), [])
                 continue
 
-            chunks = chunk_text(content, tokenizer, chunk_size=512, overlap=100)
+            chunks = chunk_text(
+                content,
+                tokenizer,
+                chunk_size=chunk_size,
+                overlap=chunk_overlap,
+            )
 
+            file_chunks = []
             for i, chunk in enumerate(chunks):
                 doc_id = f"{file_path.absolute()}_chunk_{i}"
-                all_chunks.append({
+                file_chunks.append({
                     "doc_id": doc_id,
                     "content": chunk,
                     "metadata": {
@@ -122,17 +122,11 @@ def process_memory_folder(index_name: str, base_path: Path, index: SearchIndex, 
                         "chunk_index": i
                     }
                 })
+            index.replace_source_documents(str(file_path), file_chunks)
         except Exception as e:
             logger.error(f"Failed to process {file_path}: {e}")
 
-    if all_chunks:
-        logger.info(f"Indexing {len(all_chunks)} chunks for {index_name}...")
-        # Index in batches to avoid overhead
-        batch_size = 100
-        for i in range(0, len(all_chunks), batch_size):
-            index.add_documents(all_chunks[i:i + batch_size])
-    else:
-        logger.warning(f"No content extracted for {index_name}")
+    index.remove_missing_source_documents(base_path, files_to_process)
 
 def main() -> None:
     """Main entry point for memory indexing script."""
@@ -148,7 +142,7 @@ def main() -> None:
     with open(config_path, "r", encoding="utf-8") as f:
         config_data = yaml.safe_load(f)
 
-    class_paths = config_data.get("class_paths", {})
+    class_paths = normalize_memory_class_paths(config_data.get("class_paths", {}))
     if not class_paths:
         logger.error("No class_paths found in config.")
         return
@@ -176,9 +170,21 @@ def main() -> None:
             continue
 
         index_dir = memory_base_dir / index_name
-        index = SearchIndex(location=str(index_dir), embedding_model_name=global_config.embeddings.model)
+        index = SearchIndex(
+            location=str(index_dir),
+            embedding_model_name=global_config.embeddings.model,
+            use_qmd=False,
+        )
 
-        process_memory_folder(index_name, base_path, index, parser_factory, tokenizer)
+        process_memory_folder(
+            index_name,
+            base_path,
+            index,
+            parser_factory,
+            tokenizer,
+            chunk_size=global_config.embeddings.chunk_size,
+            chunk_overlap=global_config.embeddings.chunk_overlap,
+        )
 
 if __name__ == "__main__":
     main()

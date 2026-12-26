@@ -98,21 +98,33 @@ extra:
 
 nav:
   - Home: index.md
-  - Schnellstart:
-      - Überblick: getting-started.md
+  - Einstieg:
+      - System in 10 Minuten verstehen: concepts/system-overview.md
+      - Anwendungsfälle: getting-started.md
       - In 15 Minuten zum ersten Ergebnis: quickstart.md
       - Installation: installation.md
       - Einrichtung: setup.md
-      - Konfiguration: configuration.md
       - Datenschutz & Offline-First: privacy.md
-      - Fehlerbehandlung: troubleshooting.md
-  - Workflows:
-      - Überblick: workflows/index.md
-      - E-Mail beantworten: workflows/email-reply.md
-      - Meeting vorbereiten: workflows/meeting-preparation.md
-      - Abschlussarbeiten begleiten: workflows/thesis-tracking.md
-      - Lokale Suche nutzen: workflows/local-search.md
-      - MCP-Agent anbinden: workflows/mcp-agent.md
+  - E-Mails beantworten:
+      - Überblick: email-replies/index.md
+      - Ablauf einer Antwort: email-replies/process.md
+      - Retrieval und RAG: email-replies/retrieval.md
+      - Technische RAG-Details: usage/rag-process.md
+      - Wissensquellen: usage/knowledge-sources.md
+      - Prozess-Traces: usage/email-workflow.md
+  - Fachwissen verwalten:
+      - Überblick: knowledge/index.md
+      - Inhalt des Memory-Index: knowledge/memory-index.md
+      - Memory-Index manuell aufbauen: usage/memory.md
+      - Chunking und Embeddings: knowledge/chunking-embeddings.md
+      - Automatische Aktualisierung: knowledge/watchdog.md
+      - OKF: packages/okf/index.md
+      - Webquellen: usage/knowledge-sources.md
+  - Daten und Suche:
+      - Speicherorte: storage/index.md
+      - Hybride Memory-Suche: search/index.md
+      - Optionale globale Dokumentensuche: search/global-document-search.md
+      - E-Mail-Schnellsuche: usage/email-search.md
   - Outlook & E-Mail:
       - E-Mail-Suche: usage/email-search.md
       - Automatisiertes Beantworten:
@@ -131,19 +143,26 @@ nav:
           - Neuronale Netzarchitektur: packages/email-classifier/nn_architecture.md
   - Architektur:
       - Überblick: architecture/index.md
-      - Nutzung (Expert): usage/index.md
+      - Technischer Gesamtüberblick: usage/index.md
       - Indexierung im Detail: usage/indexing-details.md
-      - RAG Prozess: usage/rag-process.md
-      - Wissensquellen für E-Mail-Antworten: usage/knowledge-sources.md
-      - Memory Update: usage/memory.md
       - Personenprofile: usage/profiles.md
       - Ontology & Aliase: usage/ontology-learning.md
       - Datenbank:
           - Datenbank-Management: usage/database-management.md
           - Datenbank-Prozesse: usage/database-processes.md
       - MCP Integration: usage/mcp.md
-  - Referenz:
+  - Weitere Workflows:
+      - Überblick: workflows/index.md
+      - E-Mail beantworten: workflows/email-reply.md
+      - Lokale Suche: workflows/local-search.md
+      - MCP-Agent anbinden: workflows/mcp-agent.md
+      - Meeting vorbereiten: workflows/meeting-preparation.md
+      - Abschlussarbeiten begleiten: workflows/thesis-tracking.md
+  - Konfiguration:
+      - Konfigurationsreferenz: configuration.md
       - CLI: reference/cli.md
+      - Fehlerbehandlung: troubleshooting.md
+  - Referenz:
       - Skripte: reference/scripts.md
       - MCP-Tools: reference/mcp-tools.md
       - Hilfsskripte: usage/scripts.md

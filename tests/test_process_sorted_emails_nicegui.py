@@ -252,3 +252,129 @@ async def test_invalid_action_does_not_relocate_mail(tmp_path: Path) -> None:
     assert mail_path.exists()
     application._status.assert_called_once()
     assert application._status.call_args.kwargs["negative"] is True
+
+
+@pytest.mark.asyncio
+async def test_processed_mail_uses_new_path_and_is_marked_completed(
+    tmp_path: Path,
+) -> None:
+    """Übernimmt nach erfolgreicher Verarbeitung den neuen Archivpfad.
+
+    Args:
+        tmp_path: Temporäres Verzeichnis mit Quell- und Archivmail.
+
+    Returns:
+        None
+    """
+    application = _application(tmp_path)
+    source_path = tmp_path / "source.msg"
+    archive_path = tmp_path / "archive" / "source.msg"
+    source_path.write_text("mail", encoding="utf-8")
+    mail = {
+        "path": str(source_path),
+        "lastname": "Muster",
+        "class": "Other",
+        "folder": "Inbox",
+        "selected_action": "1) Antwort schreiben.",
+    }
+
+    def relocate(changes: list[dict]) -> list[str]:
+        """Simuliert das Verschieben und ergänzt den Controller-Rückgabepfad."""
+        archive_path.parent.mkdir()
+        source_path.replace(archive_path)
+        changes[0]["new_path"] = archive_path
+        return []
+
+    application.controller.relocate_emails.side_effect = relocate
+    application.controller.execute_action.return_value = "Entwurf erstellt"
+    application.label_manifest.set_secondary_label = MagicMock()
+    application.refresh_trace_list = MagicMock()
+    application._render_graph = MagicMock()
+    application.render_details.refresh = MagicMock()
+    application._status = MagicMock()
+
+    await application.process_mail(mail)
+
+    assert mail["path"] == str(archive_path)
+    assert mail["processing_status"] == "completed"
+    assert application._pending_detail_mails() == []
+
+
+@pytest.mark.asyncio
+async def test_process_all_skips_completed_mails(tmp_path: Path) -> None:
+    """Führt die Stapelaktion nur für noch offene Detail-Mails aus.
+
+    Args:
+        tmp_path: Temporäres Konfigurationsverzeichnis.
+
+    Returns:
+        None
+    """
+    application = _application(tmp_path)
+    completed_mail = {"path": "completed.msg", "processing_status": "completed"}
+    pending_mail = {"path": "pending.msg"}
+    application.detail_mails = [completed_mail, pending_mail]
+    application.process_mail = MagicMock()
+    application.process_mail.side_effect = (
+        lambda mail, client=None: _completed_coroutine(mail)
+    )
+    application.render_details.refresh = MagicMock()
+
+    await application.process_all_detail_mails()
+
+    application.process_mail.assert_called_once_with(
+        pending_mail,
+        client=application._current_client(),
+    )
+    assert application.processing_all_detail_mails is False
+
+
+def test_status_uses_client_captured_before_refresh(tmp_path: Path) -> None:
+    """Zeigt Statusmeldungen im explizit gesicherten Client-Kontext an.
+
+    Args:
+        tmp_path: Temporäres Konfigurationsverzeichnis.
+
+    Returns:
+        None
+    """
+    application = _application(tmp_path)
+    client = MagicMock()
+
+    with patch("scripts.process_sorted_emails_nicegui.ui.notify") as notify_mock:
+        application._status("Fertig", client=client)
+
+    client.__enter__.assert_called_once_with()
+    client.__exit__.assert_called_once()
+    notify_mock.assert_called_once_with("Fertig", type="info")
+
+
+def test_render_graph_uses_client_captured_before_refresh(tmp_path: Path) -> None:
+    """Sendet JavaScript direkt über den vor dem Refresh gesicherten Client.
+
+    Args:
+        tmp_path: Temporäres Konfigurationsverzeichnis.
+
+    Returns:
+        None
+    """
+    application = _application(tmp_path)
+    client = MagicMock()
+
+    application._render_graph({"trace_id": "trace-1"}, client=client)
+
+    javascript = client.run_javascript.call_args.args[0]
+    assert javascript.startswith("window.renderMailProcessTrace(")
+    assert '"trace_id": "trace-1"' in javascript
+
+
+async def _completed_coroutine(mail: dict) -> None:
+    """Stellt einen unmittelbar abgeschlossenen asynchronen Maillauf bereit.
+
+    Args:
+        mail: Für den Aufruf übernommener Mail-Zustand.
+
+    Returns:
+        None
+    """
+    mail["processing_status"] = "completed"

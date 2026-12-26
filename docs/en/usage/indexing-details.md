@@ -45,6 +45,7 @@ Indexing takes place in several phases:
 8.  **Storage & Indexing:**  
     - **Metadata:** File paths, hashes, timestamps, and the Markdown summaries are stored in the SQLite database.  
     - **Vector Search:** The **summaries** (not the full text) are vectorized (defaulting to `BAAI/bge-m3`) and stored in the Qdrant index.  
+    - When the separate Memory vector indexes are built by `scripts/index_memory.py`, parsed contents are split by tokens. `embeddings.chunk_size` and `embeddings.chunk_overlap` in `config/models.yaml` control this splitting (768 and 128 tokens by default).
 
 ## Example: Before and After Indexing
 

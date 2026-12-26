@@ -98,7 +98,15 @@ Konfiguriert das lokale Antwort-LLM, das separate OKF-Extraktionsmodell, Embeddi
 | Option | Beschreibung | Standard |
 |---|---|---|
 | `embeddings.model` | HuggingFace Modellname für Text-Vektoren | `BAAI/bge-m3` |
+| `embeddings.chunk_size` | Maximale Größe eines Memory-Abschnitts in Tokens | `768` |
+| `embeddings.chunk_overlap` | Anzahl der Tokens, die benachbarte Memory-Abschnitte überlappen | `128` |
 | `reranker.model` | HuggingFace Modellname für Reranking | `BAAI/bge-reranker-v2-m3` |
+
+`chunk_overlap` muss kleiner als `chunk_size` sein. Änderungen an Modell oder
+Chunking wirken sich nur auf neu aufgebaute Indizes aus; bestehende
+Memory-Vektorindizes müssen danach neu erstellt werden. Die Werte gelten für
+die tokenbasierte Aufteilung durch `scripts/index_memory.py`. Das davon
+unabhängige Zeichen-Chunking des PDF-Watchdogs verwendet eigene Grenzwerte.
 
 ### Kalender (Calendar)
 | Option | Beschreibung | Standard |
@@ -120,6 +128,8 @@ okf:
 
 embeddings:
   model: "BAAI/bge-m3"
+  chunk_size: 768
+  chunk_overlap: 128
 
 reranker:
   model: "BAAI/bge-reranker-v2-m3"

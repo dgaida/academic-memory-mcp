@@ -2,7 +2,6 @@
 
 import pytest
 import yaml
-import functools
 import json
 from pathlib import Path
 from datetime import datetime
@@ -363,6 +362,7 @@ def test_update_index_exception(mock_config: MagicMock, tmp_path: Path) -> None:
 
         engine = EmailSearchEngine(cache_file=cache_file)
         engine.update_index(force=True)
+        assert len(engine.index) == 0  # skipped due to Exception
 
 
 def test_update_index_repairs_moved_email_without_reparsing(
@@ -446,7 +446,6 @@ def test_relocate_indexed_email_updates_cache_immediately(
     assert engine.index[0]["email_class"] == "NewClass"
     persisted_index = json.loads(cache_file.read_text(encoding="utf-8"))
     assert persisted_index[0]["path"] == str(new_path.absolute())
-        assert len(engine.index) == 0 # skipped due to Exception
 
 def test_get_suggestions_short_query(mock_config: MagicMock) -> None:
     """Testet get_suggestions mit kurzer Eingabe."""

@@ -44,6 +44,8 @@ python scripts/process_sorted_emails.py
 
 The GUI handles reading, classification, pre-sorting, detailed review, and execution of the selected actions. Manual pre-sorting scripts are normally not required.
 
+After a reply process completes successfully, its detail card uses the new archive path for **“Open email”**. The card receives a green border and a **“Processed”** marker, while **“Start reply process”** is disabled. Once every detail card has been processed, the **“Process all emails in the detail tab”** batch action is disabled as well. Failed runs remain active so they can be retried.
+
 ## Live process graph and debugging
 
 The **“Process graph”** tab displays the reply run as a directed graph in real time. A running step is blue, a completed step green, a skipped step gray, and a failed step red. Depending on the actual path taken, the graph includes:

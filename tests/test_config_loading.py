@@ -1,7 +1,35 @@
 """Tests for the configuration loading logic."""
 from unittest.mock import patch
 
-from mcp_university.config import Config, UserConfig
+import pytest
+from pydantic import ValidationError
+
+from mcp_university.config import Config, EmbeddingConfig, UserConfig
+
+
+def test_embedding_config_chunking_defaults_and_overrides() -> None:
+    """Test the token chunking defaults and explicit embedding settings.
+
+    Returns:
+        None
+    """
+    defaults = EmbeddingConfig()
+    configured = EmbeddingConfig(chunk_size=768, chunk_overlap=96)
+
+    assert defaults.chunk_size == 768
+    assert defaults.chunk_overlap == 128
+    assert configured.chunk_size == 768
+    assert configured.chunk_overlap == 96
+
+
+def test_embedding_config_rejects_invalid_chunk_overlap() -> None:
+    """Test that overlap must remain smaller than the chunk size.
+
+    Returns:
+        None
+    """
+    with pytest.raises(ValidationError, match="chunk_overlap"):
+        EmbeddingConfig(chunk_size=100, chunk_overlap=100)
 
 def test_user_config_single_email():
     """Test UserConfig with a single email string."""

@@ -80,6 +80,7 @@ class SearchIndex:
         embedding_model_name: str = "BAAI/bge-m3",
         store: Any = None,
         lock_timeout: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
+        use_qmd: bool = True,
     ) -> None:
         """Initialisiert den SearchIndex.
 
@@ -88,6 +89,7 @@ class SearchIndex:
             embedding_model_name (str): Name des Embedding-Modells.
             store (MetadataStore, optional): Metadaten-Speicher zur Anreicherung der Ergebnisse.
             lock_timeout (float): Maximale Wartezeit in Sekunden auf den Dateilock.
+            use_qmd: Ob die globale qmd-Suche diesem Index vorgeschaltet wird.
         """
         self.location = Path(location)
         self.store = store
@@ -102,14 +104,16 @@ class SearchIndex:
         self._model = None
 
         self.use_shell = os.name == 'nt'
-        self._qmd_available = self._check_qmd()
+        self._qmd_available = use_qmd and self._check_qmd()
 
         if self._qmd_available:
             logger.info("Using qmd CLI as primary search backend.")
-        else:
+        elif use_qmd:
             logger.warning("qmd CLI not found. Falling back to native Python implementation. Install with: npm install -g @tobilu/qmd")
             if not NATIVE_AVAILABLE:
                 logger.error("Native search dependencies missing. Search will be unavailable.")
+        else:
+            logger.debug("qmd ist für diesen klassenspezifischen Index deaktiviert.")
 
         # Initialize native components anyway as fallback
         if NATIVE_AVAILABLE:
@@ -444,6 +448,94 @@ class SearchIndex:
             self.corpus.extend(new_corpus_entries)
             self._write_corpus_locked()
             self._rebuild_bm25()
+
+    def replace_source_documents(
+        self,
+        source_file: str,
+        documents: List[Dict[str, Any]],
+    ) -> None:
+        """Ersetzt alle Chunks einer Quelldatei atomar im lokalen Suchbestand.
+
+        Args:
+            source_file: Pfad der geparsten Quelldatei.
+            documents: Neue Chunks mit ``doc_id``, ``content`` und ``metadata``.
+
+        Returns:
+            None
+        """
+        if not NATIVE_AVAILABLE:
+            return
+        normalized_source = os.path.normcase(os.path.abspath(source_file))
+        vectors = self.model.encode([document["content"] for document in documents]).tolist() if documents else []
+        with self._qdrant_session(ensure_collection=True) as qdrant_client:
+            self._sync_bm25_if_changed()
+            old_documents = [
+                document
+                for document in self.corpus
+                if os.path.normcase(os.path.abspath(str(document.get("metadata", {}).get("source_file", ""))))
+                == normalized_source
+            ]
+            old_point_ids = [
+                int(hashlib.md5(document["doc_id"].encode()).hexdigest(), 16) % (2**63 - 1)
+                for document in old_documents
+            ]
+            if old_point_ids:
+                qdrant_client.delete(
+                    collection_name=self.collection_name,
+                    points_selector=models.PointIdsList(points=old_point_ids),
+                )
+            self.corpus = [document for document in self.corpus if document not in old_documents]
+
+            points = []
+            for document, vector in zip(documents, vectors):
+                metadata = document.get("metadata", {})
+                document_id = document["doc_id"]
+                point_id = int(hashlib.md5(document_id.encode()).hexdigest(), 16) % (2**63 - 1)
+                points.append(
+                    models.PointStruct(
+                        id=point_id,
+                        vector=vector,
+                        payload={"doc_id": document_id, "content": document["content"], **metadata},
+                    )
+                )
+                self.corpus.append(
+                    {"doc_id": document_id, "content": document["content"], "metadata": metadata}
+                )
+            if points:
+                qdrant_client.upsert(collection_name=self.collection_name, points=points)
+            self._write_corpus_locked()
+            self._rebuild_bm25()
+
+    def remove_missing_source_documents(
+        self,
+        source_root: Path,
+        existing_sources: List[Path],
+    ) -> None:
+        """Entfernt Chunks gelöschter Dateien unterhalb eines Memory-Ordners.
+
+        Args:
+            source_root: Überwachter Memory-Wurzelordner.
+            existing_sources: Aktuell vorhandene und unterstützte Quelldateien.
+
+        Returns:
+            None
+        """
+        normalized_root = os.path.normcase(os.path.abspath(str(source_root)))
+        existing = {
+            os.path.normcase(os.path.abspath(str(source_path))) for source_path in existing_sources
+        }
+        indexed_sources = {
+            os.path.normcase(os.path.abspath(str(document.get("metadata", {}).get("source_file", ""))))
+            for document in self.corpus
+        }
+        for indexed_source in indexed_sources:
+            try:
+                belongs_to_root = os.path.commonpath([normalized_root, indexed_source]) == normalized_root
+            except ValueError:
+                belongs_to_root = False
+            if belongs_to_root and indexed_source not in existing:
+                self.replace_source_documents(indexed_source, [])
+
     def search(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
         """Führt eine Suche aus, bevorzugt via qmd.
 

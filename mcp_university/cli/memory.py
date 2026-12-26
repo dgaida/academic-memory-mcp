@@ -7,7 +7,7 @@ from transformers import AutoTokenizer
 from ..config import get_config
 from academic_parser.factory import ParserFactory
 from ..retrieval.index import SearchIndex
-from ..utils.memory import resolve_memory_index_names
+from ..utils.memory import normalize_memory_class_paths, resolve_memory_index_names
 
 memory_app = typer.Typer(help="Verwaltung des Memory-Systems (Vektordatenbanken)")
 
@@ -31,7 +31,7 @@ def memory_update(
     with open(config_path, "r", encoding="utf-8") as f:
         config_data = yaml.safe_load(f)
 
-    class_paths = config_data.get("class_paths", {})
+    class_paths = normalize_memory_class_paths(config_data.get("class_paths", {}))
     if not class_paths:
         logger.error("Keine class_paths in der Konfiguration gefunden.")
         return
@@ -60,7 +60,19 @@ def memory_update(
 
         print(f"Aktualisiere Memory-Index '{index_name}'...")
         index_dir = memory_base_dir / index_name
-        index = SearchIndex(location=str(index_dir), embedding_model_name=global_config.embeddings.model)
+        index = SearchIndex(
+            location=str(index_dir),
+            embedding_model_name=global_config.embeddings.model,
+            use_qmd=False,
+        )
 
-        process_memory_folder(index_name, base_path, index, parser_factory, tokenizer)
+        process_memory_folder(
+            index_name,
+            base_path,
+            index,
+            parser_factory,
+            tokenizer,
+            chunk_size=global_config.embeddings.chunk_size,
+            chunk_overlap=global_config.embeddings.chunk_overlap,
+        )
         print(f"Index '{index_name}' erfolgreich aktualisiert.")

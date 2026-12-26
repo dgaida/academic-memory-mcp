@@ -98,7 +98,15 @@ Configures the local reply LLM, the separate OKF extraction model, embeddings, r
 | Option | Description | Default |
 |---|---|---|
 | `embeddings.model` | HuggingFace model name for text vectors | `BAAI/bge-m3` |
+| `embeddings.chunk_size` | Maximum size of a Memory chunk in tokens | `768` |
+| `embeddings.chunk_overlap` | Number of tokens shared by adjacent Memory chunks | `128` |
 | `reranker.model` | HuggingFace model name for reranking | `BAAI/bge-reranker-v2-m3` |
+
+`chunk_overlap` must be smaller than `chunk_size`. Model or chunking changes
+only affect newly built indexes; existing Memory vector indexes must be rebuilt
+afterwards. These values control the token-based splitting performed by
+`scripts/index_memory.py`. The PDF watchdog's separate character-based
+chunking uses its own limits.
 
 ### Calendar
 | Option | Description | Default |
@@ -120,6 +128,8 @@ okf:
 
 embeddings:
   model: "BAAI/bge-m3"
+  chunk_size: 768
+  chunk_overlap: 128
 
 reranker:
   model: "BAAI/bge-reranker-v2-m3"

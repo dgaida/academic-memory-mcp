@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class WatchdogGUI:
-    """Visualisiert Queue, aktuelle Aufgabe und flüchtige PDF-Chunks."""
+    """Visualisiert Queue und tatsächlich persistierte Memory-Chunks."""
 
     def __init__(self, watcher: Watcher) -> None:
         """Initialisiert die Oberfläche für einen Watcher.
@@ -69,16 +69,16 @@ class WatchdogGUI:
                 self.queue_table.props("flat bordered wrap-cells")
 
             with ui.card().classes("w-full"):
-                ui.label("PDF-Chunks dieses Watchdog-Laufs").classes("text-h6")
+                ui.label("Persistierte Memory-Chunks dieses Watchdog-Laufs").classes("text-h6")
                 ui.label(
-                    "Die Inhalte liegen nur im Arbeitsspeicher und werden beim Beenden verworfen."
+                    "Angezeigt werden genau die Chunks, die in Qdrant und BM25 gespeichert wurden."
                 ).classes("text-caption text-grey-7")
                 self.pdf_select = ui.select(
                     options=[],
-                    label="PDF auswählen",
+                    label="Memory-Datei auswählen",
                     on_change=lambda event: self._render_selected_pdf(event.value),
                 ).classes("w-full")
-                self.pdf_summary_label = ui.label("Noch keine PDF gechunked.")
+                self.pdf_summary_label = ui.label("Noch keine Memory-Datei indexiert.")
                 self.chunk_container = ui.column().classes("w-full gap-2")
 
         ui.timer(1.0, self.refresh)
@@ -100,7 +100,7 @@ class WatchdogGUI:
         self.queue_table.rows = snapshot["pending_tasks"]
         self.queue_table.update()
 
-        pdf_paths = sorted(snapshot["pdf_chunks"], key=str.lower)
+        pdf_paths = sorted(snapshot["memory_files"], key=str.lower)
         if pdf_paths != self._known_pdf_paths:
             selected_path = self.pdf_select.value
             self._known_pdf_paths = pdf_paths
@@ -113,7 +113,7 @@ class WatchdogGUI:
             self._render_selected_pdf(self.pdf_select.value)
 
     def _render_selected_pdf(self, pdf_path: str | None) -> None:
-        """Zeigt alle flüchtigen Chunks der ausgewählten PDF an.
+        """Zeigt die persistent indexierten Chunks der ausgewählten Datei an.
 
         Args:
             pdf_path: Vollständiger Pfad der ausgewählten PDF.
@@ -123,15 +123,21 @@ class WatchdogGUI:
         """
         self.chunk_container.clear()
         if not pdf_path:
-            self.pdf_summary_label.text = "Noch keine PDF gechunked."
+            self.pdf_summary_label.text = "Noch keine Memory-Datei indexiert."
             return
-        pdf_data = self.watcher.status_snapshot()["pdf_chunks"].get(pdf_path)
+        pdf_data = self.watcher.status_snapshot()["memory_files"].get(pdf_path)
         if not pdf_data:
-            self.pdf_summary_label.text = "Für diese PDF sind keine Chunks mehr verfügbar."
+            self.pdf_summary_label.text = "Für diese Datei ist kein Indexbericht verfügbar."
             return
         chunks = pdf_data["chunks"]
-        chunked_at = datetime.fromtimestamp(pdf_data["chunked_at"]).strftime("%d.%m.%Y %H:%M:%S")
-        self.pdf_summary_label.text = f"{len(chunks)} Chunks, erzeugt am {chunked_at}"
+        indexed_at = datetime.fromtimestamp(pdf_data["indexed_at"]).strftime("%d.%m.%Y %H:%M:%S")
+        self.pdf_summary_label.text = (
+            f"Status: {pdf_data['status']} · Index: {pdf_data['index_name']} · "
+            f"{len(chunks)} Chunks · {pdf_data['chunk_size']}/{pdf_data['chunk_overlap']} Tokens · "
+            f"Qdrant: {pdf_data.get('qdrant_status', 'unbekannt')} · "
+            f"BM25: {pdf_data.get('bm25_status', 'unbekannt')} · "
+            f"{pdf_data['embedding_model']} · {indexed_at}"
+        )
         with self.chunk_container:
             for chunk_number, chunk in enumerate(chunks, start=1):
                 with ui.expansion(f"Chunk {chunk_number}", icon="article").classes("w-full"):

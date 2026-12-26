@@ -31,7 +31,7 @@ from email_classifier.scripts.sort_emails import (
     find_student_folder,
 )
 from mcp_university.retrieval.index import SearchIndex, get_model
-from mcp_university.utils.memory import resolve_memory_index_names
+from mcp_university.utils.memory import normalize_memory_class_paths, resolve_memory_index_names
 from mcp_university.utils.outlook import create_outlook_draft
 from email_classifier.report_mixin import ReportMixin
 from mcp_university.utils.process_trace import ProcessTrace
@@ -118,7 +118,9 @@ class EmailController(ReportMixin):
         if memory_config_path.exists():
             with open(memory_config_path, "r", encoding="utf-8") as f:
                 memory_config = yaml.safe_load(f)
-                self.memory_paths = memory_config.get("class_paths", {})
+                self.memory_paths = normalize_memory_class_paths(
+                    memory_config.get("class_paths", {})
+                )
                 self.class_to_memory_index = resolve_memory_index_names(
                     self.memory_paths
                 )
@@ -363,7 +365,11 @@ ANTWORTE NUR MIT DEN 3 FRAGEN, EINE PRO ZEILE, OHNE NUMMERIERUNG."""
                 f"Durchsuche Vektordatenbank für Klasse {email_class}: "
                 f"Index={index_name}, Pfad={index_dir}, Anfragen={len(retrieval_queries)}"
             )
-            index = SearchIndex(location=index_dir)
+            index = SearchIndex(
+                location=index_dir,
+                embedding_model_name=self.config.embeddings.model,
+                use_qmd=False,
+            )
             all_results = []
             search_reports = []
             for query in retrieval_queries:

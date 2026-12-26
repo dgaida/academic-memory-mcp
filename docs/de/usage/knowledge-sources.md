@@ -107,15 +107,15 @@ Empfehlung: beide lokalen Quellen verwenden. Für kleine, klar strukturierte Reg
 mcp-uni watch
 ```
 
-Für eine lokale Live-Ansicht der Warteschlange, der aktuellen Aufgabe und der in diesem Lauf erzeugten PDF-Chunks starten Sie den Watchdog mit NiceGUI:
+Für eine lokale Live-Ansicht der Warteschlange, der aktuellen Aufgabe und der persistent indexierten Memory-Chunks starten Sie den Watchdog mit NiceGUI:
 
 ```bash
 mcp-uni watch --gui
 ```
 
-Die Oberfläche ist standardmäßig unter `http://127.0.0.1:8088` erreichbar. Mit `--host`, `--port` und `--no-open-browser` lassen sich Bind-Adresse, Port und automatisches Öffnen des Browsers steuern. Sie zeigt sowohl rekursive Zusammenfassungsaufgaben als auch OKF-Neuerzeugungen. PDF-Chunks werden nur für PDFs aus konfigurierten `Memory`-Ordnern angezeigt, die seit dem Start des aktuellen Watchdog-Prozesses verarbeitet wurden. Die Chunk-Texte verbleiben ausschließlich im Arbeitsspeicher und werden beim Beenden verworfen; sie werden weder in der persistenten Watchdog-Queue noch in einer separaten Datei gespeichert.
+Die Oberfläche ist standardmäßig unter `http://127.0.0.1:8088` erreichbar. Mit `--host`, `--port` und `--no-open-browser` lassen sich Bind-Adresse, Port und automatisches Öffnen des Browsers steuern. Sie zeigt rekursive Zusammenfassungsaufgaben, Memory-Indexierungen und OKF-Neuerzeugungen. Für seit dem Start verarbeitete Memory-Dateien zeigt sie genau die Chunks, die unter `data/memory/<Indexname>/` in Qdrant und BM25 gespeichert wurden, einschließlich Modell, Chunkgröße, Overlap, Zielindex und Status. Die GUI erzeugt keine separaten Vorschau-Chunks.
 
-Der bestehende Watchdog überwacht zusätzlich alle eindeutigen Memory-Ordner aus `classifier_memory_paths.yaml`. Bei PDF-Änderungen wird nach einer kurzen Debounce-Zeit das betroffene OKF-Bundle vollständig neu erzeugt. Eine vollständige Neuerzeugung ist beabsichtigt, weil die aktuelle OKF-Pipeline keine verlässliche inkrementelle Löschung und Aktualisierung einzelner Artefakte unterstützt.
+Der Watchdog überwacht alle eindeutigen Memory-Ordner aus `classifier_memory_paths.yaml`. Neue und geänderte unterstützte Dateien ersetzen ihre bisherigen Chunks im klassenspezifischen Memory-Index; Löschungen entfernen sie. Bei PDF-Änderungen wird zusätzlich nach einer kurzen Debounce-Zeit das betroffene OKF-Bundle vollständig neu erzeugt. Eine vollständige OKF-Neuerzeugung ist beabsichtigt, weil die aktuelle OKF-Pipeline keine verlässliche inkrementelle Löschung und Aktualisierung einzelner Artefakte unterstützt.
 
 Beim Start meldet der Watchdog grob die Anzahl der überwachten Ordner, Memory-Ordner und bereits vorhandenen OKF-Bundles. Weitere Meldungen zeigen erkannte Änderungen, Start, Erfolg oder Fehler einer Aktualisierung.
 

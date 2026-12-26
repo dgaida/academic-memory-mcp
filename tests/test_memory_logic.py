@@ -1,6 +1,6 @@
 """Tests for test_memory_logic.py."""
 import unittest
-from mcp_university.utils.memory import resolve_memory_index_names
+from mcp_university.utils.memory import normalize_memory_class_paths, resolve_memory_index_names
 
 class TestMemoryLogic(unittest.TestCase):
     """Test class."""
@@ -38,6 +38,19 @@ class TestMemoryLogic(unittest.TestCase):
         mapping = resolve_memory_index_names(class_paths)
         self.assertEqual(mapping["A"], "A")
         self.assertEqual(mapping["B"], "B")
+
+    def test_memory_and_okf_paths_share_index(self) -> None:
+        """Tests that Memory and adjacent OKF notation resolve identically."""
+        class_paths = {
+            "PAV_A": "D:/TH_Koeln/PAV/Memory",
+            "PAV_B": "D:/TH_Koeln/PAV/okf",
+        }
+
+        normalized_paths = normalize_memory_class_paths(class_paths)
+        mapping = resolve_memory_index_names(class_paths)
+
+        self.assertEqual(normalized_paths["PAV_A"], normalized_paths["PAV_B"])
+        self.assertEqual(mapping, {"PAV_A": "PAV", "PAV_B": "PAV"})
 
     def test_resolve_memory_index_names_exception(self) -> None:
         """Tests that resolve_memory_index_names handles Path conversion exceptions.
