@@ -107,6 +107,14 @@ class Crawler:
                     logger.debug(f"Skipping excluded directory: {entry.name}")
                     continue
 
+                # Ein OKF-Bundle neben dem Memory-Ordner gehört zur E-Mailklasse,
+                # wird aber nicht als eigener Ordner zusammengefasst.
+                if self._is_email_class_okf_directory(dir_path, entry.name):
+                    logger.info(
+                        f"Skipping OKF directory in email class root: {entry_path}"
+                    )
+                    continue
+
                 # Skip Inbox and SentItems if they were already handled as a conversation
                 if entry.name in ["Inbox", "SentItems"] and conv_summary is not None:
                     continue
@@ -367,6 +375,22 @@ class Crawler:
         Speichert die Zusammenfassung im Elternverzeichnis als .{name}_summary.md.
         """
         return dir_path.parent / f".{dir_path.name}_summary.md"
+
+    @staticmethod
+    def _is_email_class_okf_directory(dir_path: Path, directory_name: str) -> bool:
+        """Prüft, ob ein OKF-Ordner im Hauptverzeichnis einer E-Mailklasse liegt.
+
+        Args:
+            dir_path (Path): Aktuell verarbeiteter übergeordneter Ordner.
+            directory_name (str): Name des zu prüfenden Unterordners.
+
+        Returns:
+            bool: True, wenn neben dem Unterordner ein ``Memory``-Ordner liegt.
+        """
+        return (
+            directory_name.casefold() == "okf"
+            and (dir_path / "Memory").is_dir()
+        )
 
     def _save_summary_to_file(self, dir_path: Path, summary: str, parent_id: Optional[int] = None) -> None:
         """Speichert die Ordner-Zusammenfassung als versteckte Markdown-Datei im Elternverzeichnis.

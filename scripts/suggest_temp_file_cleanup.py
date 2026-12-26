@@ -302,6 +302,13 @@ def _find_folder_candidates(
                     reason="Kleine unbenannte HTML-Anlage",
                 ),
             )
+        elif _is_okf_summary_in_email_class(file_path, folder_path):
+            candidates.append(
+                DeletionCandidate(
+                    path=file_path,
+                    reason="OKF-Ordner-Zusammenfassung neben Memory und okf",
+                ),
+            )
         elif _is_orphaned_folder_summary(file_path, folder_path):
             candidates.append(
                 DeletionCandidate(
@@ -318,6 +325,23 @@ def _find_folder_candidates(
             )
 
     return candidates
+
+
+def _is_okf_summary_in_email_class(path: Path, folder_path: Path) -> bool:
+    """Prüft eine überflüssige ``.okf_summary.md`` im E-Mailklassen-Hauptordner.
+
+    Args:
+        path (Path): Zu prüfende Datei.
+        folder_path (Path): Ordner, in dem die Datei liegt.
+
+    Returns:
+        bool: True, wenn ``Memory`` und ``okf`` als Geschwisterordner existieren.
+    """
+    return (
+        path.name.casefold() == ".okf_summary.md"
+        and (folder_path / "Memory").is_dir()
+        and (folder_path / "okf").is_dir()
+    )
 
 
 def _has_latex_temp_suffix(path: Path) -> bool:

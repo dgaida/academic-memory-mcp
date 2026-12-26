@@ -70,6 +70,30 @@ def test_subfolder_summary_location(tmp_path, mock_components):
     # Check that relative path was passed
     summarizer.summarize_folder.assert_called_with(str(Path("my_root/my_sub")), ["file summary"])
 
+
+def test_okf_directory_is_skipped_next_to_memory_in_email_class_root(tmp_path, mock_components):
+    """Erzeugt keine Zusammenfassung für OKF neben dem Memory-Ordner.
+
+    Args:
+        tmp_path (Path): Temporärer Testordner.
+        mock_components: Gemockte Crawler-Komponenten.
+
+    Returns:
+        None: Der Test prüft, dass der OKF-Ordner übersprungen wird.
+    """
+    config, store, parser, summarizer, index = mock_components
+    class_root = tmp_path / "EmailClass"
+    (class_root / "Memory").mkdir(parents=True)
+    okf_dir = class_root / "okf"
+    okf_dir.mkdir()
+    (okf_dir / "content.txt").write_text("content")
+
+    crawler = Crawler(config, store, parser, summarizer, index)
+    crawler._process_directory(class_root)
+
+    assert not (class_root / ".okf_summary.md").exists()
+    assert all(call.args[0] != str(Path("EmailClass/okf")) for call in summarizer.summarize_folder.call_args_list)
+
 def test_recursive_path_building(tmp_path, mock_components):
     """Test function docstring."""
     config, store, parser, summarizer, index = mock_components

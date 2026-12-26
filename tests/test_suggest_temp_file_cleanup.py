@@ -76,6 +76,47 @@ def test_orphaned_folder_summary_file_is_found_recursively(tmp_path: Path) -> No
     assert orphaned_summary in [candidate.path for candidate in candidates]
 
 
+def test_okf_summary_next_to_memory_and_okf_is_deleted(tmp_path: Path) -> None:
+    """Prüft die Bereinigung der OKF-Zusammenfassung einer E-Mailklasse.
+
+    Args:
+        tmp_path (Path): Temporärer Testordner.
+
+    Returns:
+        None: Der Test prüft den Löschvorschlag und die Löschung.
+    """
+    (tmp_path / "Memory").mkdir()
+    (tmp_path / "okf").mkdir()
+    okf_summary = tmp_path / ".okf_summary.md"
+    okf_summary.write_text("x", encoding="utf-8")
+
+    candidates, _ = scan_roots([tmp_path], age_months=4, unnamed_attachment_kb=10)
+
+    assert okf_summary in [candidate.path for candidate in candidates]
+    okf_candidates = [candidate for candidate in candidates if candidate.path == okf_summary]
+    deleted_count, error_count = delete_candidates(okf_candidates, set())
+    assert (deleted_count, error_count) == (1, 0)
+    assert not okf_summary.exists()
+
+
+def test_okf_summary_without_memory_is_kept(tmp_path: Path) -> None:
+    """Prüft, dass eine OKF-Zusammenfassung außerhalb einer E-Mailklasse bleibt.
+
+    Args:
+        tmp_path (Path): Temporärer Testordner.
+
+    Returns:
+        None: Der Test prüft, dass kein Löschvorschlag entsteht.
+    """
+    (tmp_path / "okf").mkdir()
+    okf_summary = tmp_path / ".okf_summary.md"
+    okf_summary.write_text("x", encoding="utf-8")
+
+    candidates, _ = scan_roots([tmp_path], age_months=4, unnamed_attachment_kb=10)
+
+    assert okf_summary not in [candidate.path for candidate in candidates]
+
+
 def test_extracted_email_markdown_with_msg_is_deleted(tmp_path: Path) -> None:
     """Prüft, dass extrahierte Mail-Markdowns bei vorhandener MSG vorgeschlagen werden.
 
