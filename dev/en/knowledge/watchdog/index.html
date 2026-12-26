@@ -1725,7 +1725,10 @@ can then be detected by <code>suggest_temp_file_cleanup</code>.</p>
 <code>.SentItems_summary.md</code> include matching messages from the configured training
 and test folders in addition to messages still present in the archive. Only
 messages whose mail date is no more than 365 days old are included. The
-Watchdog logs the search and the number of matching messages found and included.</p>
+Watchdog logs the search and the number of matching messages found and included.
+Matching is based on mail addresses: <code>Inbox</code> uses the sender, while <code>SentItems</code>
+uses direct recipients (<code>To</code> and <code>Cc</code>). A JSON address index is maintained next
+to each dataset class folder for every dataset, class, and mail folder.</p>
 <h2 id="what-does-the-gui-display">What does the GUI display?<a class="headerlink" href="#what-does-the-gui-display" title="Permanent link">¶</a></h2>
 <p>The GUI displays only successful persistent indexing results:</p>
 <ul>

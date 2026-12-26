@@ -1724,7 +1724,11 @@ leere ältere Semesterordner durch <code>suggest_temp_file_cleanup</code> erkann
 berücksichtigen neben den Mails im Archiv auch passende Mails aus den
 konfigurierten Trainings- und Testordnern. Dabei werden nur Mails berücksichtigt,
 deren Maildatum höchstens 365 Tage zurückliegt. Der Watchdog protokolliert die
-Suche sowie die Anzahl der gefundenen und berücksichtigten Mails.</p>
+Suche sowie die Anzahl der gefundenen und berücksichtigten Mails.
+Die Zuordnung erfolgt über Mailadressen: Bei <code>Inbox</code> wird der Absender, bei
+<code>SentItems</code> werden die direkten Empfänger (<code>To</code> und <code>Cc</code>) verwendet. Pro
+Dataset, Klasse und Mailordner wird dafür ein JSON-Adressindex neben dem
+Klassenordner gepflegt.</p>
 <h2 id="was-zeigt-die-gui">Was zeigt die GUI?<a class="headerlink" href="#was-zeigt-die-gui" title="Permanent link">¶</a></h2>
 <p>Die GUI zeigt ausschließlich Ergebnisse erfolgreicher persistenter Indexoperationen:</p>
 <ul>
