@@ -5,6 +5,10 @@ from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 import pytest
 
+from mcp_university.utils.email_archive_markdown_search import (
+    EmailArchiveMarkdownSearch,
+    EmailArchiveOllamaResearch,
+)
 from scripts.email_class_gui_nicegui import (
     parse_appointments,
     extract_email,
@@ -30,12 +34,54 @@ from scripts.email_class_gui_nicegui import (
     get_grading_subprocess_environment,
     update_config_field,
     is_valid_grading_config_value,
+    get_selectable_email_classes,
     switch_grading_config_task,
 )
-from mcp_university.utils.email_archive_markdown_search import (
-    EmailArchiveMarkdownSearch,
-    EmailArchiveOllamaResearch,
-)
+
+
+def test_selectable_email_classes_use_current_model_labels() -> None:
+    """Blendet historische Index- und Konfigurationsklassen aus.
+
+    Returns:
+        None.
+    """
+    classifier = MagicMock()
+    classifier.label_encoder.classes_ = ["PraxisProjekt", "BachelorThesis"]
+
+    with patch(
+        "scripts.email_class_gui_nicegui.GUITools.classifier",
+        return_value=classifier,
+    ), patch(
+        "scripts.email_class_gui_nicegui.GUITools.engine"
+    ) as engine_mock:
+        classes = get_selectable_email_classes()
+
+    assert classes == ["BachelorThesis", "PraxisProjekt"]
+    engine_mock.assert_not_called()
+
+
+def test_selectable_email_classes_fall_back_to_configured_paths() -> None:
+    """Verwendet ohne geladenes Modell nur aktuell konfigurierte Klassen.
+
+    Returns:
+        None.
+    """
+    engine = MagicMock()
+    engine._get_cached_class_paths.return_value = {
+        "PraxisProjekt": Path("D:/Praxis"),
+        "BachelorThesis": Path("D:/Bachelor"),
+    }
+
+    with patch(
+        "scripts.email_class_gui_nicegui.GUITools.classifier",
+        return_value=None,
+    ), patch(
+        "scripts.email_class_gui_nicegui.GUITools.engine",
+        return_value=engine,
+    ):
+        classes = get_selectable_email_classes()
+
+    assert classes == ["BachelorThesis", "PraxisProjekt"]
 
 
 @pytest.mark.asyncio

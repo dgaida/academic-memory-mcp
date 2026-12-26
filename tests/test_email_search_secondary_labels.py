@@ -30,6 +30,13 @@ def test_secondary_label_matches_class_search(tmp_path: Path) -> None:
     )
     mail_path = primary_path / "20261226_120000 - Zwei Themen.msg"
     mail_path.write_text("mail", encoding="utf-8")
+    stale_path = (
+        tmp_path
+        / "old_archive"
+        / "BachelorThesisOld"
+        / "Inbox"
+        / mail_path.name
+    )
     fake_config = SimpleNamespace(
         config_dir=config_dir,
         data_dir=tmp_path / "data",
@@ -44,8 +51,8 @@ def test_secondary_label_matches_class_search(tmp_path: Path) -> None:
         engine = EmailSearchEngine(cache_file=tmp_path / "data" / "cache.json")
         engine.index = [
             {
-                "path": str(mail_path),
-                "email_class": "BachelorThesis",
+                "path": str(stale_path),
+                "email_class": "BachelorThesisOld",
                 "folder": "Inbox",
                 "date": "2026-12-26T12:00:00",
                 "from": "student@example.org",
@@ -79,8 +86,12 @@ def test_secondary_label_matches_class_search(tmp_path: Path) -> None:
     assert sent == []
     assert len(inbox) == 1
     assert inbox[0]["class_match_type"] == "secondary"
+    assert inbox[0]["path"] == str(mail_path)
+    assert inbox[0]["indexed_path"] == str(stale_path)
+    assert inbox[0]["email_class"] == "BachelorThesis"
     assert addresses == [
         {"email": "student@example.org", "name": "Student", "count": 1}
     ]
     assert person_sent == []
     assert len(person_inbox) == 1
+    assert person_inbox[0]["path"] == str(mail_path)

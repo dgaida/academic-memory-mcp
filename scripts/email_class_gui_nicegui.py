@@ -302,6 +302,27 @@ class GUITools:
         return cls._classifier
 
 
+def get_selectable_email_classes() -> List[str]:
+    """Liefert ausschließlich aktuell verwendbare Klassifikator-Klassen.
+
+    Ein geladenes Modell ist die maßgebliche Quelle, damit aus Suchindex oder
+    Archivkonfiguration stammende historische Klassen nicht im Dropdown
+    erscheinen. Ist kein Modell verfügbar, werden die aktuell konfigurierten
+    Klassenpfade als Fallback verwendet.
+
+    Returns:
+        List[str]: Alphabetisch sortierte aktuelle Klassenlabels.
+    """
+    classifier = GUITools.classifier()
+    label_encoder = getattr(classifier, "label_encoder", None)
+    model_classes = getattr(label_encoder, "classes_", None)
+    if model_classes is not None and len(model_classes) > 0:
+        return sorted({str(class_name) for class_name in model_classes})
+
+    configured_classes = GUITools.engine()._get_cached_class_paths()
+    return sorted(configured_classes)
+
+
 def safe_notify(message: str, type: str = 'info', position: str = 'bottom-right') -> None:
     """Zeigt eine Benachrichtigung an, falls ein aktiver NiceGUI-Client-Kontext vorhanden ist.
 
@@ -1727,7 +1748,7 @@ class EmailClassApp:
                     ui.label('Klassen, Schnellsuche, Termine & automatische Steckbriefe').classes('text-xs text-slate-300')
 
             with ui.row().classes('items-center gap-4'):
-                email_classes = GUITools.engine().get_email_classes()
+                email_classes = get_selectable_email_classes()
                 self.class_select = ui.select(
                     options=email_classes,
                     label='E-Mail-Klasse wählen',

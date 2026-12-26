@@ -20,6 +20,7 @@ from email_classifier.analysis import (
 from email_classifier.engine import EmailClassifier, resolve_model_path
 from mcp_university.config import get_config
 from mcp_university.utils.email_label_manifest import EmailLabelManifest
+from mcp_university.utils.email_search import EmailSearchEngine
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,77 @@ def open_email_file(file_path: str) -> None:
         subprocess.run(["open", str(resolved_path)], check=False)
     else:
         subprocess.run(["xdg-open", str(resolved_path)], check=False)
+
+
+def open_email_in_explorer(file_path: str) -> None:
+    """Öffnet den Dateimanager und markiert nach Möglichkeit die E-Mail-Datei.
+
+    Args:
+        file_path: Absoluter Pfad zur E-Mail-Datei.
+
+    Returns:
+        None.
+    """
+    resolved_path = Path(file_path)
+    if not resolved_path.exists():
+        ui.notify(f"Datei nicht gefunden: {resolved_path}", type="negative")
+        return
+    if platform.system() == "Windows":
+        subprocess.run(
+            ["explorer", "/select,", str(resolved_path.resolve())],
+            check=False,
+        )
+    elif platform.system() == "Darwin":
+        subprocess.run(["open", "-R", str(resolved_path.resolve())], check=False)
+    else:
+        subprocess.run(["xdg-open", str(resolved_path.resolve().parent)], check=False)
+
+
+def select_initial_secondary_label(
+    predicted_label: str | None,
+    existing_secondary_label: str | None,
+    available_labels: list[str],
+) -> str | None:
+    """Bestimmt die Vorauswahl im Zweitlabel-Dialog.
+
+    Die Klassifikatorvorhersage hat Vorrang. Ist sie nicht als Zweitlabel
+    zulässig, wird ein bereits gespeichertes Zweitlabel beibehalten.
+
+    Args:
+        predicted_label: Vom Klassifikator vorhergesagte Klasse.
+        existing_secondary_label: Bereits im Manifest gespeichertes Zweitlabel.
+        available_labels: Als Zweitlabel zulässige Klassen.
+
+    Returns:
+        Vorausgewähltes Zweitlabel oder ``None``.
+    """
+    if predicted_label in available_labels:
+        return predicted_label
+    if existing_secondary_label in available_labels:
+        return existing_secondary_label
+    return None
+
+
+def build_analysis_table_row(
+    row: dict[str, Any],
+    label_manifest: EmailLabelManifest,
+) -> dict[str, Any]:
+    """Ergänzt eine Analysezeile um Anzeige- und Zweitlabelwerte.
+
+    Args:
+        row: Rohzeile aus der Datensatzauswertung.
+        label_manifest: Manifest mit den manuell bestätigten Zweitlabels.
+
+    Returns:
+        Für die NiceGUI-Tabelle aufbereitete Zeile. Ohne Zweitlabel ist das
+        Feld ``secondary_label`` eine leere Zeichenkette.
+    """
+    return {
+        **row,
+        "secondary_label": label_manifest.get_secondary_label(row["file_path"]) or "",
+        "confidence_display": f"{row['confidence']:.2%}",
+        "result": "Richtig" if row["correct"] else "Falsch",
+    }
 
 
 def move_test_email_to_training(
@@ -239,6 +311,7 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
         None.
     """
     label_manifest = EmailLabelManifest()
+    email_search_engine = EmailSearchEngine()
     state: dict[str, Any] = {
         "evaluation": None,
         "selected_file_path": None,
@@ -282,6 +355,7 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
                     {"name": "file_name", "label": "Datei", "field": "file_name", "align": "left", "sortable": True},
                     {"name": "actual_class", "label": "Tatsächlich", "field": "actual_class", "sortable": True},
                     {"name": "predicted_class", "label": "Vorhergesagt", "field": "predicted_class", "sortable": True},
+                    {"name": "secondary_label", "label": "Zweitlabel", "field": "secondary_label", "sortable": True},
                     {"name": "confidence_display", "label": "Konfidenz", "field": "confidence_display", "sortable": True},
                     {"name": "result", "label": "Ergebnis", "field": "result", "sortable": True},
                 ],
@@ -291,6 +365,10 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
             ).classes("w-full").props("dense flat bordered")
             with ui.row().classes("w-full"):
                 detail_label = ui.label("Zeile auswählen, um Details zu sehen.").classes("text-subtitle1")
+                explorer_button = ui.button(
+                    "Im Explorer öffnen",
+                    icon="folder_open",
+                ).set_visibility(False)
                 open_button = ui.button("In Outlook öffnen", icon="open_in_new").set_visibility(False)
                 move_button = ui.button(
                     "In Trainingsdatensatz verschieben",
@@ -370,11 +448,7 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
             return
         selected_class = class_filter.value
         filtered_rows = [
-            {
-                **row,
-                "confidence_display": f"{row['confidence']:.2%}",
-                "result": "Richtig" if row["correct"] else "Falsch",
-            }
+            build_analysis_table_row(row, label_manifest)
             for row in evaluation.rows
             if (not errors_only.value or not row["correct"])
             and (selected_class == "Alle Klassen" or row["actual_class"] == selected_class)
@@ -389,6 +463,7 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
             return
         detail_label.text = f"{row['file_name']}: {row['actual_class']} → {row['predicted_class']}"
         detail_text.value = row["text"]
+        explorer_button.set_visibility(True)
         open_button.set_visibility(True)
         state["selected_file_path"] = row["file_path"]
         state["selected_row"] = row
@@ -418,6 +493,7 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
             ]
         state["selected_file_path"] = None
         state["selected_row"] = None
+        explorer_button.set_visibility(False)
         open_button.set_visibility(False)
         move_button.set_visibility(False)
         relabel_button.set_visibility(False)
@@ -497,6 +573,12 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
                 row["actual_class"],
                 "train",
             )
+            await run.io_bound(
+                email_search_engine.relocate_indexed_email,
+                row["file_path"],
+                destination_path,
+                row["actual_class"],
+            )
             move_dialog.close()
             remove_row_after_move(row["file_path"])
             detail_label.text = f"Verschoben nach {destination_path}"
@@ -552,12 +634,19 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
         if not isinstance(row, dict) or evaluation is None:
             ui.notify("Bitte zuerst eine E-Mail auswählen.", type="warning")
             return
-        secondary_label_select.options = [
+        available_secondary_labels = [
             class_name
             for class_name in sorted(evaluation.class_names)
             if class_name != row["actual_class"]
         ]
-        secondary_label_select.value = label_manifest.get_secondary_label(row["file_path"])
+        secondary_label_select.options = available_secondary_labels
+        predicted_label = row.get("predicted_class")
+        existing_secondary_label = label_manifest.get_secondary_label(row["file_path"])
+        secondary_label_select.value = select_initial_secondary_label(
+            predicted_label,
+            existing_secondary_label,
+            available_secondary_labels,
+        )
         secondary_label_select.update()
         secondary_label_dialog_label.text = (
             f"Hauptlabel: {row['actual_class']} · Datei: {row['file_name']}"
@@ -588,6 +677,8 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
                 dataset_split,
             )
             secondary_label_dialog.close()
+            row["secondary_label"] = selected_label or ""
+            refresh_rows()
             detail_label.text = (
                 f"{row['file_name']}: {row['actual_class']}"
                 + (f" + {selected_label}" if selected_label else "")
@@ -628,6 +719,12 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
                 destination_path,
                 target_class,
                 "train" if evaluated_dataset_name == "Trainingsdatensatz" else "test",
+            )
+            await run.io_bound(
+                email_search_engine.relocate_indexed_email,
+                row["file_path"],
+                destination_path,
+                target_class,
             )
             relabel_dialog.close()
             remove_row_after_move(row["file_path"])
@@ -702,6 +799,7 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
             state["evaluated_dataset_name"] = selected_dataset_name
             state["selected_file_path"] = None
             state["selected_row"] = None
+            explorer_button.set_visibility(False)
             open_button.set_visibility(False)
             move_button.set_visibility(False)
             relabel_button.set_visibility(False)
@@ -798,6 +896,11 @@ def create_page(model_path: Path, dataset_paths: dict[str, Path]) -> None:
 
     analyze_button.on_click(lambda: analyze())
     refresh_button.on_click(refresh_evaluation)
+    explorer_button.on_click(
+        lambda: open_email_in_explorer(state["selected_file_path"])
+        if state["selected_file_path"]
+        else None
+    )
     open_button.on_click(
         lambda: open_email_file(state["selected_file_path"])
         if state["selected_file_path"]

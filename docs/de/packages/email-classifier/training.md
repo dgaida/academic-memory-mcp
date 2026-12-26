@@ -10,10 +10,14 @@ Das Manifest identifiziert eine E-Mail über einen SHA-256-Hash ihres unverände
 
 Zweitlabels können in zwei Arbeitsabläufen erfasst werden:
 
-- `classifier_analysis_gui.bat`: Wählen Sie eine E-Mail aus und verwenden Sie **Zweitlabel festlegen**. Das Label kann dort auch wieder entfernt werden.  
-- `process_sorted_mails.bat`: Im zweiten Tab **Detail & Verarbeitung** steht pro E-Mail das Feld **Optionales Zweitlabel** zur Verfügung. Gespeichert wird die Annotation erst nach erfolgreicher Archivierung.  
+- `classifier_analysis_gui.bat`: Wählen Sie eine E-Mail aus und verwenden Sie **Zweitlabel festlegen**. Das vom Klassifikator vorhergesagte Label ist vorausgewählt, sofern es sich von der Hauptklasse unterscheidet; das Label kann dort geändert oder wieder entfernt werden. Mit **Im Explorer öffnen** können Sie die ausgewählte Datei außerdem direkt im Dateimanager anzeigen.
+- `process_sorted_mails.bat`: Im zweiten Tab **Detail & Verarbeitung** steht pro E-Mail das Feld **Optionales Zweitlabel** zur Verfügung. Gespeichert wird die Annotation erst nach erfolgreicher Archivierung.
 
 Die klassenbasierte NiceGUI aus `email_class_nice_gui.bat` berücksichtigt sowohl die physische Hauptklasse als auch das Zweitlabel. Manifestbasierte Treffer werden in der Spalte **Zuordnung** als **Zweitlabel** gekennzeichnet. Dadurch erscheint eine Mail mit Hauptklasse `BachelorThesis` und Zweitlabel `PraxisProjekt` in beiden Klassenansichten, obwohl nur eine physische Datei existiert.
+
+Bei manifestbasierten Treffern sind `primary_label`, `direction` und `last_known_path` maßgeblich. Dadurch kann die GUI die physische Datei auch dann öffnen und anzeigen, wenn der Suchindex nach einer früheren Klassen- oder Pfadänderung noch einen veralteten Pfad enthält. Der Manifestpfad wird nur übernommen, wenn die dort angegebene Datei existiert.
+
+Der E-Mail-Suchindex gleicht bei interaktiven Zugriffen alle konfigurierten Archiv-, Trainings- und Testpfade mit dem Dateisystem ab. Ist ein indexierter Pfad verschwunden, wird die E-Mail anhand ihres unveränderten Dateinamens gesucht. Bei genau einer Fundstelle werden Pfad, Hauptklasse und Richtung ohne erneutes Parsen der Mail korrigiert. Bei mehreren gleichnamigen Dateien wird nur ein passender Manifestpfad automatisch übernommen; andernfalls wird wegen der Mehrdeutigkeit nicht geraten. Klassenänderungen und Train/Test-Verschiebungen in der Klassifikatoranalyse aktualisieren den Suchcache zusätzlich unmittelbar.
 
 Der Manifestpfad ist in `config/user.yaml` konfigurierbar und kann per Umgebungsvariable überschrieben werden:
 
@@ -26,6 +30,8 @@ $env:MCP_UNIVERSITY_EMAIL_LABEL_MANIFEST_PATH = "D:\Daten\email_label_manifest.j
 ```
 
 Das Manifest ist die manuell bestätigte Datenbasis für eine spätere Multilabel-Umstellung. Es verändert weder das aktuelle Training noch die Vorhersagen des Single-Label-Modells.
+
+Die Analysetabelle zeigt ein vorhandenes Zweitlabel direkt hinter der Spalte **Vorhergesagt** an. Für E-Mails ohne manuelles Zweitlabel bleibt die Zelle leer; Änderungen über **Zweitlabel festlegen** werden unmittelbar in der Tabelle sichtbar.
 
 ## Modell trainieren (`train.py`)
 

@@ -3,6 +3,7 @@
 import pytest
 import yaml
 import functools
+import json
 from pathlib import Path
 from datetime import datetime
 from unittest.mock import MagicMock, patch
@@ -362,6 +363,89 @@ def test_update_index_exception(mock_config: MagicMock, tmp_path: Path) -> None:
 
         engine = EmailSearchEngine(cache_file=cache_file)
         engine.update_index(force=True)
+
+
+def test_update_index_repairs_moved_email_without_reparsing(
+    mock_config: MagicMock,
+    tmp_path: Path,
+) -> None:
+    """Repariert einen veralteten Pfad über den eindeutigen Dateinamen.
+
+    Args:
+        mock_config: Gemockte Anwendungskonfiguration.
+        tmp_path: Temporäres Dateisystem.
+
+    Returns:
+        None.
+    """
+    new_path = tmp_path / "BA_KI_Divers" / "Inbox" / "mail.msg"
+    new_path.parent.mkdir(parents=True)
+    new_path.write_text("mail", encoding="utf-8")
+    old_path = tmp_path / "BA_KI" / "Inbox" / new_path.name
+    cache_file = mock_config.data_dir / "cache" / "test_cache.json"
+
+    with patch("mcp_university.utils.email_search.get_config", return_value=mock_config):
+        engine = EmailSearchEngine(cache_file=cache_file)
+        engine.index = [
+            {
+                "path": str(old_path),
+                "filename": old_path.name,
+                "email_class": "BA_KI",
+                "folder": "Inbox",
+                "subject": "Test",
+            }
+        ]
+        with patch.object(engine, "get_search_paths", return_value=[tmp_path]), patch.object(
+            engine,
+            "determine_email_class",
+            return_value="BA_KI_Divers",
+        ), patch.object(engine.mail_parser, "get_email_details") as parser_mock:
+            engine.update_index()
+
+    assert len(engine.index) == 1
+    assert engine.index[0]["path"] == str(new_path.absolute())
+    assert engine.index[0]["email_class"] == "BA_KI_Divers"
+    parser_mock.assert_not_called()
+
+
+def test_relocate_indexed_email_updates_cache_immediately(
+    mock_config: MagicMock,
+    tmp_path: Path,
+) -> None:
+    """Aktualisiert den Suchcache direkt nach einer GUI-Verschiebung.
+
+    Args:
+        mock_config: Gemockte Anwendungskonfiguration.
+        tmp_path: Temporäres Dateisystem.
+
+    Returns:
+        None.
+    """
+    old_path = tmp_path / "Test" / "OldClass" / "Inbox" / "mail.msg"
+    new_path = tmp_path / "Train" / "NewClass" / "Inbox" / "mail.msg"
+    cache_file = mock_config.data_dir / "cache" / "test_cache.json"
+
+    with patch("mcp_university.utils.email_search.get_config", return_value=mock_config):
+        engine = EmailSearchEngine(cache_file=cache_file)
+        engine.index = [
+            {
+                "path": str(old_path),
+                "filename": old_path.name,
+                "email_class": "OldClass",
+                "folder": "Inbox",
+            }
+        ]
+        changed = engine.relocate_indexed_email(
+            old_path,
+            new_path,
+            "NewClass",
+        )
+
+    assert changed is True
+    assert engine.index[0]["path"] == str(new_path.absolute())
+    assert engine.index[0]["email_class"] == "NewClass"
+    persisted_index = json.loads(cache_file.read_text(encoding="utf-8"))
+    assert persisted_index[0]["path"] == str(new_path.absolute())
         assert len(engine.index) == 0 # skipped due to Exception
 
 def test_get_suggestions_short_query(mock_config: MagicMock) -> None:

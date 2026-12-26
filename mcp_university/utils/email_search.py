@@ -220,7 +220,13 @@ class EmailSearchEngine:
         return list(set(paths))
 
     def update_index(self, force: bool = False) -> None:
-        """Durchsucht die Pfade und aktualisiert den Index.
+        """Gleicht den Index mit den konfigurierten E-Mail-Pfaden ab.
+
+        Neben neuen Dateien erkennt der Abgleich verschobene E-Mails anhand
+        ihres unveränderten Dateinamens. Vorhandene Metadaten bleiben dabei
+        erhalten; Pfad, Klasse und Richtung werden aktualisiert. Bei mehreren
+        gleichnamigen Fundstellen wird nur ein eindeutiger Manifestpfad
+        übernommen und andernfalls keine mehrdeutige Zuordnung geraten.
 
         Args:
             force (bool): Wenn True, wird der Index komplett neu aufgebaut.
@@ -231,52 +237,129 @@ class EmailSearchEngine:
         search_paths = self.get_search_paths()
         logger.info(f"Aktualisiere Index für Pfade: {search_paths}")
 
-        indexed_paths = {item["path"] for item in self.index} if not force else set()
-        new_index = self.index if not force else []
-        index_changed = force
-
+        discovered_paths: dict[str, Path] = {}
+        discovered_by_filename: dict[str, list[Path]] = {}
         for base_path in search_paths:
             for file_path in base_path.rglob("*"):
-                if file_path.suffix.lower() in [".msg", ".eml"]:
-                    path_str = str(file_path.absolute())
-                    if path_str in indexed_paths:
-                        continue
+                if file_path.suffix.lower() not in {".msg", ".eml"}:
+                    continue
+                absolute_path = file_path.absolute()
+                path_key = str(absolute_path).casefold()
+                discovered_paths[path_key] = absolute_path
+                discovered_by_filename.setdefault(file_path.name, []).append(
+                    absolute_path
+                )
 
-                    try:
-                        details = self.mail_parser.get_email_details(file_path)
-                        # Sicherstellen, dass das Datum ein String ist für JSON
-                        date_val = details.get("date")
-                        if isinstance(date_val, datetime):
-                            date_str = date_val.isoformat()
-                        else:
-                            date_str = str(date_val)
+        new_index: List[Dict[str, Any]] = []
+        indexed_paths: Set[str] = set()
+        index_changed = force
 
-                        # Ordner bestimmen (Inbox oder SentItems)
-                        folder_type = "Inbox"
-                        parts_lower = [p.lower() for p in file_path.parts]
-                        sent_folder_names_lower = [
-                            "sentitems", "sent items", "gesendete elemente",
-                            "gesendete objekte", "sent"
-                        ]
-                        if any(sf in parts_lower for sf in sent_folder_names_lower):
-                            folder_type = "SentItems"
+        if not force:
+            for item in self.index:
+                old_path = Path(item["path"])
+                old_path_key = str(old_path.absolute()).casefold()
+                resolved_path = discovered_paths.get(old_path_key)
+                if resolved_path is None:
+                    manifest_entry = self.label_manifest.get_entry(old_path)
+                    manifest_path_value = (
+                        manifest_entry.get("last_known_path")
+                        if manifest_entry
+                        else None
+                    )
+                    manifest_path = (
+                        Path(manifest_path_value).absolute()
+                        if isinstance(manifest_path_value, str)
+                        and manifest_path_value
+                        else None
+                    )
+                    candidates = discovered_by_filename.get(old_path.name, [])
+                    if manifest_path is not None and any(
+                        str(candidate).casefold() == str(manifest_path).casefold()
+                        for candidate in candidates
+                    ):
+                        resolved_path = manifest_path
+                    elif len(candidates) == 1:
+                        resolved_path = candidates[0]
+                    elif len(candidates) > 1:
+                        logger.warning(
+                            "Mehrdeutige neue Pfade für Indexeintrag %s: %s",
+                            old_path,
+                            candidates,
+                        )
 
-                        email_class = self.determine_email_class(file_path)
-                        new_index.append({
-                            "subject": details.get("subject", ""),
-                            "from": details.get("from_email", ""),
-                            "from_name": details.get("from_name", ""),
-                            "to": details.get("to", []),
-                            "date": date_str,
-                            "path": path_str,
-                            "filename": file_path.name,
-                            "folder": folder_type,
-                            "email_class": email_class
-                        })
-                        indexed_paths.add(path_str)
-                        index_changed = True
-                    except Exception as e:
-                        logger.error(f"Fehler beim Indizieren von {file_path}: {e}")
+                if resolved_path is None:
+                    logger.warning(
+                        "Indexierter E-Mail-Pfad ist nicht mehr auffindbar: %s",
+                        old_path,
+                    )
+                    new_index.append(item)
+                    indexed_paths.add(old_path_key)
+                    continue
+
+                resolved_path_str = str(resolved_path)
+                resolved_path_key = resolved_path_str.casefold()
+                if resolved_path_key in indexed_paths:
+                    index_changed = True
+                    logger.info(
+                        "Doppelten Indexeintrag nach Pfadreparatur entfernt: %s",
+                        old_path,
+                    )
+                    continue
+                indexed_paths.add(resolved_path_key)
+                updated_class = self.determine_email_class(resolved_path)
+                updated_folder = self._determine_folder_type(resolved_path)
+                if (
+                    item.get("path") != resolved_path_str
+                    or item.get("email_class") != updated_class
+                    or item.get("folder") != updated_folder
+                ):
+                    logger.info(
+                        "E-Mail-Indexpfad aktualisiert: %s -> %s (%s)",
+                        old_path,
+                        resolved_path,
+                        updated_class,
+                    )
+                    item = {
+                        **item,
+                        "path": resolved_path_str,
+                        "filename": resolved_path.name,
+                        "folder": updated_folder,
+                        "email_class": updated_class,
+                    }
+                    index_changed = True
+                new_index.append(item)
+
+        for file_path in discovered_paths.values():
+            path_str = str(file_path)
+            path_key = path_str.casefold()
+            if path_key in indexed_paths:
+                continue
+
+            try:
+                details = self.mail_parser.get_email_details(file_path)
+                # Sicherstellen, dass das Datum ein String ist für JSON
+                date_val = details.get("date")
+                if isinstance(date_val, datetime):
+                    date_str = date_val.isoformat()
+                else:
+                    date_str = str(date_val)
+
+                email_class = self.determine_email_class(file_path)
+                new_index.append({
+                    "subject": details.get("subject", ""),
+                    "from": details.get("from_email", ""),
+                    "from_name": details.get("from_name", ""),
+                    "to": details.get("to", []),
+                    "date": date_str,
+                    "path": path_str,
+                    "filename": file_path.name,
+                    "folder": self._determine_folder_type(file_path),
+                    "email_class": email_class
+                })
+                indexed_paths.add(path_key)
+                index_changed = True
+            except Exception as e:
+                logger.error(f"Fehler beim Indizieren von {file_path}: {e}")
 
         self.index = new_index
         if index_changed:
@@ -290,6 +373,59 @@ class EmailSearchEngine:
             self._build_recent_emails_cache()
         else:
             logger.debug("Index unverändert; Cache-Dateien bleiben bestehen.")
+
+    @staticmethod
+    def _determine_folder_type(file_path: Path) -> str:
+        """Bestimmt die Mailrichtung aus den Verzeichnisnamen eines Pfads.
+
+        Args:
+            file_path: Physischer Pfad einer E-Mail.
+
+        Returns:
+            ``SentItems`` für bekannte Gesendet-Ordner, sonst ``Inbox``.
+        """
+        parts_lower = {part.lower() for part in file_path.parts}
+        sent_folder_names = {
+            "sentitems",
+            "sent items",
+            "gesendete elemente",
+            "gesendete objekte",
+            "sent",
+        }
+        return "SentItems" if parts_lower & sent_folder_names else "Inbox"
+
+    def relocate_indexed_email(
+        self,
+        old_file_path: str | Path,
+        new_file_path: str | Path,
+        email_class: Optional[str] = None,
+    ) -> bool:
+        """Aktualisiert einen bekannten Indexeintrag unmittelbar nach Verschiebung.
+
+        Args:
+            old_file_path: Bisheriger physischer Pfad.
+            new_file_path: Neuer physischer Pfad.
+            email_class: Optional bereits bekannte neue Hauptklasse.
+
+        Returns:
+            ``True``, wenn mindestens ein Eintrag aktualisiert wurde.
+        """
+        old_path_key = str(Path(old_file_path).absolute()).casefold()
+        new_path = Path(new_file_path).absolute()
+        changed = False
+        for item in self.index:
+            if str(Path(item["path"]).absolute()).casefold() != old_path_key:
+                continue
+            item["path"] = str(new_path)
+            item["filename"] = new_path.name
+            item["folder"] = self._determine_folder_type(new_path)
+            item["email_class"] = email_class or self.determine_email_class(new_path)
+            changed = True
+        if changed:
+            self._save_cache()
+            self._build_recent_emails_cache()
+            logger.info("E-Mail-Index unmittelbar aktualisiert: %s -> %s", old_file_path, new_path)
+        return changed
 
     def _ensure_index_current(self) -> None:
         """Aktualisiert den Index inkrementell vor interaktiven Lesezugriffen.
@@ -443,12 +579,41 @@ class EmailSearchEngine:
             ``True``, wenn Primär- oder Zweitlabel übereinstimmt.
         """
         requested_class = self._canonicalize_email_class(email_class)
-        item_class = item.get("email_class")
+        indexed_path = item["path"]
+        manifest_entry = self.label_manifest.get_entry(indexed_path)
+        if manifest_entry:
+            manifest_path_value = manifest_entry.get("last_known_path")
+            if isinstance(manifest_path_value, str) and manifest_path_value:
+                manifest_path = Path(manifest_path_value)
+                if manifest_path.exists():
+                    if str(manifest_path) != indexed_path:
+                        item.setdefault("indexed_path", indexed_path)
+                        logger.info(
+                            "Ersetze veralteten E-Mail-Indexpfad durch Manifestpfad: %s -> %s",
+                            indexed_path,
+                            manifest_path,
+                        )
+                    item["path"] = str(manifest_path)
+                elif not Path(indexed_path).exists():
+                    logger.warning(
+                        "Weder Index- noch Manifestpfad der E-Mail existiert: %s | %s",
+                        indexed_path,
+                        manifest_path,
+                    )
+            manifest_direction = manifest_entry.get("direction")
+            if manifest_direction in {"Inbox", "SentItems"}:
+                item["folder"] = manifest_direction
+
+        item_class = manifest_entry.get("primary_label") if manifest_entry else None
+        if not item_class:
+            item_class = item.get("email_class")
         if not item_class:
             item_class = self.determine_email_class(Path(item["path"]))
         item_class = self._canonicalize_email_class(item_class)
         item["email_class"] = item_class
-        secondary_label = self.label_manifest.get_secondary_label(item["path"])
+        secondary_label = (
+            manifest_entry.get("secondary_label") if manifest_entry else None
+        )
         item["secondary_label"] = secondary_label or ""
         item.pop("class_match_type", None)
         if item_class == requested_class:

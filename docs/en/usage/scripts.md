@@ -42,6 +42,8 @@ python scripts/email_class_gui_nicegui.py
 
 The class-based view also considers manually confirmed secondary labels from `data/email_label_manifest.json`. These results physically remain in their primary class folder and are marked as **Secondary label** in the email tables. Secondary labels are maintained in the classifier analysis and in the second tab of the NiceGUI email-processing workflow; see [Training & Evaluation](../packages/email-classifier/training.md#manual-secondary-labels-in-preparation-for-multilabel-training) for details.
 
+The **Select email class** dropdown uses the class labels of the currently loaded classifier. Historical classes that only remain in an older search index or archive-path configuration are therefore no longer offered. The currently configured archive classes are used only as a fallback when no classifier can be loaded.
+
 ### Fix Email Folder Structure
 Migrates emails to the standard structure: `Semester/Lastname/Inbox|SentItems/`. This is particularly important for correct assignment within the system.
 ```bash
@@ -138,6 +140,12 @@ python scripts/summarize_lectures.py /path/to/lectures
 Builds the knowledge graph from extracted email summaries and other sources in `university.db`.
 ```bash
 python scripts/build_knowledge_graph.py
+```
+
+### Visualize OKF bundles
+Visualizes all configured `okf` directories that exist alongside a `Memory` directory as interactive HTML pages. The files are stored in `data/okf/`. On the first run, the official `reference-agent` is installed from the [OKF repository](https://github.com/open-knowledge-format/open-knowledge-format#visualize).
+```text
+visualize_all_okf.bat
 ```
 
 ---

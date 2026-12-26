@@ -10,10 +10,14 @@ The manifest identifies an email using a SHA-256 hash of its unchanged file name
 
 Secondary labels can be captured in two workflows:
 
-- `classifier_analysis_gui.bat`: Select an email and use **Set secondary label**. The label can also be removed there.  
-- `process_sorted_mails.bat`: The second **Detail & Processing** tab provides an **Optional secondary label** field for every email. The annotation is stored only after successful archiving.  
+- `classifier_analysis_gui.bat`: Select an email and use **Set secondary label**. The classifier's predicted label is preselected when it differs from the primary class; the label can be changed or removed there. **Open in Explorer** also reveals the selected file directly in the file manager.
+- `process_sorted_mails.bat`: The second **Detail & Processing** tab provides an **Optional secondary label** field for every email. The annotation is stored only after successful archiving.
 
 The class-based NiceGUI started by `email_class_nice_gui.bat` considers both the physical primary class and the secondary label. Manifest-based results are marked as **Secondary label** in the **Assignment** column. An email with primary class `BachelorThesis` and secondary label `PraxisProjekt` therefore appears in both class views although only one physical file exists.
+
+For manifest-based results, `primary_label`, `direction`, and `last_known_path` are authoritative. This allows the GUI to open and display the physical file even when the search index still contains an outdated path after an earlier class or location change. The manifest path is used only when the referenced file exists.
+
+On interactive access, the email search index reconciles all configured archive, training, and test paths with the file system. If an indexed path has disappeared, the email is located by its unchanged file name. With exactly one match, its path, primary class, and direction are corrected without parsing the email again. When several files share the same name, only a matching manifest path is accepted automatically; otherwise the system does not guess. Class changes and train/test moves in the classifier analysis additionally update the search cache immediately.
 
 The manifest path can be configured in `config/user.yaml` and overridden through an environment variable:
 
@@ -26,6 +30,8 @@ $env:MCP_UNIVERSITY_EMAIL_LABEL_MANIFEST_PATH = "D:\Data\email_label_manifest.js
 ```
 
 The manifest is the manually confirmed data source for a future multilabel migration. It does not change the current training process or the predictions of the single-label model.
+
+The analysis table displays an existing secondary label immediately after the **Predicted** column. The cell remains empty for emails without a manual secondary label; changes made through **Set secondary label** appear in the table immediately.
 
 ## Train Model (`train.py`)
 

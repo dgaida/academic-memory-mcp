@@ -42,6 +42,8 @@ python scripts/email_class_gui_nicegui.py
 
 Die klassenbasierte Anzeige berücksichtigt zusätzlich manuell bestätigte Zweitlabels aus `data/email_label_manifest.json`. Solche Treffer bleiben physisch in ihrem Hauptklassenordner und werden in den Mailtabellen als **Zweitlabel** gekennzeichnet. Zweitlabels werden in der Klassifikatoranalyse und im zweiten Tab der NiceGUI-E-Mail-Verarbeitung gepflegt; Einzelheiten stehen unter [Training & Evaluierung](../packages/email-classifier/training.md#manuelle-zweitlabels-als-vorbereitung-auf-multilabel-training).
 
+Die Auswahl **E-Mail-Klasse wählen** übernimmt die Klassenlabels des aktuell geladenen Klassifikators. Historische Klassen, die nur noch in einem älteren Suchindex oder in einer Archivpfad-Konfiguration vorkommen, werden dadurch nicht mehr angeboten. Nur wenn kein Klassifikator geladen werden kann, dienen die aktuell konfigurierten Archivklassen als Fallback.
+
 ### E-Mail-Ordnerstruktur korrigieren
 Migriert E-Mails in die Standardstruktur: `Semester/Nachname/Inbox|SentItems/`. Dies ist besonders wichtig für die korrekte Zuordnung im System.
 ```bash
@@ -138,6 +140,12 @@ python scripts/summarize_lectures.py /pfad/zu/vorlesungen
 Baut den Wissensgraphen aus extrahierten E-Mail-Zusammenfassungen und anderen Quellen in `university.db` auf.
 ```bash
 python scripts/build_knowledge_graph.py
+```
+
+### OKF-Bundles visualisieren
+Visualisiert alle konfigurierten `okf`-Ordner, die parallel zu einem `Memory`-Ordner liegen, als interaktive HTML-Seiten. Die Dateien werden in `data/okf/` gespeichert. Beim ersten Aufruf wird der offizielle `reference-agent` aus dem [OKF-Repository](https://github.com/open-knowledge-format/open-knowledge-format#visualize) installiert.
+```text
+visualize_all_okf.bat
 ```
 
 ---
