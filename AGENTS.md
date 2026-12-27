@@ -184,7 +184,7 @@ The script `scripts/crawl_th_koeln_persons.py` is used to fetch personnel data.
 - Änderungen ersetzen alle bisherigen Chunks derselben Quelldatei; Löschungen entfernen sie vollständig.  
 - Die Watchdog-GUI zeigt ausschließlich die tatsächlich persistent gespeicherten Memory-Chunks und deren Indexierungsmetadaten. Separate flüchtige GUI-Chunks sind nicht zulässig.  
 - Die globale Dokumentensuche unter `data/indexes/qdrant` ist eine optionale CLI-/MCP-Funktion und keine Wissensquelle des primären E-Mail-Antwortworkflows.  
-- Fällige rekursive Zusammenfassungen und Memory-Indexierungen laufen in zwei getrennten Watchdog-Workern parallel; die OKF-Neuerzeugung beginnt erst anschließend. Die GUI muss alle gleichzeitig aktiven Aufgaben anzeigen.
+- Fällige rekursive Zusammenfassungen und Memory-Indexierungen laufen in zwei getrennten Watchdog-Workern parallel; die OKF-Neuerzeugung beginnt erst anschließend. Die GUI muss alle gleichzeitig aktiven Aufgaben anzeigen.  
 
 ### Honorific Determination (Du/Sie)
 The preferred honorific (Du/Sie) is determined by analyzing:  
