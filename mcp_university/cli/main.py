@@ -179,6 +179,11 @@ def watch(
 @app.command("watch-install-startup")
 def watch_install_startup(
     debug: bool = typer.Option(False, "--debug", "-d", help="Watchdog im Autostart mit Debug-Logging starten"),
+    gui: bool = typer.Option(
+        True,
+        "--gui/--no-gui",
+        help="Watchdog im Autostart mit NiceGUI-Oberfläche starten",
+    ),
     task_name: str = typer.Option("MCP University Watchdog", "--task-name", help="Name der geplanten Windows-Aufgabe")
 ) -> None:
     """Installiert den Watchdog als Windows-Autostart-Aufgabe beim Benutzer-Login."""
@@ -186,7 +191,7 @@ def watch_install_startup(
     from pathlib import Path
     from ..crawler.watcher import install_windows_startup_task
 
-    startup_entry = install_windows_startup_task(task_name, Path.cwd(), debug=debug)
+    startup_entry = install_windows_startup_task(task_name, Path.cwd(), debug=debug, gui=gui)
     print(f"Windows-Autostart für '{task_name}' wurde installiert.")
     print(f"Autostart-Eintrag: {startup_entry}")
 

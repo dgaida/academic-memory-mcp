@@ -1274,13 +1274,19 @@ def enforce_primary_ollama_config(config: Any) -> Any:
     return config
 
 
-def install_windows_startup_task(task_name: str, project_dir: Path, debug: bool = False) -> Path:
+def install_windows_startup_task(
+    task_name: str,
+    project_dir: Path,
+    debug: bool = False,
+    gui: bool = True,
+) -> Path:
     """Installiert den Watchdog für den Windows-Autostart.
 
     Args:
         task_name (str): Name der geplanten Windows-Aufgabe bzw. des Startup-Eintrags.
         project_dir (Path): Projektverzeichnis, in dem der Watchdog gestartet wird.
         debug (bool): Wenn True, startet der Watchdog mit Debug-Logging.
+        gui (bool): Wenn True, startet der Watchdog mit NiceGUI-Oberfläche.
 
     Returns:
         Path: Pfad zum tatsächlich installierten Autostart-Eintrag.
@@ -1288,7 +1294,7 @@ def install_windows_startup_task(task_name: str, project_dir: Path, debug: bool 
     if os.name != "nt":
         raise RuntimeError("Windows-Autostart kann nur unter Windows installiert werden.")
 
-    startup_script = _write_watchdog_startup_script(project_dir, debug)
+    startup_script = _write_watchdog_startup_script(project_dir, debug, gui)
     task_command = f'cmd /c "{startup_script}"'
     try:
         subprocess.run(
@@ -1317,12 +1323,17 @@ def install_windows_startup_task(task_name: str, project_dir: Path, debug: bool 
         return _install_startup_folder_entry(task_name, startup_script)
 
 
-def _write_watchdog_startup_script(project_dir: Path, debug: bool = False) -> Path:
+def _write_watchdog_startup_script(
+    project_dir: Path,
+    debug: bool = False,
+    gui: bool = True,
+) -> Path:
     """Schreibt das eigentliche Startskript für den Watchdog.
 
     Args:
         project_dir (Path): Projektverzeichnis, in dem der Watchdog gestartet wird.
         debug (bool): Wenn True, startet der Watchdog mit Debug-Logging.
+        gui (bool): Wenn True, startet der Watchdog mit NiceGUI-Oberfläche.
 
     Returns:
         Path: Pfad zum erzeugten Startskript.
@@ -1333,6 +1344,7 @@ def _write_watchdog_startup_script(project_dir: Path, debug: bool = False) -> Pa
     startup_script.parent.mkdir(parents=True, exist_ok=True)
 
     debug_flag = " --debug" if debug else ""
+    gui_flag = " --gui" if gui else ""
     startup_script.write_text(
         "@echo off\n"
         "chcp 65001 > nul\n"
@@ -1341,7 +1353,7 @@ def _write_watchdog_startup_script(project_dir: Path, debug: bool = False) -> Pa
         f"cd /d \"{project_dir}\"\n"
         "echo MCP-University-Watchdog wird gestartet ...\n"
         "echo Laufende Meldungen stehen auch in data\\logs\\mcp-university.log.\n"
-        f"\"{sys.executable}\" -u -m mcp_university.cli.main watch{debug_flag}\n"
+        f"\"{sys.executable}\" -u -m mcp_university.cli.main watch{debug_flag}{gui_flag}\n"
         "set WATCHDOG_EXIT_CODE=%ERRORLEVEL%\n"
         "echo.\n"
         "echo Watchdog beendet. Fehlercode: %WATCHDOG_EXIT_CODE%\n"

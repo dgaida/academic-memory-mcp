@@ -1,6 +1,6 @@
 # Email Search
 
-Email Search is a fast local interface for finding archived `.msg` and `.eml` files. It is designed for situations where you quickly need context about a person, subject, email address, or archived case without manually searching Outlook.
+Email Search is a fast local interface for finding exported and archived `.msg` and `.eml` files. It is designed for situations where you quickly need context about a person, subject, email address, or archived case without manually searching the local archive folders.
 
 !!! info "Scope"
     This page describes search in archived emails. To search arbitrary documents, PDFs, scripts, and memory folders, use [File Search](index.md#search-search).
@@ -10,31 +10,26 @@ Email Search is a fast local interface for finding archived `.msg` and `.eml` fi
 !!! warning "Deprecated"
     `email_search_gui.py`, `email_class_gui.py` and `appointment_gui.py` (Gradio) are **deprecated** and no longer maintained. Use `email_class_gui_nicegui.py` instead.
 
-For the compact Gradio quick search:
-
-```bash
-python scripts/email_search_gui.py
-```
-
-For topic-oriented search by email class with person profiles:
-
-```bash
-python scripts/email_class_gui.py
-```
-
-For the modern NiceGUI interface with class search, quick search, and appointment context:
+Start the current NiceGUI interface with class search, quick search, and appointment context:
 
 ```bash
 python scripts/email_class_gui_nicegui.py
 ```
 
-## Which interface should I use?
+## One interface for the complete email archive
 
-| Interface | Purpose | Typical use |
-|---|---|---|
-| `email_search_gui.py` | Fast full-text and metadata search across archived emails. | Search by name, email address, subject, or filename. |
-| `email_class_gui.py` | Search within one email class. | Show all contacts and emails for `BachelorThesis`, `PAV_*`, `PraxisProjekt`, etc. |
-| `email_class_gui_nicegui.py` | Extended interface for search, classes, profiles, and weekly appointments. | Find context before meetings or when a case is hard to classify. |
+`email_class_gui_nicegui.py` is the central interface for working with exported emails. Switching between several search applications is no longer necessary. The selected email class provides shared context for the different views.
+
+The application combines six work areas:
+
+1. **Latest emails in the class:** Shows the 50 latest messages from both `Inbox` and `SentItems` for the selected class, providing an immediate overview of recent communication.
+2. **By email address & profile:** Groups messages by contact, separates received and sent email, and displays an existing person profile. If no profile exists, it can be generated directly.
+3. **Email quick search:** Searches across classes by name, address, subject, filename, and path. Results can be read in the interface or opened as a local file or folder.
+4. **Archive topic search:** Researches a freely worded topic within the selected email archive. It first evaluates summaries and then inspects relevant original messages.
+5. **Weekly appointments & profile:** Connects exported calendar appointments with participants, email histories, person folders, and profiles. This view is particularly useful for preparing meetings.
+6. **Grade projects and theses:** Finds matching student folders, displays submitted documents and grading configurations, and starts the integrated creation of grading materials.
+
+The NiceGUI interface therefore covers the former quick and class search features while adding person, appointment, research, and grading functions.
 
 ## Quick search features
 
@@ -121,21 +116,6 @@ If you do not remember the name but remember the topic, use class search. Select
 - separate lists for Inbox and SentItems,  
 - preview of the selected email,  
 - existing or generatable person profiles.  
-
-## NiceGUI extension
-
-The NiceGUI interface combines several views:
-
-- Tab 1 shows the 50 latest emails from both Inbox and SentItems for the selected class,  
-- current email search,  
-- email classes and contacts,  
-- person profiles,  
-- semantic email search,  
-- scoped topic search in the Markdown summaries of the selected email archive,  
-- weekly appointments with matching student or person folders.  
-- project and thesis work with an editable grading configuration.  
-
-It is especially useful before a meeting when you quickly need the prior email history, the class of the case, and the person's profile.
 
 ### Grading projects and theses
 

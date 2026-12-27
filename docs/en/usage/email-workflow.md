@@ -91,7 +91,7 @@ Archive structure:
 <Class>/<Semester>/<Lastname>/SentItems/<date> - <subject>.msg
 ```
 
-For BA and MA module classes, the structure may be directly under Semester/Inbox or Semester/SentItems depending on the configuration.
+This person-based structure also applies to BA and MA module classes. If a matching student folder already exists below the configured class path, the system reuses it; otherwise, it creates one under `<Semester>/<Lastname>/`.
 
 ## 5. Tab 1: quick sorting
 

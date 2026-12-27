@@ -150,7 +150,7 @@ nav:
           - Datenbank-Management: usage/database-management.md
           - Datenbank-Prozesse: usage/database-processes.md
       - MCP Integration: usage/mcp.md
-  - Weitere Workflows:
+  - Workflows nach Ziel:
       - Überblick: workflows/index.md
       - E-Mail beantworten: workflows/email-reply.md
       - Lokale Suche: workflows/local-search.md

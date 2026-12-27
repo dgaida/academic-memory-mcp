@@ -125,13 +125,15 @@ Der Watchdog aktualisiert rekursive Zusammenfassungen für allgemeine Classifier
 mcp-uni watch
 ```
 
-Optional zeigt `mcp-uni watch --gui` unter `http://127.0.0.1:8088` eine NiceGUI-Live-Ansicht mit Warteschlange, aktueller Aufgabe und ausschließlich im Arbeitsspeicher gehaltenen PDF-Chunks des laufenden Watchdog-Prozesses.
+Optional zeigt `mcp-uni watch --gui` unter `http://127.0.0.1:8088` eine NiceGUI-Live-Ansicht mit Warteschlange, aktueller Aufgabe und den persistent gespeicherten Memory-Chunks des laufenden Watchdog-Prozesses.
 
 Für Windows kann der Watchdog als Autostart-Aufgabe eingerichtet werden:
 
 ```bash
 mcp-uni watch-install-startup
 ```
+
+Der Autostart öffnet standardmäßig die Watchdog-GUI im Browser. Für einen reinen Hintergrundstart kann die Installation stattdessen mit `mcp-uni watch-install-startup --no-gui` erfolgen. Ein erneuter Aufruf aktualisiert einen vorhandenen Autostart-Eintrag.
 
 Verwenden Sie den Watchdog, wenn der Datenbestand häufig aktualisiert wird und die Suche ohne manuelle Neuindexierung aktuell bleiben soll.
 

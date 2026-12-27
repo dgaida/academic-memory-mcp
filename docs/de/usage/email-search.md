@@ -1,6 +1,6 @@
 # E-Mail Suche
 
-Die E-Mail Suche ist eine schnelle lokale Oberfläche zum Finden archivierter `.msg`- und `.eml`-Dateien. Sie ist für Situationen gedacht, in denen Sie rasch Kontext zu einer Person, einem Betreff, einer E-Mail-Adresse oder einem archivierten Vorgang benötigen, ohne Outlook manuell zu durchsuchen.
+Die E-Mail Suche ist eine schnelle lokale Oberfläche zum Finden exportierter und archivierter `.msg`- und `.eml`-Dateien. Sie ist für Situationen gedacht, in denen Sie rasch Kontext zu einer Person, einem Betreff, einer E-Mail-Adresse oder einem archivierten Vorgang benötigen, ohne die lokalen Archivordner manuell zu durchsuchen.
 
 !!! info "Abgrenzung"
     Diese Seite beschreibt die Suche in archivierten E-Mails. Für die Suche in beliebigen Dokumenten, PDFs, Skripten und Memory-Ordnern verwenden Sie die [Dateisuche](index.md#suche-search).
@@ -10,31 +10,26 @@ Die E-Mail Suche ist eine schnelle lokale Oberfläche zum Finden archivierter `.
 !!! warning "Veraltet"
     `email_search_gui.py`, `email_class_gui.py` und `appointment_gui.py` (Gradio) sind **veraltet (deprecated)** und werden nicht mehr gepflegt. Bitte stattdessen `email_class_gui_nicegui.py` verwenden.
 
-Für die kompakte Gradio-Schnellsuche:
-
-```bash
-python scripts/email_search_gui.py
-```
-
-Für die thematische Suche nach E-Mail-Klassen mit Personenprofilen:
-
-```bash
-python scripts/email_class_gui.py
-```
-
-Für die moderne NiceGUI-Oberfläche mit Klassensuche, Schnellsuche und Terminkontext:
+Starten Sie die aktuelle NiceGUI-Oberfläche mit Klassensuche, Schnellsuche und Terminkontext:
 
 ```bash
 python scripts/email_class_gui_nicegui.py
 ```
 
-## Welche Oberfläche für welchen Zweck?
+## Eine Oberfläche für das gesamte E-Mail-Archiv
 
-| Oberfläche | Zweck | Typische Nutzung |
-|---|---|---|
-| `email_search_gui.py` | Schnelle Volltext- und Metadatensuche über archivierte E-Mails. | Name, E-Mail-Adresse, Betreff oder Dateiname suchen. |
-| `email_class_gui.py` | Suche innerhalb einer E-Mail-Klasse. | Alle Kontakte und Mails zu `BachelorThesis`, `PAV_*`, `PraxisProjekt` usw. anzeigen. |
-| `email_class_gui_nicegui.py` | Erweiterte Oberfläche für Suche, Klassen, Steckbriefe und Wochen-Termine. | Kontext vor Besprechungen oder bei unklarer Zuordnung finden. |
+`email_class_gui_nicegui.py` ist die zentrale Oberfläche für die Arbeit mit den exportierten E-Mails. Ein Wechsel zwischen mehreren Suchprogrammen ist nicht mehr erforderlich. Die ausgewählte E-Mail-Klasse gilt dabei als gemeinsamer Kontext für die verschiedenen Ansichten.
+
+Die Anwendung bündelt sechs Arbeitsbereiche:
+
+1. **Letzte Mails der Klasse:** Zeigt für die ausgewählte Klasse jeweils die 50 neuesten Nachrichten aus `Inbox` und `SentItems`. So erhalten Sie sofort einen Überblick über die aktuelle Kommunikation.
+2. **Nach E-Mail-Adresse & Steckbrief:** Gruppiert Nachrichten nach Kontakt, trennt empfangene und gesendete E-Mails und zeigt einen vorhandenen Personen-Steckbrief an. Fehlt der Steckbrief, kann er direkt erzeugt werden.
+3. **E-Mail-Schnellsuche:** Sucht klassenübergreifend nach Namen, Adressen, Betreffzeilen, Dateinamen und Pfaden. Treffer lassen sich in der Oberfläche lesen oder als lokale Datei beziehungsweise Ordner öffnen.
+4. **Archiv-Themensuche:** Recherchiert ein frei formuliertes Thema innerhalb des ausgewählten E-Mail-Archivs. Dafür werden zunächst Zusammenfassungen ausgewertet und anschließend relevante Originalmails geprüft.
+5. **Wochen-Termine & Steckbrief:** Verknüpft exportierte Kalendertermine mit Teilnehmenden, E-Mail-Verläufen, Personenordnern und Steckbriefen. Diese Sicht dient insbesondere der Vorbereitung von Gesprächen.
+6. **Projekt- und Abschlussarbeiten bewerten:** Findet passende Studierendenordner, zeigt eingereichte Dokumente und Bewertungskonfigurationen und startet die integrierte Erstellung der Bewertungsunterlagen.
+
+Damit deckt die NiceGUI-Oberfläche die frühere Schnell- und Klassensuche ab und ergänzt sie um Personen-, Termin-, Recherche- und Bewertungsfunktionen.
 
 ## Funktionen der Schnellsuche
 
@@ -121,21 +116,6 @@ Wenn Sie sich nicht an den Namen erinnern, aber an das Thema, nutzen Sie die Kla
 - getrennte Listen für Inbox und SentItems,  
 - Vorschau der ausgewählten E-Mail,  
 - optional vorhandene oder generierbare Personen-Steckbriefe.  
-
-## NiceGUI-Erweiterung
-
-Die NiceGUI-Oberfläche bündelt mehrere Sichten:
-
-- Tab 1 zeigt für die ausgewählte Klasse jeweils die 50 neuesten E-Mails aus Inbox und SentItems,  
-- aktuelle E-Mail-Suche,  
-- E-Mail-Klassen und Kontakte,  
-- Personen-Steckbriefe,  
-- semantische E-Mail-Suche,  
-- abgegrenzte Themensuche in den Markdown-Zusammenfassungen des ausgewählten E-Mail-Archivs,  
-- Wochen-Termine mit passendem Studierenden- oder Personenordner.  
-- Projekt- und Abschlussarbeiten mit editierbarer Bewertungskonfiguration.  
-
-Sie ist besonders nützlich, wenn Sie vor einem Termin schnell den bisherigen E-Mail-Verlauf, die Klasse des Vorgangs und den Steckbrief einer Person sehen möchten.
 
 ### Projekt- und Abschlussarbeiten bewerten
 

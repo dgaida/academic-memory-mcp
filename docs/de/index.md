@@ -16,7 +16,7 @@ Im Mittelpunkt steht ein **lokaler kognitiver Layer**: Dokumente und E-Mails wer
 
     E-Mails klassifizieren, archivieren, Anhänge speichern und Antwortentwürfe prüfen.
 
-    [:octicons-arrow-right-24: E-Mail-Workflow](workflows/email-reply.md)
+    [:octicons-arrow-right-24: E-Mail-Workflow](email-replies/index.md)
 
 -   :material-magnify:{ .lg .middle } __Lokale Suche nutzen__  
 

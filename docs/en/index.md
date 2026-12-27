@@ -16,7 +16,7 @@ At its core is a **local cognitive layer**: documents and emails are parsed, ind
 
     Classify emails, archive them, save attachments, and review draft replies.
 
-    [:octicons-arrow-right-24: Email workflow](workflows/email-reply.md)
+    [:octicons-arrow-right-24: Email workflow](email-replies/index.md)
 
 -   :material-magnify:{ .lg .middle } __Use local search__  
 

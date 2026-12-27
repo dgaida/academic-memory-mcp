@@ -125,13 +125,15 @@ The Watchdog updates recursive summaries for general classifier folders and sync
 mcp-uni watch
 ```
 
-Optionally, `mcp-uni watch --gui` provides a NiceGUI live view at `http://127.0.0.1:8088`, including the queue, current task, and PDF chunks retained exclusively in memory for the current watchdog process.
+Optionally, `mcp-uni watch --gui` provides a NiceGUI live view at `http://127.0.0.1:8088`, including the queue, current task, and persistently stored Memory chunks processed by the current Watchdog run.
 
 On Windows, the watchdog can be installed as a startup task:
 
 ```bash
 mcp-uni watch-install-startup
 ```
+
+By default, the startup entry opens the Watchdog GUI in the browser. To start it only in the background, install it with `mcp-uni watch-install-startup --no-gui` instead. Running the installation command again updates an existing startup entry.
 
 Use the watchdog when the data set changes frequently and search should stay current without manual re-indexing.
 

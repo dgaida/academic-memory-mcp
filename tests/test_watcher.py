@@ -505,6 +505,6 @@ def test_install_windows_startup_task_falls_back_to_user_startup_folder(tmp_path
     assert "start_mcp_university_watchdog.cmd" in startup_entry.read_text(encoding="utf-8")
     startup_script = config.data_dir / "cache" / "start_mcp_university_watchdog.cmd"
     startup_content = startup_script.read_text(encoding="utf-8")
-    assert "python.exe\" -u -m mcp_university.cli.main watch --debug" in startup_content
+    assert "python.exe\" -u -m mcp_university.cli.main watch --debug --gui" in startup_content
     assert "watchdog-autostart.log" not in startup_content
     assert "pause" in startup_content

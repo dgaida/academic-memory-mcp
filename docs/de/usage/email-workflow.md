@@ -91,7 +91,7 @@ Archivstruktur:
 <Klasse>/<Semester>/<Nachname>/SentItems/<datum> - <betreff>.msg
 ```
 
-Für BA- und MA-Modulklassen kann die Struktur je nach Konfiguration direkt unter Semester/Inbox oder Semester/SentItems liegen.
+Diese personenbezogene Struktur gilt auch für BA- und MA-Modulklassen. Existiert unter dem konfigurierten Klassenpfad bereits ein passender Studierendenordner, wird dieser wiederverwendet; andernfalls legt das System ihn unter `<Semester>/<Nachname>/` neu an.
 
 ## 5. Tab 1: Schnell-Einsortierung
 
