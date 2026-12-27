@@ -68,6 +68,6 @@ This tool runs local `qmd` commands. The concrete side effect depends on the com
 ## Further reading
 
 - [MCP integration](../usage/mcp.md)  
-- [Workflow: Connect an MCP agent](../workflows/mcp-agent.md)  
+- [MCP integration](../usage/mcp.md)  
 - [CLI reference](cli.md)  
 - [Privacy & Offline-First](../privacy.md)  

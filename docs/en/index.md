@@ -22,25 +22,25 @@ At its core is a **local cognitive layer**: documents and emails are parsed, ind
 
     Find documents, emails, and notes through hybrid search.
 
-    [:octicons-arrow-right-24: Local search](workflows/local-search.md)
+    [:octicons-arrow-right-24: Local search](search/index.md)
 
--   :material-calendar-account:{ .lg .middle } __Prepare meetings__  
+ -   :material-calendar-account:{ .lg .middle } __Prepare and manage appointments__  
 
     Combine person profiles, email histories, and local documents for meetings.
 
-    [:octicons-arrow-right-24: Prepare a meeting](workflows/meeting-preparation.md)
+    [:octicons-arrow-right-24: Appointment management](usage/appointment-management.md)
 
 -   :material-school:{ .lg .middle } __Track theses__  
 
     Manage final submissions, attachments, colloquia, and student folders consistently.
 
-    [:octicons-arrow-right-24: Track theses](workflows/thesis-tracking.md)
+    [:octicons-arrow-right-24: Thesis tracking](usage/thesis-tracking.md)
 
 -   :material-robot:{ .lg .middle } __Connect an MCP agent__  
 
     Expose local tools to compatible AI agents.
 
-    [:octicons-arrow-right-24: MCP agent](workflows/mcp-agent.md)
+    [:octicons-arrow-right-24: MCP integration](usage/mcp.md)
 
 </div>
 

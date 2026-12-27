@@ -30,7 +30,7 @@ Typical tasks:
 - execute archiving actions.  
 - prepare appointments or tasks in the context of final submissions.  
 
-See also: [Workflow: Reply to email](../workflows/email-reply.md).
+See also: [Email workflow](../usage/email-workflow.md).
 
 ## `scripts/email_search_gui.py`
 

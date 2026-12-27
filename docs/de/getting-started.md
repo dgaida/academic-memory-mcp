@@ -2,16 +2,16 @@
 
 Herzlich willkommen beim **MCP University Memory System**! Dieses System dient als Ihr intelligentes, lokales Gedächtnis und unterstützt Sie umfassend bei Ihren alltäglichen Aufgaben in der universitären Lehre und Verwaltung.
 
-Die Getting Started Seite gibt Ihnen einen schnellen Überblick über die zentralen Anwendungsfälle (Use Cases), die das System abdeckt, und verlinkt auf die jeweiligen Detailanleitungen des Handbuchs.
+Diese Seite gibt Ihnen einen kurzen Überblick über die zentralen Aktivitäten. Die ausführlichen Anleitungen liegen direkt in den jeweiligen Fachbereichen des Handbuchs.
 
 ---
 
-## Übersicht der Anwendungsfälle (Use Cases)
+## Die wichtigsten Aktivitäten
 
-Das System ist um sechs Hauptanwendungsfälle herum aufgebaut, die Ihren universitären Alltag erleichtern:
+Das System unterstützt insbesondere folgende Aktivitäten:
 
-### 1. [E-Mail Schnellsuche](usage/email-search.md)  
-*   **Worum geht es?** Durchsuchen Sie tausende archivierte E-Mails blitzschnell mit einer dedizierten, grafischen Benutzeroberfläche (Gradio GUI).  
+### 1. [E-Mail-Suche](usage/email-search.md)  
+*   **Worum geht es?** Durchsuchen Sie archivierte E-Mails über die aktuelle NiceGUI-Oberfläche.  
 *   **Key Features:** Autovervollständigung, Volltextsuche, direkter Absprung zu E-Mails in Outlook oder dem Datei-Explorer.  
 *   **Mehr erfahren:** [Anleitung zur E-Mail Suche](usage/email-search.md).  
 

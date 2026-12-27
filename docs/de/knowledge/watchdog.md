@@ -24,7 +24,7 @@ flowchart LR
     A --> H[OKF bei PDF]
 ```
 
-Bei Änderungen ersetzt der Watchdog alle alten Chunks der Quelldatei. Bei Datei- oder Ordnerlöschungen entfernt er die betroffenen Chunks. Beim Start synchronisiert er alle konfigurierten Memory-Ordner, sodass Änderungen während einer Unterbrechung nachgeholt werden.
+Bei Änderungen ersetzt der Watchdog alle alten Chunks der Quelldatei. Bei Datei- oder Ordnerlöschungen entfernt er die betroffenen Chunks. Beim Start prüft er alle konfigurierten Memory-Ordner, sodass Änderungen während einer Unterbrechung nachgeholt werden. Dazu vergleicht er den SHA-256-Inhalts-Hash jeder Datei mit dem im Index gespeicherten Hash. Unveränderte Dateien werden weder erneut geparst noch gechunkt oder eingebettet. Bestehende Indizes ohne Hash-Metadaten werden beim ersten Start nach dieser Umstellung einmalig aktualisiert.
 
 Fällige rekursive Ordnerzusammenfassungen und die persistente Memory-Indexierung
 werden in zwei getrennten Workern parallel ausgeführt. Die Zusammenfassung nutzt

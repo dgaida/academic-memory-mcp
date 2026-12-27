@@ -506,6 +506,33 @@ class SearchIndex:
             self._write_corpus_locked()
             self._rebuild_bm25()
 
+    def source_has_content_hash(self, source_file: str, content_hash: str) -> bool:
+        """Prüft, ob eine Quelle bereits mit demselben Inhalt indexiert ist.
+
+        Args:
+            source_file: Pfad der Quelldatei.
+            content_hash: SHA-256-Hash des aktuellen Dateiinhalts.
+
+        Returns:
+            bool: True, wenn vorhandene Chunks denselben Inhalts-Hash tragen.
+        """
+        if not NATIVE_AVAILABLE:
+            return False
+        self._sync_bm25_if_changed()
+        normalized_source = os.path.normcase(os.path.abspath(source_file))
+        source_documents = [
+            document
+            for document in self.corpus
+            if os.path.normcase(
+                os.path.abspath(str(document.get("metadata", {}).get("source_file", "")))
+            )
+            == normalized_source
+        ]
+        return bool(source_documents) and all(
+            document.get("metadata", {}).get("source_hash") == content_hash
+            for document in source_documents
+        )
+
     def remove_missing_source_documents(
         self,
         source_root: Path,

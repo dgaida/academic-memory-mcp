@@ -461,7 +461,7 @@ class MemoryIndexUpdateQueue:
                     self._index_directory(index_name, changed_path)
                 elif changed_path.exists():
                     report = self.indexer.index_file(index_name, changed_path)
-                    if self.runtime_state:
+                    if self.runtime_state and report["status"] != "skipped":
                         self.runtime_state.store_memory_report(report)
                 elif changed_path.suffix:
                     report = self.indexer.delete_file(index_name, changed_path)

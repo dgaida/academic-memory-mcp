@@ -111,6 +111,9 @@ nav:
       - Technische RAG-Details: usage/rag-process.md
       - Wissensquellen: usage/knowledge-sources.md
       - Prozess-Traces: usage/email-workflow.md
+  - Termine & Kalender:
+      - Terminvorbereitung und Terminverwaltung: usage/appointment-management.md
+      - Outlook-Makros: usage/outlook-macros.md
   - Fachwissen verwalten:
       - Überblick: knowledge/index.md
       - Inhalt des Memory-Index: knowledge/memory-index.md
@@ -124,15 +127,15 @@ nav:
       - Hybride Memory-Suche: search/index.md
       - Optionale globale Dokumentensuche: search/global-document-search.md
       - E-Mail-Schnellsuche: usage/email-search.md
-  - Outlook & E-Mail:
-      - E-Mail-Suche: usage/email-search.md
-      - Automatisiertes Beantworten:
+   - Outlook & E-Mail:
+       - E-Mail-Suche: usage/email-search.md
+       - Abschlussarbeiten begleiten: usage/thesis-tracking.md
+       - Automatisiertes Beantworten:
           - Übersicht: usage/email-workflow.md
           - Aktion 1 - Antwort schreiben: usage/actions/action-1-antwort-schreiben.md
           - Aktion 2 - Nur archivieren: usage/actions/action-4-nur-archivieren.md
           - Aktion 3 - Aufgabe "Anhang lesen" (Finale Abgabe): usage/actions/action-5-aufgabe-kalender.md
           - Aktion 4 - Kolloquium-Termin: usage/actions/action-6-kolloquium-termin.md
-      - Outlook-Makros: usage/outlook-macros.md
       - E-Mail-Parsing: packages/parser/email-parsing.md
       - E-Mail-Klassifizierer:
           - Übersicht: packages/email-classifier/index.md
@@ -150,13 +153,6 @@ nav:
           - Datenbank-Management: usage/database-management.md
           - Datenbank-Prozesse: usage/database-processes.md
       - MCP Integration: usage/mcp.md
-  - Workflows nach Ziel:
-      - Überblick: workflows/index.md
-      - E-Mail beantworten: workflows/email-reply.md
-      - Lokale Suche: workflows/local-search.md
-      - MCP-Agent anbinden: workflows/mcp-agent.md
-      - Meeting vorbereiten: workflows/meeting-preparation.md
-      - Abschlussarbeiten begleiten: workflows/thesis-tracking.md
   - Konfiguration:
       - Konfigurationsreferenz: configuration.md
       - CLI: reference/cli.md
@@ -165,7 +161,6 @@ nav:
       - Skripte: reference/scripts.md
       - MCP-Tools: reference/mcp-tools.md
       - Hilfsskripte: usage/scripts.md
-      - Terminverwaltung: usage/appointment-management.md
       - Systemanforderungen: requirements.md
       - API: api/index.md
       - Metriken: metrics.md

@@ -23,7 +23,8 @@ Beide Klassen teilen denselben Quellordner und damit den aufgelösten Index `dat
   "metadata": {
     "source_file": "D:/TH_Koeln/PAV/Memory/Pruefungsordnung.pdf",
     "memory_index": "PAV",
-    "chunk_index": 7
+    "chunk_index": 7,
+    "source_hash": "<SHA-256 des Dateiinhalts>"
   }
 }
 ```
@@ -35,6 +36,6 @@ Qdrant speichert den BGE-M3-Vektor und denselben Payload. `corpus.json` hält Te
 - Neue Datei: Alle Chunks werden erzeugt und gespeichert.  
 - Geänderte Datei: Sämtliche alten Chunks dieser Quelle werden entfernt und durch die neuen ersetzt.  
 - Gelöschte Datei oder Ordner: Alle zugehörigen Chunks werden aus Qdrant und BM25 entfernt.  
-- Neustart des Watchdogs: Jeder konfigurierte Memory-Ordner wird synchronisiert; dadurch werden Änderungen während einer Ausfallzeit nachgezogen.  
+- Neustart des Watchdogs: Jeder konfigurierte Memory-Ordner wird per SHA-256-Inhalts-Hash abgeglichen. Nur neue oder geänderte Dateien werden erneut verarbeitet; dadurch werden Änderungen während einer Ausfallzeit ohne erneutes Chunking unveränderter Dateien nachgezogen. Altbestände ohne Hash werden einmalig aktualisiert.  
 
 Die [Watchdog-GUI](watchdog.md) zeigt die Chunks, die nach einer erfolgreichen Operation tatsächlich gespeichert wurden.

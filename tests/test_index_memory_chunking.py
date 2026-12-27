@@ -3,6 +3,7 @@
 from pathlib import Path
 from unittest.mock import MagicMock
 
+from mcp_university.retrieval.memory_indexer import MemoryIndexer
 from mcp_university.utils.memory import chunk_text
 from scripts.index_memory import process_memory_folder
 
@@ -286,3 +287,63 @@ def test_empty_parser_result_removes_old_file_chunks(tmp_path: Path) -> None:
     )
 
     index.replace_source_documents.assert_called_once_with(str(source_file), [])
+
+
+def test_memory_indexer_skips_unchanged_file_before_parsing(tmp_path: Path) -> None:
+    """Test that a persisted matching hash avoids parsing and re-embedding.
+
+    Args:
+        tmp_path: Temporary directory containing the source file.
+
+    Returns:
+        None
+    """
+    source_file = tmp_path / "rules.md"
+    source_file.write_text("unchanged content", encoding="utf-8")
+    config = MagicMock()
+    config.data_dir = tmp_path / "data"
+    config.embeddings.model = "test-model"
+    config.embeddings.chunk_size = 768
+    config.embeddings.chunk_overlap = 128
+    parser_factory = MagicMock()
+    index = MagicMock()
+    index.source_has_content_hash.return_value = True
+    indexer = MemoryIndexer(config, parser_factory)
+    indexer.get_index = MagicMock(return_value=index)
+
+    report = indexer.index_file("PAV", source_file)
+
+    assert report["status"] == "skipped"
+    parser_factory.parse.assert_not_called()
+    index.replace_source_documents.assert_not_called()
+
+
+def test_memory_indexer_persists_source_hash_for_changed_file(tmp_path: Path) -> None:
+    """Test that newly indexed chunks contain the source content hash.
+
+    Args:
+        tmp_path: Temporary directory containing the source file.
+
+    Returns:
+        None
+    """
+    source_file = tmp_path / "rules.md"
+    source_file.write_text("0 1 2", encoding="utf-8")
+    config = MagicMock()
+    config.data_dir = tmp_path / "data"
+    config.embeddings.model = "test-model"
+    config.embeddings.chunk_size = 10
+    config.embeddings.chunk_overlap = 2
+    parser_factory = MagicMock()
+    parser_factory.parse.return_value = "0 1 2"
+    index = MagicMock()
+    index.source_has_content_hash.return_value = False
+    indexer = MemoryIndexer(config, parser_factory)
+    indexer.get_index = MagicMock(return_value=index)
+    indexer._tokenizer = NumericTokenizer()
+
+    indexer.index_file("PAV", source_file)
+
+    documents = index.replace_source_documents.call_args.args[1]
+    expected_hash = MemoryIndexer._calculate_file_hash(source_file.resolve())
+    assert documents[0]["metadata"]["source_hash"] == expected_hash

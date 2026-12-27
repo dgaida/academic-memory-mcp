@@ -30,7 +30,7 @@ Typische Aufgaben:
 - Archivierungsaktionen ausführen.  
 - Termine oder Aufgaben im Kontext finaler Abgaben vorbereiten.  
 
-Siehe auch: [Workflow: E-Mail beantworten](../workflows/email-reply.md).
+Siehe auch: [E-Mail-Workflow](../usage/email-workflow.md).
 
 ## `scripts/email_search_gui.py`
 

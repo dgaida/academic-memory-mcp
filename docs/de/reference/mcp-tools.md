@@ -68,6 +68,6 @@ Dieses Tool führt lokale `qmd`-Befehle aus. Der konkrete Seiteneffekt hängt vo
 ## Weiterführende Seiten
 
 - [MCP Integration](../usage/mcp.md)  
-- [Workflow: MCP-Agent anbinden](../workflows/mcp-agent.md)  
+- [MCP-Integration](../usage/mcp.md)  
 - [CLI-Referenz](cli.md)  
 - [Datenschutz & Offline-First](../privacy.md)  

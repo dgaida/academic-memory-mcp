@@ -22,7 +22,7 @@ Typische Verwendung:
 
 Verwandte Seiten:
 
-- [Lokale Suche nutzen](../workflows/local-search.md)  
+- [Lokale Suche nutzen](../search/index.md)  
 - [Indexierung im Detail](../usage/indexing-details.md)  
 
 ## `mcp-uni search`
@@ -55,7 +55,7 @@ Der Server stellt Werkzeuge für kompatible MCP-Clients bereit. Nutzen Sie diese
 
 Verwandte Seiten:
 
-- [MCP-Agent anbinden](../workflows/mcp-agent.md)  
+- [MCP-Integration](../usage/mcp.md)  
 - [MCP Integration](../usage/mcp.md)  
 - [MCP-Tools](mcp-tools.md)  
 

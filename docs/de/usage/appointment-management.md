@@ -1,141 +1,82 @@
 # Terminvorbereitung und Terminverwaltung
 
-Die Terminverwaltung verbindet Outlook-Kalenderdaten mit den im MCP University Memory System gespeicherten E-Mail-Verläufen, Studierendenordnern, Personen-Steckbriefen und Wissensgraph-Informationen. Ziel ist, vor einer Besprechung schnell zu sehen, wer teilnimmt, worum es geht und welche bisherigen Absprachen relevant sind.
+Die Terminverwaltung ist eine der zentralen Aktivitäten von MCP University. Sie verbindet Outlook-Termine mit E-Mail-Verläufen, Personen-Steckbriefen, Studierendenordnern und lokalen Dokumenten. So entsteht vor einem Gespräch ein gemeinsamer, überprüfbarer Kontext.
 
-## Wofür ist diese Funktion gedacht?
+!!! tip "Schnellstart"
+    1. Outlook-Termine und freie Zeitfenster exportieren.
+    2. `python scripts/email_class_gui_nicegui.py` starten.
+    3. Den Tab **„Wochen-Termine & Steckbrief“** öffnen und einen Termin auswählen.
 
-- Vorbereitung auf Besprechungen mit Studierenden, Abschlussarbeitsteams oder Hochschulkontakten.  
-- Schneller Zugriff auf den passenden Studierenden- oder Personenordner.  
-- Anzeige der letzten E-Mails zu einem Termin, getrennt nach Inbox und SentItems.  
-- Automatische oder manuelle Aktualisierung von `.emails_summary.md`.  
-- Anzeige oder Erstellung von Personen-Steckbriefen.  
-- Unterstützung bei Terminanfragen im E-Mail-Workflow.  
+## Was die Terminverwaltung leistet
 
-## Datenquellen
+- Wochenübersicht der aus Outlook exportierten Termine.
+- Ermittlung und Auswahl einzelner Teilnehmer.
+- Zuordnung zu einem passenden E-Mail-Archiv und Studierendenordner.
+- Anzeige der letzten E-Mails, Anhänge und `.emails_summary.md`.
+- Anzeige oder Aktualisierung des Personen-Steckbriefs.
+- Direkter Zugriff auf lokale Ordner und E-Mails.
+- Unterstützung von Terminanfragen, Konfliktprüfung und Buchungen im E-Mail-Workflow.
 
-| Quelle | Inhalt | Verwendung |
-|---|---|---|
-| `data/appointments.md` | Exportierte Outlook-Termine. | Wochenübersicht und Terminauswahl. |
-| `data/free_slots.md` | Freie Zeitfenster aus Outlook. | Vorschläge bei Terminanfragen oder Konflikten. |
-| `config/classifier_paths.yaml` | E-Mail-Klassen und Archivpfade. | Zuordnung von Terminen zu Themen und Ordnern. |
-| Studierendenordner | E-Mails, Anhänge, Summaries. | Kontextanzeige und Gesprächsvorbereitung. |
-| `D:\Steckbriefe\` oder konfigurierter Profilpfad | Personen-Steckbriefe. | Anrede, Interessen, bisherige Themen. |
+Die aktuelle Oberfläche ist `scripts/email_class_gui_nicegui.py`. Die früheren separaten Appointment-/Gradio-Oberflächen gehören nicht zum unterstützten Workflow.
 
-Die Kalenderdaten werden üblicherweise mit den Outlook-VBA-Makros exportiert. Details dazu finden Sie unter [Outlook Makros](outlook-macros.md).
+## Voraussetzungen und Datenquellen
 
-## Oberflächen starten
+| Quelle | Zweck |
+|---|---|
+| `data/appointments.md` | exportierte Outlook-Termine und Wochenübersicht |
+| `data/free_slots.md` | verfügbare Zeitfenster für Vorschläge und Konflikte |
+| `config/classifier_paths.yaml` | Zuordnung von E-Mail-Klassen und Archivpfaden |
+| Studierenden- und Personenordner | E-Mails, Anhänge und Zusammenfassungen |
+| konfigurierter Profilpfad | Personen-Steckbriefe |
 
-### Klassische Appointment-GUI
+Die Exporte werden normalerweise mit den [Outlook-Makros](outlook-macros.md) erzeugt. Die Pfade und Modelle werden über die Konfiguration bestimmt; lokale Installationen sollten keine festen Benutzerpfade voraussetzen.
 
-```bash
-python scripts/appointment_gui.py
-```
-
-Die klassische GUI konzentriert sich auf Wochenübersicht, Studierendenkontext und direkten Dateizugriff.
-
-### Erweiterte NiceGUI-Oberfläche
-
-```bash
-python scripts/email_class_gui_nicegui.py
-```
-
-Der Tab **„Wochen-Termine & Steckbrief“** erweitert die klassische Sicht um Teilnehmerwechsel, E-Mail-Klassen, Klassenordner-Navigation, größere Summary-Anzeige und direkte Steckbrief-Aktionen.
-
-## Ablauf in der NiceGUI-Oberfläche
+## Ablauf eines ausgewählten Termins
 
 ```mermaid
-graph TD
-    A[Termin auswählen] --> B[Teilnehmer extrahieren]
-    B --> C[E-Mail-Klasse bestimmen]
-    C --> D[Passenden Personen- oder Studierendenordner suchen]
-    D --> E[Summary und letzte E-Mails laden]
-    E --> F[Steckbrief anzeigen oder aktualisieren]
-    F --> G[Ordner, Mail oder Klasse öffnen]
+flowchart TD
+    Calendar[Outlook-Termin] --> Participants[Teilnehmer extrahieren]
+    Participants --> Class[Archivklasse bestimmen]
+    Class --> Folder[Personen- oder Studierendenordner finden]
+    Folder --> Context[E-Mails, Summary und Steckbrief laden]
+    Context --> Review[Gespräch vorbereiten und lokale Dateien öffnen]
 ```
 
-## Zuordnung eines Termins zur E-Mail-Klasse
+Die Archivklasse wird in dieser Reihenfolge bestimmt:
 
-Die NiceGUI-Oberfläche nutzt eine mehrstufige Logik:
+1. Ein konfigurierter Klassenname im Termintitel.
+2. Der lokale E-Mail-Klassifizierer.
+3. Prüfung, ob im gefundenen Klassenpfad ein passender Teilnehmerordner existiert.
+4. Lokales Ollama-Fallback innerhalb der erlaubten Klassen.
+5. `Other`, wenn keine belastbare Zuordnung möglich ist.
 
-1. **Direkter Klassenname im Termin:** Wenn der Termintitel eine konfigurierte Klasse enthält, wird diese Klasse direkt verwendet.  
-2. **Trainierter E-Mail-Klassifikator:** Falls kein direkter Treffer existiert, klassifiziert der lokale `EmailClassifier` den Termintitel.  
-3. **Validierung über Teilnehmerordner:** Die Oberfläche prüft, ob in der vorhergesagten Klasse E-Mails oder Ordner zum Teilnehmer existieren.  
-4. **Ollama-Fallback:** Wenn keine belastbare Klasse gefunden wird, wählt das lokale Ollama-Modell aus den erlaubten Klassen.  
-5. **Fallback `Other`:** Wenn keine Methode erfolgreich ist, wird `Other` verwendet.  
+Bei mehreren eingeladenen Personen kann zwischen den Teilnehmern gewechselt werden. Summary, Steckbrief und E-Mail-Listen werden für die ausgewählte Person neu geladen. Für die Namenssuche gelten dieselben Regeln wie im E-Mail-Workflow: bevorzugt wird ein eindeutiges Matching zwischen Anzeigename und E-Mail-Lokalteil, danach ein Fallback auf punktgetrennte Bestandteile.
 
-Diese Reihenfolge verhindert, dass ein semantisch ähnlicher, aber falscher Termintitel auf den falschen Klassenordner zeigt.
+## Terminbuchung aus einer E-Mail
 
-## Teilnehmer und Ordner finden
+Die Terminverwaltung umfasst auch die Kalenderlogik der Aktion **„Antwort schreiben“**. Das System kann allgemeine Anfragen, konkrete Vorschläge und Bestätigungen erkennen:
 
-Für jede eingeladene Person werden Name und E-Mail-Adresse aus den Termindaten extrahiert. Der Nachname wird über dieselbe robuste Logik behandelt, die auch im E-Mail-Workflow verwendet wird:
+1. Bestehende Termine werden auf Konflikte geprüft.
+2. Bei einer freien Zeit wird über `manage_calendar_appointment` ein Outlook-Termin vorbereitet oder angelegt.
+3. Bei einer allgemeinen Anfrage oder einem Konflikt werden freie Slots aus `data/free_slots.md` verwendet.
+4. Vergangene Termine werden nicht neu gebucht.
 
-- Greedy Matching zwischen Anzeigename und E-Mail-Lokalteil,  
-- Fallback auf punktgetrennte E-Mail-Bestandteile,  
-- Normalisierung von Umlauten und Sonderzeichen,  
-- Priorisierung eindeutiger Ordner in der erkannten Klasse.  
+Termine werden in `Europe/Berlin` verarbeitet. Die Standarddauer beträgt 30 Minuten. Für Kolloquien kann ein spezieller Workflow eine längere Dauer vorgeben; siehe [Kolloquium-Termin](actions/action-6-kolloquium-termin.md). Kalenderänderungen bleiben eine überprüfungspflichtige Aktion.
 
-Wenn in der erkannten Klasse kein passender Ordner existiert, durchsucht die Oberfläche die anderen konfigurierten Klassenpfade. Ein dort gefundener Studierendenordner korrigiert zugleich die angezeigte E-Mail-Klasse und den Klassenordner. Auch die Listen für Posteingang und SentItems verwenden anschließend diese korrigierte Klasse, damit alle Bereiche der Terminansicht denselben Archivkontext zeigen.
+## Typische Probleme
 
-## Angezeigte Informationen
+| Problem | Prüfung |
+|---|---|
+| Keine Termine sichtbar | `data/appointments.md` neu aus Outlook exportieren. |
+| Falsche Klasse | Klassenname im Termintitel und `classifier_paths.yaml` prüfen. |
+| Kein Teilnehmerordner | E-Mail-Adresse, Namensnormalisierung und Archivpfade prüfen. |
+| Summary oder Steckbrief fehlt | Profil-/Summary-Aktualisierung aus der Oberfläche ausführen. |
+| Buchung nicht erfolgt | `data/appointments.md`, `data/free_slots.md` und Konfliktmeldung prüfen. |
 
-Nach Auswahl eines Termins zeigt die Oberfläche typischerweise:
+## Verwandte Seiten
 
-- erkannte E-Mail-Klasse und den zugehörigen Klassenordner,  
-- passenden Personen- oder Studierendenordner,  
-- `.emails_summary.md` des Ordners,  
-- letzte E-Mails in Inbox und SentItems,  
-- vorhandenen oder neu generierten Steckbrief,  
-- direkte Buttons zum Öffnen von Ordnern und E-Mails.  
-
-Bei mehreren eingeladenen Personen kann über ein Dropdown zwischen den Gesprächspartnern gewechselt werden. Summary, Steckbrief und E-Mail-Listen werden dann für die ausgewählte Person neu geladen.
-
-## Summary-Aktualisierung
-
-Wenn keine `.emails_summary.md` existiert oder sie älter als die neuesten E-Mails ist, kann die Oberfläche die Zusammenfassung aktualisieren. Dabei wird der E-Mail-Verlauf des gefundenen Ordners gelesen und durch das lokale LLM zu einer strukturierten Zusammenfassung verdichtet.
-
-Diese Summary dient als schnelle Gesprächsvorbereitung und wird auch im [E-Mail Workflow](email-workflow.md) als Kontext genutzt.
-
-## Intelligente Terminbuchung im E-Mail-Workflow
-
-Die Terminverwaltung ist auch in Aktion **„Antwort schreiben“** des E-Mail-Workflows integriert:
-
-1. Das LLM erkennt allgemeine Terminanfragen, konkrete Terminvorschläge oder Zusagen.  
-2. Das System prüft `data/appointments.md` auf Konflikte.  
-3. Wenn der Termin frei ist, wird über `manage_calendar_appointment` ein Kalendertermin erzeugt.  
-4. Wenn ein Konflikt besteht oder nur allgemein nach Terminen gefragt wird, liest das System freie Slots aus `data/free_slots.md`.  
-5. Die Antwort enthält passende Terminvorschläge oder eine Bestätigung.  
-
-Alle Termine werden in der Zeitzone `Europe/Berlin` verarbeitet. Die Standarddauer beträgt 30 Minuten, sofern der konkrete Workflow nichts anderes vorgibt.
-
-## Typische Anwendung
-
-1. Outlook-Termine und freie Slots exportieren.  
-2. NiceGUI starten:  
-
-```bash
-python scripts/email_class_gui_nicegui.py
-```
-
-3. Den Tab **„Wochen-Termine & Steckbrief“** öffnen.  
-4. Termin auswählen.  
-5. Falls mehrere Personen beteiligt sind, Gesprächspartner auswählen.  
-6. Summary, letzte E-Mails und Steckbrief prüfen.  
-7. Bei Bedarf Ordner oder E-Mail direkt öffnen.  
-
-## Fehlerbehebung
-
-| Problem | Ursache | Lösung |
-|---|---|---|
-| Keine Termine sichtbar | `data/appointments.md` fehlt oder ist veraltet. | Outlook-Export erneut ausführen. |
-| Falsche Klasse erkannt | Termintitel ist mehrdeutig. | Klasse im Titel explizit nennen oder `classifier_paths.yaml` prüfen. |
-| Kein Studierendenordner gefunden | Name/E-Mail stimmt nicht mit Ordnerstruktur überein. | Archivpfade und Namensnormalisierung prüfen. |
-| Summary fehlt | Noch nicht erzeugt oder veraltet. | Summary über die Oberfläche aktualisieren. |
-| Steckbrief fehlt | Für die E-Mail-Adresse wurde noch kein Profil erzeugt. | Steckbrief über die Oberfläche oder `mcp-uni profiles update --email ...` generieren. |
-
-## Weiterführende Seiten
-
-- [E-Mail Workflow](email-workflow.md)  
-- [E-Mail Suche](email-search.md)  
-- [Personen-Steckbriefe](profiles.md)  
-- [Outlook Makros](outlook-macros.md)  
-- [Konfiguration](../configuration.md)  
+- [E-Mail-Workflow](email-workflow.md)
+- [E-Mail-Suche](email-search.md)
+- [Personen-Steckbriefe](profiles.md)
+- [Outlook-Makros](outlook-macros.md)
+- [MCP-Tools: Kalender](../reference/mcp-tools.md)

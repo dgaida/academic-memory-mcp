@@ -24,7 +24,7 @@ flowchart LR
     A --> H[OKF for PDF]
 ```
 
-For changes, the Watchdog replaces all old chunks belonging to the source file. File or directory deletions remove the affected chunks. At startup it synchronizes every configured Memory folder, catching changes made while it was offline.
+For changes, the Watchdog replaces all old chunks belonging to the source file. File or directory deletions remove the affected chunks. At startup it checks every configured Memory folder, catching changes made while it was offline. It compares each file's SHA-256 content hash with the hash stored in the index. Unchanged files are not parsed, chunked, or embedded again. Existing indexes without hash metadata are updated once on the first start after this change.
 
 Due recursive folder summaries and persistent Memory indexing run in parallel in
 two separate workers. Summarization uses the configured Ollama service, while

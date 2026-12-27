@@ -22,25 +22,25 @@ Im Mittelpunkt steht ein **lokaler kognitiver Layer**: Dokumente und E-Mails wer
 
     Dokumente, E-Mails und Notizen über hybride Suche wiederfinden.
 
-    [:octicons-arrow-right-24: Lokale Suche](workflows/local-search.md)
+    [:octicons-arrow-right-24: Lokale Suche](search/index.md)
 
--   :material-calendar-account:{ .lg .middle } __Termine vorbereiten__  
+ -   :material-calendar-account:{ .lg .middle } __Termine vorbereiten und verwalten__  
 
     Personenprofile, E-Mail-Historien und lokale Dokumente für Besprechungen bündeln.
 
-    [:octicons-arrow-right-24: Meeting vorbereiten](workflows/meeting-preparation.md)
+    [:octicons-arrow-right-24: Terminverwaltung](usage/appointment-management.md)
 
 -   :material-school:{ .lg .middle } __Abschlussarbeiten begleiten__  
 
     Finale Abgaben, Anhänge, Kolloquien und Studierendenordner konsistent verwalten.
 
-    [:octicons-arrow-right-24: Abschlussarbeiten begleiten](workflows/thesis-tracking.md)
+    [:octicons-arrow-right-24: Abschlussarbeiten begleiten](usage/thesis-tracking.md)
 
 -   :material-robot:{ .lg .middle } __MCP-Agent anbinden__  
 
     Stellen Sie lokale Werkzeuge für kompatible KI-Agenten bereit.
 
-    [:octicons-arrow-right-24: MCP-Agent](workflows/mcp-agent.md)
+    [:octicons-arrow-right-24: MCP-Integration](usage/mcp.md)
 
 </div>
 

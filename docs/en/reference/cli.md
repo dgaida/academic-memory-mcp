@@ -22,7 +22,7 @@ Typical usage:
 
 Related pages:
 
-- [Use local search](../workflows/local-search.md)  
+- [Use local search](../search/index.md)  
 - [Indexing details](../usage/indexing-details.md)  
 
 ## `mcp-uni search`
@@ -55,7 +55,7 @@ The server exposes tools for compatible MCP clients. Use this mode when an agent
 
 Related pages:
 
-- [Connect an MCP agent](../workflows/mcp-agent.md)  
+- [MCP integration](../usage/mcp.md)  
 - [MCP integration](../usage/mcp.md)  
 - [MCP tools](mcp-tools.md)  
 

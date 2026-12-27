@@ -2,16 +2,16 @@
 
 Welcome to the **MCP University Memory System**! This system serves as your intelligent, local memory, assisting you in your daily tasks in university teaching and student administration.
 
-This Getting Started page provides a quick overview of the central use cases covered by the system and links to the respective detailed guides in the manual.
+This page provides a short overview of the central activities. Detailed guides live in the corresponding subject areas of the manual.
 
 ---
 
-## Overview of Use Cases
+## Main activities
 
-The system is built around six main use cases designed to simplify your academic routine:
+The system supports the following main activities:
 
-### 1. [Quick Email Search](usage/email-search.md)  
-*   **What is it?** Search through thousands of archived emails in a fraction of a second using a dedicated graphical user interface (Gradio GUI).  
+### 1. [Email search](usage/email-search.md)  
+*   **What is it?** Search archived emails through the current NiceGUI interface.  
 *   **Key Features:** Autocomplete, full-text search, direct jump to emails in Outlook or File Explorer.  
 *   **Learn more:** [Email Search Guide](usage/email-search.md).  
 

@@ -1,5 +1,6 @@
 """Gemeinsame Ingestion für klassenspezifische Memory-Indizes."""
 
+import hashlib
 import logging
 from pathlib import Path
 from typing import Any
@@ -71,9 +72,17 @@ class MemoryIndexer:
             dict[str, Any]: Status, Indexmetadaten und persistierte Chunks.
         """
         resolved_path = file_path.resolve()
+        source_hash = self._calculate_file_hash(resolved_path)
+        search_index = self.get_index(index_name)
+        if search_index.source_has_content_hash(str(resolved_path), source_hash):
+            logger.debug(
+                f"Unveränderte Memory-Datei wird nicht erneut indexiert: {resolved_path}, "
+                f"Index={index_name}"
+            )
+            return self._report(resolved_path, index_name, [], "skipped")
         content = self.parser_factory.parse(resolved_path)
         if not content:
-            self.get_index(index_name).replace_source_documents(str(resolved_path), [])
+            search_index.replace_source_documents(str(resolved_path), [])
             raise ValueError(f"Kein Text aus Memory-Datei extrahiert: {resolved_path}")
         chunks = chunk_text(
             content,
@@ -89,11 +98,12 @@ class MemoryIndexer:
                     "source_file": str(resolved_path),
                     "memory_index": index_name,
                     "chunk_index": chunk_index,
+                    "source_hash": source_hash,
                 },
             }
             for chunk_index, chunk in enumerate(chunks)
         ]
-        self.get_index(index_name).replace_source_documents(str(resolved_path), documents)
+        search_index.replace_source_documents(str(resolved_path), documents)
         logger.info(
             f"Memory-Datei persistent indexiert: {resolved_path}, Index={index_name}, "
             f"Chunks={len(chunks)}, Modell={self.config.embeddings.model}"
@@ -149,11 +159,29 @@ class MemoryIndexer:
         reports = []
         for source_file in source_files:
             try:
-                reports.append(self.index_file(index_name, source_file))
+                report = self.index_file(index_name, source_file)
+                if report["status"] != "skipped":
+                    reports.append(report)
             except (OSError, ValueError) as exc:
                 logger.warning(f"Memory-Datei konnte nicht synchronisiert werden: {source_file}: {exc}")
         self.get_index(index_name).remove_missing_source_documents(directory, source_files)
         return reports
+
+    @staticmethod
+    def _calculate_file_hash(file_path: Path) -> str:
+        """Berechnet den SHA-256-Hash einer Memory-Quelldatei.
+
+        Args:
+            file_path: Zu prüfende Quelldatei.
+
+        Returns:
+            str: Hexadezimaler SHA-256-Inhalts-Hash.
+        """
+        digest = hashlib.sha256()
+        with file_path.open("rb") as file_handle:
+            for block in iter(lambda: file_handle.read(1024 * 1024), b""):
+                digest.update(block)
+        return digest.hexdigest()
 
     def _report(
         self,
