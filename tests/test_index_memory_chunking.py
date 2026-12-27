@@ -90,8 +90,8 @@ def test_chunk_text_uses_configurable_size_and_overlap() -> None:
     assert chunks == ["0 1 2 3", "3 4 5 6", "6 7 8 9"]
 
 
-def test_chunk_text_preserves_paragraph_boundaries() -> None:
-    """Test that ordinary paragraphs become independent chunks.
+def test_chunk_text_packs_complete_paragraphs() -> None:
+    """Test that complete paragraphs share a chunk while they fit.
 
     Returns:
         None
@@ -104,13 +104,12 @@ def test_chunk_text_preserves_paragraph_boundaries() -> None:
     )
 
     assert chunks == [
-        "Erster Absatz mit Inhalt.",
-        "Zweiter Absatz bleibt eigenständig.",
+        "Erster Absatz mit Inhalt.\n\nZweiter Absatz bleibt eigenständig."
     ]
 
 
-def test_chunk_text_preserves_legal_sections() -> None:
-    """Test that legal sections end before the next section starts.
+def test_chunk_text_packs_complete_legal_sections() -> None:
+    """Test that complete legal sections share a chunk while they fit.
 
     Returns:
         None
@@ -123,8 +122,66 @@ def test_chunk_text_preserves_legal_sections() -> None:
     )
 
     assert chunks == [
-        "§ 1 Zweck\nDiese Ordnung gilt.\n\n(2) Sie regelt Details.",
-        "§ 2 Frist\nDie Frist endet heute.",
+        "§ 1 Zweck\nDiese Ordnung gilt.\n\n(2) Sie regelt Details.\n\n"
+        "§ 2 Frist\nDie Frist endet heute."
+    ]
+
+
+def test_short_heading_is_combined_with_following_paragraph() -> None:
+    """Test that a heading never becomes a standalone short chunk.
+
+    Returns:
+        None
+    """
+    chunks = chunk_text(
+        "Kurze Überschrift\n\nDer folgende Absatz erläutert den Inhalt vollständig.",
+        WordTokenizer(),
+        chunk_size=12,
+        overlap=4,
+    )
+
+    assert chunks == [
+        "Kurze Überschrift\n\nDer folgende Absatz erläutert den Inhalt vollständig."
+    ]
+
+
+def test_short_chunk_uses_sentence_prefix_from_following_paragraph() -> None:
+    """Test minimum size using complete sentences from the following paragraph.
+
+    Returns:
+        None
+    """
+    chunks = chunk_text(
+        "Kurze Überschrift\n\nDieser Satz liefert Kontext. Ein weiterer Satz bleibt hier.",
+        WordTokenizer(),
+        chunk_size=7,
+        overlap=4,
+    )
+
+    assert chunks == [
+        "Kurze Überschrift\n\nDieser Satz liefert Kontext.",
+        "Dieser Satz liefert Kontext.",
+        "Ein weiterer Satz bleibt hier.",
+    ]
+
+
+def test_three_complete_paragraphs_are_greedily_packed() -> None:
+    """Test greedy packing until the next complete paragraph no longer fits.
+
+    Returns:
+        None
+    """
+    chunks = chunk_text(
+        "Absatz eins hier.\n\nAbsatz zwei hier.\n\nAbsatz drei hier.\n\n"
+        "Absatz vier ist deutlich umfangreicher als alle vorherigen Absätze.",
+        WordTokenizer(),
+        chunk_size=10,
+        overlap=4,
+    )
+
+    assert chunks == [
+        "Absatz eins hier.\n\nAbsatz zwei hier.\n\nAbsatz drei hier.",
+        "Absatz vier ist deutlich umfangreicher als alle vorherigen Absätze.",
     ]
 
 

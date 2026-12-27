@@ -42,17 +42,18 @@ def chunk_text(
 ) -> List[str]:
     """Teilt Text struktur- und satzorientiert für den Memory-Index.
 
-    Juristische Paragraphen und gewöhnliche Absätze bilden bevorzugte, harte
-    Grenzen. Zu große Struktureinheiten werden ausschließlich an Satzgrenzen
-    geteilt; der Overlap besteht aus vollständigen Sätzen. Nur unstrukturierter
-    Text ohne erkennbare Satzgrenze verwendet als letzte Rückfallebene das
-    frühere tokenbasierte Fenster.
+    Juristische Paragraphen und gewöhnliche Absätze werden vollständig und
+    platzsparend zu Chunks gepackt. Passt die nächste Einheit nicht vollständig,
+    endet der Chunk bevorzugt an dieser Strukturgrenze. Wäre er dann kürzer als
+    ``overlap``, werden vollständige Anfangssätze der nächsten Einheit ergänzt.
+    Zu große Einzelstrukturen werden an Satzgrenzen geteilt. Nur Text ohne
+    erkennbare Satzgrenze verwendet als letzte Rückfallebene Tokenfenster.
 
     Args:
         text: Zu teilender Text.
         tokenizer: Tokenizer des konfigurierten Embedding-Modells.
         chunk_size: Angestrebte maximale Tokenanzahl pro Abschnitt.
-        overlap: Maximale Anzahl überlappender Tokens aus vollständigen Sätzen.
+        overlap: Mindestgröße regulärer Chunks und satzbasierter Überlappungswert.
 
     Returns:
         List[str]: Dekodierte, nicht leere Textabschnitte.
@@ -70,21 +71,8 @@ def chunk_text(
     if not normalized_text:
         return []
 
-    chunks: List[str] = []
-    for structural_unit in _split_structural_units(normalized_text):
-        unit_tokens = _encode(tokenizer, structural_unit)
-        if len(unit_tokens) <= chunk_size:
-            chunks.append(structural_unit.strip())
-            continue
-
-        sentences = _split_sentences(structural_unit)
-        if len(sentences) == 1:
-            chunks.extend(
-                _chunk_unstructured_text(structural_unit, tokenizer, chunk_size, overlap)
-            )
-            continue
-        chunks.extend(_chunk_sentences(sentences, tokenizer, chunk_size, overlap))
-    return [chunk for chunk in chunks if chunk]
+    structural_units = _split_structural_units(normalized_text)
+    return _chunk_structural_units(structural_units, tokenizer, chunk_size, overlap)
 
 
 def _encode(tokenizer: Any, text: str) -> List[int]:
@@ -144,6 +132,168 @@ def _split_sentences(text: str) -> List[str]:
     if remainder:
         sentences.append(remainder)
     return sentences
+
+
+def _chunk_structural_units(
+    structural_units: List[str],
+    tokenizer: Any,
+    chunk_size: int,
+    minimum_size: int,
+) -> List[str]:
+    """Packt möglichst viele vollständige Struktureinheiten in jeden Chunk.
+
+    Args:
+        structural_units: Absätze oder juristische Paragraphen.
+        tokenizer: Tokenizer des Embedding-Modells.
+        chunk_size: Maximale Tokenanzahl eines Chunks.
+        minimum_size: Angestrebte Mindestgröße eines regulären Chunks.
+
+    Returns:
+        List[str]: Struktur- und satzorientierte Chunks.
+    """
+    chunks: List[str] = []
+    current_units: List[str] = []
+
+    for structural_unit in structural_units:
+        unit_token_count = len(_encode(tokenizer, structural_unit))
+        if unit_token_count > chunk_size:
+            if current_units:
+                current_chunk = _join_structural_units(current_units)
+                if len(_encode(tokenizer, current_chunk)) < minimum_size:
+                    current_chunk = _extend_with_sentence_prefix(
+                        current_chunk,
+                        structural_unit,
+                        tokenizer,
+                        chunk_size,
+                        minimum_size,
+                    )
+                chunks.append(current_chunk)
+                current_units = []
+            sentences = _split_sentences(structural_unit)
+            if len(sentences) == 1:
+                chunks.extend(
+                    _chunk_unstructured_text(
+                        structural_unit,
+                        tokenizer,
+                        chunk_size,
+                        minimum_size,
+                    )
+                )
+            else:
+                chunks.extend(
+                    _chunk_sentences(sentences, tokenizer, chunk_size, minimum_size)
+                )
+            continue
+
+        candidate = _join_structural_units([*current_units, structural_unit])
+        if not current_units or len(_encode(tokenizer, candidate)) <= chunk_size:
+            current_units.append(structural_unit)
+            continue
+
+        current_chunk = _join_structural_units(current_units)
+        if len(_encode(tokenizer, current_chunk)) < minimum_size:
+            current_chunk = _extend_with_sentence_prefix(
+                current_chunk,
+                structural_unit,
+                tokenizer,
+                chunk_size,
+                minimum_size,
+            )
+        chunks.append(current_chunk)
+        current_units = [structural_unit]
+
+    if current_units:
+        final_chunk = _join_structural_units(current_units)
+        if chunks and len(_encode(tokenizer, final_chunk)) < minimum_size:
+            final_chunk = _prepend_sentence_suffix(
+                chunks[-1],
+                final_chunk,
+                tokenizer,
+                chunk_size,
+                minimum_size,
+            )
+        if not chunks or final_chunk != chunks[-1]:
+            chunks.append(final_chunk)
+    return [chunk for chunk in chunks if chunk]
+
+
+def _join_structural_units(structural_units: List[str]) -> str:
+    """Verbindet Absätze oder Paragraphen unter Erhalt ihrer sichtbaren Grenze.
+
+    Args:
+        structural_units: Zu verbindende Struktureinheiten.
+
+    Returns:
+        str: Mit Leerzeilen verbundener Text.
+    """
+    return "\n\n".join(unit.strip() for unit in structural_units if unit.strip())
+
+
+def _extend_with_sentence_prefix(
+    chunk: str,
+    following_unit: str,
+    tokenizer: Any,
+    chunk_size: int,
+    minimum_size: int,
+) -> str:
+    """Ergänzt einen zu kurzen Chunk um Anfangssätze der nächsten Einheit.
+
+    Die nächste Struktureinheit wird dadurch nicht verbraucht und erscheint im
+    folgenden Chunk nochmals vollständig. Das ist der strukturierte Overlap.
+
+    Args:
+        chunk: Bisheriger, zu kurzer Chunk.
+        following_unit: Nachfolgender Absatz oder Paragraph.
+        tokenizer: Tokenizer des Embedding-Modells.
+        chunk_size: Maximale Tokenanzahl.
+        minimum_size: Angestrebte Mindestgröße.
+
+    Returns:
+        str: Bis zur Mindestgröße erweiterter Chunk, soweit dies satzweise passt.
+    """
+    extended_chunk = chunk
+    for sentence in _split_sentences(following_unit):
+        candidate = _join_structural_units([extended_chunk, sentence])
+        if len(_encode(tokenizer, candidate)) > chunk_size:
+            break
+        extended_chunk = candidate
+        if len(_encode(tokenizer, extended_chunk)) >= minimum_size:
+            break
+    return extended_chunk
+
+
+def _prepend_sentence_suffix(
+    previous_chunk: str,
+    final_chunk: str,
+    tokenizer: Any,
+    chunk_size: int,
+    minimum_size: int,
+) -> str:
+    """Vergrößert einen kurzen Schlusschunk mit vollständigen Vorgängersätzen.
+
+    Args:
+        previous_chunk: Unmittelbar vorheriger Chunk.
+        final_chunk: Zu kurzer letzter Chunk.
+        tokenizer: Tokenizer des Embedding-Modells.
+        chunk_size: Maximale Tokenanzahl.
+        minimum_size: Angestrebte Mindestgröße.
+
+    Returns:
+        str: Schlusschunk mit möglichst kleinem vollständigem Satzpräfix.
+    """
+    selected_sentences: List[str] = []
+    for sentence in reversed(_split_sentences(previous_chunk)):
+        candidate = _join_structural_units(
+            [" ".join([sentence, *selected_sentences]), final_chunk]
+        )
+        if len(_encode(tokenizer, candidate)) > chunk_size:
+            break
+        selected_sentences.insert(0, sentence)
+        if len(_encode(tokenizer, candidate)) >= minimum_size:
+            return candidate
+    if selected_sentences:
+        return _join_structural_units([" ".join(selected_sentences), final_chunk])
+    return final_chunk
 
 
 def _ends_with_non_terminal_abbreviation(text: str) -> bool:
