@@ -4,12 +4,12 @@ Die Begleitung von Bachelor- und Masterarbeiten ist ein eigenständiges Hauptzie
 
 ## Was wird unterstützt?
 
-- E-Mails zu Bachelor- und Masterarbeiten klassifizieren und archivieren.
-- Anhänge, insbesondere finale PDF-Abgaben, im passenden Studierendenordner speichern.
-- Personen- und Arbeitskontext aus E-Mail-Historie, Profilen und lokalen Dokumenten zusammenführen.
-- Eine Erinnerung zum Lesen und Bewerten einer finalen Abgabe anlegen.
-- Für ein Kolloquium eine `config.json` im Studierendenordner erzeugen oder aktualisieren.
-- Den Kolloquiumstermin mit Outlook und nachgelagerten Formular- oder Protokollwerkzeugen verbinden.
+- E-Mails zu Bachelor- und Masterarbeiten klassifizieren und archivieren.  
+- Anhänge, insbesondere finale PDF-Abgaben, im passenden Studierendenordner speichern.  
+- Personen- und Arbeitskontext aus E-Mail-Historie, Profilen und lokalen Dokumenten zusammenführen.  
+- Eine Erinnerung zum Lesen und Bewerten einer finalen Abgabe anlegen.  
+- Für ein Kolloquium eine `config.json` im Studierendenordner erzeugen oder aktualisieren.  
+- Den Kolloquiumstermin mit Outlook und nachgelagerten Formular- oder Protokollwerkzeugen verbinden.  
 
 ## Typischer Ablauf
 
@@ -53,9 +53,9 @@ mcp-uni search "Kolloquium Bachelorarbeit Mustermann"
 
 ## Verwandte Seiten
 
-- [E-Mail-Workflow](email-workflow.md)
-- [Terminvorbereitung und Terminverwaltung](appointment-management.md)
-- [Personen-Steckbriefe](profiles.md)
-- [Aktion: finale Abgabe](actions/action-5-aufgabe-kalender.md)
-- [Aktion: Kolloquium-Termin](actions/action-6-kolloquium-termin.md)
-- [colloquium-protocol-creator](https://dgaida.github.io/colloquium-protocol-creator/)
+- [E-Mail-Workflow](email-workflow.md)  
+- [Terminvorbereitung und Terminverwaltung](appointment-management.md)  
+- [Personen-Steckbriefe](profiles.md)  
+- [Aktion: finale Abgabe](actions/action-5-aufgabe-kalender.md)  
+- [Aktion: Kolloquium-Termin](actions/action-6-kolloquium-termin.md)  
+- [colloquium-protocol-creator](https://dgaida.github.io/colloquium-protocol-creator/)  

@@ -2,20 +2,20 @@
 
 Die Terminverwaltung ist eine der zentralen Aktivitäten von MCP University. Sie verbindet Outlook-Termine mit E-Mail-Verläufen, Personen-Steckbriefen, Studierendenordnern und lokalen Dokumenten. So entsteht vor einem Gespräch ein gemeinsamer, überprüfbarer Kontext.
 
-!!! tip "Schnellstart"
-    1. Outlook-Termine und freie Zeitfenster exportieren.
-    2. `python scripts/email_class_gui_nicegui.py` starten.
-    3. Den Tab **„Wochen-Termine & Steckbrief“** öffnen und einen Termin auswählen.
+!!! tip "Schnellstart"  
+    1. Outlook-Termine und freie Zeitfenster exportieren.  
+    2. `python scripts/email_class_gui_nicegui.py` starten.  
+    3. Den Tab **„Wochen-Termine & Steckbrief“** öffnen und einen Termin auswählen.  
 
 ## Was die Terminverwaltung leistet
 
-- Wochenübersicht der aus Outlook exportierten Termine.
-- Ermittlung und Auswahl einzelner Teilnehmer.
-- Zuordnung zu einem passenden E-Mail-Archiv und Studierendenordner.
-- Anzeige der letzten E-Mails, Anhänge und `.emails_summary.md`.
-- Anzeige oder Aktualisierung des Personen-Steckbriefs.
-- Direkter Zugriff auf lokale Ordner und E-Mails.
-- Unterstützung von Terminanfragen, Konfliktprüfung und Buchungen im E-Mail-Workflow.
+- Wochenübersicht der aus Outlook exportierten Termine.  
+- Ermittlung und Auswahl einzelner Teilnehmer.  
+- Zuordnung zu einem passenden E-Mail-Archiv und Studierendenordner.  
+- Anzeige der letzten E-Mails, Anhänge und `.emails_summary.md`.  
+- Anzeige oder Aktualisierung des Personen-Steckbriefs.  
+- Direkter Zugriff auf lokale Ordner und E-Mails.  
+- Unterstützung von Terminanfragen, Konfliktprüfung und Buchungen im E-Mail-Workflow.  
 
 Die aktuelle Oberfläche ist `scripts/email_class_gui_nicegui.py`. Die früheren separaten Appointment-/Gradio-Oberflächen gehören nicht zum unterstützten Workflow.
 
@@ -44,11 +44,11 @@ flowchart TD
 
 Die Archivklasse wird in dieser Reihenfolge bestimmt:
 
-1. Ein konfigurierter Klassenname im Termintitel.
-2. Der lokale E-Mail-Klassifizierer.
-3. Prüfung, ob im gefundenen Klassenpfad ein passender Teilnehmerordner existiert.
-4. Lokales Ollama-Fallback innerhalb der erlaubten Klassen.
-5. `Other`, wenn keine belastbare Zuordnung möglich ist.
+1. Ein konfigurierter Klassenname im Termintitel.  
+2. Der lokale E-Mail-Klassifizierer.  
+3. Prüfung, ob im gefundenen Klassenpfad ein passender Teilnehmerordner existiert.  
+4. Lokales Ollama-Fallback innerhalb der erlaubten Klassen.  
+5. `Other`, wenn keine belastbare Zuordnung möglich ist.  
 
 Bei mehreren eingeladenen Personen kann zwischen den Teilnehmern gewechselt werden. Summary, Steckbrief und E-Mail-Listen werden für die ausgewählte Person neu geladen. Für die Namenssuche gelten dieselben Regeln wie im E-Mail-Workflow: bevorzugt wird ein eindeutiges Matching zwischen Anzeigename und E-Mail-Lokalteil, danach ein Fallback auf punktgetrennte Bestandteile.
 
@@ -56,10 +56,10 @@ Bei mehreren eingeladenen Personen kann zwischen den Teilnehmern gewechselt werd
 
 Die Terminverwaltung umfasst auch die Kalenderlogik der Aktion **„Antwort schreiben“**. Das System kann allgemeine Anfragen, konkrete Vorschläge und Bestätigungen erkennen:
 
-1. Bestehende Termine werden auf Konflikte geprüft.
-2. Bei einer freien Zeit wird über `manage_calendar_appointment` ein Outlook-Termin vorbereitet oder angelegt.
-3. Bei einer allgemeinen Anfrage oder einem Konflikt werden freie Slots aus `data/free_slots.md` verwendet.
-4. Vergangene Termine werden nicht neu gebucht.
+1. Bestehende Termine werden auf Konflikte geprüft.  
+2. Bei einer freien Zeit wird über `manage_calendar_appointment` ein Outlook-Termin vorbereitet oder angelegt.  
+3. Bei einer allgemeinen Anfrage oder einem Konflikt werden freie Slots aus `data/free_slots.md` verwendet.  
+4. Vergangene Termine werden nicht neu gebucht.  
 
 Termine werden in `Europe/Berlin` verarbeitet. Die Standarddauer beträgt 30 Minuten. Für Kolloquien kann ein spezieller Workflow eine längere Dauer vorgeben; siehe [Kolloquium-Termin](actions/action-6-kolloquium-termin.md). Kalenderänderungen bleiben eine überprüfungspflichtige Aktion.
 
@@ -75,8 +75,8 @@ Termine werden in `Europe/Berlin` verarbeitet. Die Standarddauer beträgt 30 Min
 
 ## Verwandte Seiten
 
-- [E-Mail-Workflow](email-workflow.md)
-- [E-Mail-Suche](email-search.md)
-- [Personen-Steckbriefe](profiles.md)
-- [Outlook-Makros](outlook-macros.md)
-- [MCP-Tools: Kalender](../reference/mcp-tools.md)
+- [E-Mail-Workflow](email-workflow.md)  
+- [E-Mail-Suche](email-search.md)  
+- [Personen-Steckbriefe](profiles.md)  
+- [Outlook-Makros](outlook-macros.md)  
+- [MCP-Tools: Kalender](../reference/mcp-tools.md)  
