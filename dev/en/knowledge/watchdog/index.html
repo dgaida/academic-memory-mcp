@@ -1728,7 +1728,12 @@ messages whose mail date is no more than 365 days old are included. The
 Watchdog logs the search and the number of matching messages found and included.
 Matching is based on mail addresses: <code>Inbox</code> uses the sender, while <code>SentItems</code>
 uses direct recipients (<code>To</code> and <code>Cc</code>). A JSON address index is maintained next
-to each dataset class folder for every dataset, class, and mail folder.</p>
+to each dataset class folder for every dataset, class, and mail folder.
+At student level, the Watchdog always checks both directions consecutively,
+regardless of whether the physical subfolders exist. Real or virtual messages
+in both <code>Inbox</code> and <code>SentItems</code> produce <code>.emails_summary.md</code>. Only when the
+opposite direction is also empty in the training/test index does it create only
+<code>.Inbox_summary.md</code> or <code>.SentItems_summary.md</code>, respectively.</p>
 <h2 id="what-does-the-gui-display">What does the GUI display?<a class="headerlink" href="#what-does-the-gui-display" title="Permanent link">¶</a></h2>
 <p>The GUI displays only successful persistent indexing results:</p>
 <ul>

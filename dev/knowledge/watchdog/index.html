@@ -1728,7 +1728,13 @@ Suche sowie die Anzahl der gefundenen und berücksichtigten Mails.
 Die Zuordnung erfolgt über Mailadressen: Bei <code>Inbox</code> wird der Absender, bei
 <code>SentItems</code> werden die direkten Empfänger (<code>To</code> und <code>Cc</code>) verwendet. Pro
 Dataset, Klasse und Mailordner wird dafür ein JSON-Adressindex neben dem
-Klassenordner gepflegt.</p>
+Klassenordner gepflegt.
+Der Watchdog prüft auf Studentenebene immer zuerst beide Richtungen direkt
+nacheinander, unabhängig davon, ob die physischen Unterordner existieren. Gibt
+es reale oder virtuelle Mails in <code>Inbox</code> und <code>SentItems</code>, erzeugt er
+<code>.emails_summary.md</code>. Nur wenn die Gegenrichtung auch im Train-/Testindex leer
+ist, wird stattdessen ausschließlich <code>.Inbox_summary.md</code> beziehungsweise
+<code>.SentItems_summary.md</code> erzeugt.</p>
 <h2 id="was-zeigt-die-gui">Was zeigt die GUI?<a class="headerlink" href="#was-zeigt-die-gui" title="Permanent link">¶</a></h2>
 <p>Die GUI zeigt ausschließlich Ergebnisse erfolgreicher persistenter Indexoperationen:</p>
 <ul>

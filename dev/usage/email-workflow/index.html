@@ -2169,6 +2169,7 @@
 <p>Der technische RAG-Ablauf ist unter <a href="../rag-process/">RAG-Prozess</a> beschrieben.</p>
 <h2 id="8-aktionen">8. Aktionen<a class="headerlink" href="#8-aktionen" title="Permanent link">¶</a></h2>
 <p>Die GUI schlägt eine Aktion vor. Sie können diese vor der Ausführung ändern.</p>
+<p>Eine manuell gewählte Aktion bleibt auch bei <strong>„Alle E-Mails im Detail-Tab verarbeiten“</strong> verbindlich. Unmittelbar vor der Stapelverarbeitung synchronisiert die GUI die sichtbaren Auswahlfelder mit dem internen Zustand; ein Neurendern darf die Auswahl daher nicht auf den automatischen Vorschlag zurücksetzen.</p>
 <table>
 <thead>
 <tr>
@@ -2201,6 +2202,7 @@
 </tbody>
 </table>
 <p>Automatische Archivierung wird vorgeschlagen, wenn eine E-Mail alt ist, bereits beantwortet wurde oder im Ordner <code>SentItems</code> liegt.</p>
+<p>Die technischen Kontextquellen sind nur interne Arbeitsgrundlagen. Ein erzeugter E-Mail-Text erwähnt weder Wissensquellen, Retrieval, RAG, Memory-Chunks noch fehlende Angaben in einer Datenbasis. Falls eine Information nicht verlässlich bestimmt werden kann, formuliert der Entwurf dies natürlich aus Sicht des Absenders, ohne den technischen Erstellungsprozess offenzulegen.</p>
 <h2 id="9-terminlogik-in-aktion-1">9. Terminlogik in Aktion 1<a class="headerlink" href="#9-terminlogik-in-aktion-1" title="Permanent link">¶</a></h2>
 <p>Bei „Antwort schreiben“ erkennt das System Terminanfragen und Zusagen:</p>
 <ol>

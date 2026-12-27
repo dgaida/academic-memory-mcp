@@ -2170,6 +2170,7 @@
 <p>The technical RAG flow is described under <a href="../rag-process/">RAG Process</a>.</p>
 <h2 id="8-actions">8. Actions<a class="headerlink" href="#8-actions" title="Permanent link">¶</a></h2>
 <p>The GUI suggests an action. You can change it before execution.</p>
+<p>A manually selected action remains authoritative when using <strong>“Process all emails in the detail tab”</strong>. Immediately before batch processing, the GUI synchronizes the visible selection fields with its internal state, so rerendering cannot restore the automatic suggestion.</p>
 <table>
 <thead>
 <tr>
@@ -2202,6 +2203,7 @@
 </tbody>
 </table>
 <p>Automatic archiving is suggested when an email is old, already answered, or located in <code>SentItems</code>.</p>
+<p>Technical context sources are internal working material only. A generated email does not mention knowledge sources, retrieval, RAG, Memory chunks, or missing information in a database. If information cannot be established reliably, the draft expresses this naturally from the sender's perspective without disclosing the technical generation process.</p>
 <h2 id="9-appointment-logic-in-action-1">9. Appointment logic in Action 1<a class="headerlink" href="#9-appointment-logic-in-action-1" title="Permanent link">¶</a></h2>
 <p>When “Write reply” is selected, the system detects appointment requests and confirmations:</p>
 <ol>
