@@ -1,7 +1,37 @@
 """Utilities for memory index management."""
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict, List
+
+
+_LEGAL_SECTION_PATTERN = re.compile(
+    r"(?im)^(?=\s*(?:§{1,2}\s*\d+[a-z]*|Art(?:ikel)?\.?\s+\d+[a-z]*))"
+)
+_SENTENCE_BOUNDARY_PATTERN = re.compile(r"(?<=[.!?])\s+")
+_NON_TERMINAL_ABBREVIATIONS = (
+    "abs.",
+    "art.",
+    "bzw.",
+    "ca.",
+    "d. h.",
+    "dr.",
+    "e. v.",
+    "etc.",
+    "ggf.",
+    "insb.",
+    "lit.",
+    "max.",
+    "min.",
+    "nr.",
+    "prof.",
+    "s.",
+    "sog.",
+    "u. a.",
+    "u. ä.",
+    "vgl.",
+    "z. b.",
+)
 
 
 def chunk_text(
@@ -10,13 +40,19 @@ def chunk_text(
     chunk_size: int = 768,
     overlap: int = 128,
 ) -> List[str]:
-    """Teilt Text anhand des Embedding-Tokenizers in überlappende Abschnitte.
+    """Teilt Text struktur- und satzorientiert für den Memory-Index.
+
+    Juristische Paragraphen und gewöhnliche Absätze bilden bevorzugte, harte
+    Grenzen. Zu große Struktureinheiten werden ausschließlich an Satzgrenzen
+    geteilt; der Overlap besteht aus vollständigen Sätzen. Nur unstrukturierter
+    Text ohne erkennbare Satzgrenze verwendet als letzte Rückfallebene das
+    frühere tokenbasierte Fenster.
 
     Args:
         text: Zu teilender Text.
         tokenizer: Tokenizer des konfigurierten Embedding-Modells.
-        chunk_size: Maximale Tokenanzahl pro Abschnitt.
-        overlap: Überlappende Tokenanzahl benachbarter Abschnitte.
+        chunk_size: Angestrebte maximale Tokenanzahl pro Abschnitt.
+        overlap: Maximale Anzahl überlappender Tokens aus vollständigen Sätzen.
 
     Returns:
         List[str]: Dekodierte, nicht leere Textabschnitte.
@@ -26,8 +62,215 @@ def chunk_text(
     """
     if chunk_size <= 0 or overlap < 0 or overlap >= chunk_size:
         raise ValueError("chunk_size muss positiv und overlap kleiner als chunk_size sein.")
-    tokens = tokenizer.encode(text, add_special_tokens=False)
-    chunks = []
+    normalized_text = re.sub(
+        r"[ \t]+\n",
+        "\n",
+        text.replace("\r\n", "\n").replace("\r", "\n"),
+    ).strip()
+    if not normalized_text:
+        return []
+
+    chunks: List[str] = []
+    for structural_unit in _split_structural_units(normalized_text):
+        unit_tokens = _encode(tokenizer, structural_unit)
+        if len(unit_tokens) <= chunk_size:
+            chunks.append(structural_unit.strip())
+            continue
+
+        sentences = _split_sentences(structural_unit)
+        if len(sentences) == 1:
+            chunks.extend(
+                _chunk_unstructured_text(structural_unit, tokenizer, chunk_size, overlap)
+            )
+            continue
+        chunks.extend(_chunk_sentences(sentences, tokenizer, chunk_size, overlap))
+    return [chunk for chunk in chunks if chunk]
+
+
+def _encode(tokenizer: Any, text: str) -> List[int]:
+    """Kodiert Text ohne modellabhängige Spezialtokens.
+
+    Args:
+        tokenizer: Tokenizer des Embedding-Modells.
+        text: Zu kodierender Text.
+
+    Returns:
+        List[int]: Token-IDs des Textes.
+    """
+    return list(tokenizer.encode(text, add_special_tokens=False))
+
+
+def _split_structural_units(text: str) -> List[str]:
+    """Ermittelt juristische Paragraphen oder gewöhnliche Textabsätze.
+
+    Args:
+        text: Normalisierter Dokumenttext.
+
+    Returns:
+        List[str]: Struktureinheiten in ursprünglicher Reihenfolge.
+    """
+    legal_starts = [match.start() for match in _LEGAL_SECTION_PATTERN.finditer(text)]
+    if legal_starts:
+        boundaries = ([0] if legal_starts[0] > 0 else []) + legal_starts + [len(text)]
+        return [
+            text[start:end].strip()
+            for start, end in zip(boundaries, boundaries[1:])
+            if text[start:end].strip()
+        ]
+
+    paragraphs = re.split(r"\n\s*\n+", text)
+    return [paragraph.strip() for paragraph in paragraphs if paragraph.strip()]
+
+
+def _split_sentences(text: str) -> List[str]:
+    """Zerlegt eine Struktureinheit an belastbaren Satzgrenzen.
+
+    Args:
+        text: Inhalt eines Absatzes oder juristischen Paragraphen.
+
+    Returns:
+        List[str]: Vollständige Sätze; bekannte Abkürzungen bleiben erhalten.
+    """
+    sentences: List[str] = []
+    sentence_start = 0
+    for boundary in _SENTENCE_BOUNDARY_PATTERN.finditer(text):
+        candidate = text[sentence_start : boundary.start()].strip()
+        if candidate.endswith(".") and _ends_with_non_terminal_abbreviation(candidate):
+            continue
+        if candidate:
+            sentences.append(candidate)
+        sentence_start = boundary.end()
+    remainder = text[sentence_start:].strip()
+    if remainder:
+        sentences.append(remainder)
+    return sentences
+
+
+def _ends_with_non_terminal_abbreviation(text: str) -> bool:
+    """Prüft, ob ein Punkt zu einer häufigen deutschen Abkürzung gehört.
+
+    Args:
+        text: Potenzieller Satz bis einschließlich Punkt.
+
+    Returns:
+        bool: ``True``, wenn an dieser Stelle kein Satz endet.
+    """
+    lowered_text = text.lower()
+    if any(
+        lowered_text == abbreviation or lowered_text.endswith(f" {abbreviation}")
+        for abbreviation in _NON_TERMINAL_ABBREVIATIONS
+    ):
+        return True
+    last_token = lowered_text.rsplit(maxsplit=1)[-1]
+    return bool(re.fullmatch(r"(?:\d+|[a-zäöü])\.", last_token))
+
+
+def _chunk_sentences(
+    sentences: List[str],
+    tokenizer: Any,
+    chunk_size: int,
+    overlap: int,
+) -> List[str]:
+    """Packt vollständige Sätze mit satzbasiertem Overlap in Chunks.
+
+    Args:
+        sentences: Sätze einer zu großen Struktureinheit.
+        tokenizer: Tokenizer des Embedding-Modells.
+        chunk_size: Angestrebte maximale Chunkgröße.
+        overlap: Maximale Overlap-Größe in Tokens.
+
+    Returns:
+        List[str]: An Satzgrenzen beginnende und endende Chunks.
+    """
+    sentence_tokens = [_encode(tokenizer, sentence) for sentence in sentences]
+    chunks: List[str] = []
+    current_sentences: List[str] = []
+    current_token_counts: List[int] = []
+
+    for sentence, tokens in zip(sentences, sentence_tokens):
+        token_count = len(tokens)
+        if token_count > chunk_size:
+            if current_sentences:
+                chunks.append(" ".join(current_sentences).strip())
+                current_sentences = []
+                current_token_counts = []
+            chunks.extend(
+                _chunk_unstructured_text(sentence, tokenizer, chunk_size, overlap)
+            )
+            continue
+        candidate = " ".join([*current_sentences, sentence])
+        if current_sentences and len(_encode(tokenizer, candidate)) > chunk_size:
+            chunks.append(" ".join(current_sentences).strip())
+            current_sentences, current_token_counts = _overlap_suffix(
+                current_sentences,
+                current_token_counts,
+                overlap,
+                chunk_size - token_count,
+            )
+            while current_sentences and len(
+                _encode(tokenizer, " ".join([*current_sentences, sentence]))
+            ) > chunk_size:
+                current_sentences.pop(0)
+                current_token_counts.pop(0)
+        current_sentences.append(sentence)
+        current_token_counts.append(token_count)
+
+    if current_sentences:
+        final_chunk = " ".join(current_sentences).strip()
+        if not chunks or final_chunk != chunks[-1]:
+            chunks.append(final_chunk)
+    return chunks
+
+
+def _overlap_suffix(
+    sentences: List[str],
+    token_counts: List[int],
+    overlap: int,
+    available_tokens: int,
+) -> tuple[List[str], List[int]]:
+    """Wählt den größtmöglichen Overlap aus vollständigen Sätzen.
+
+    Args:
+        sentences: Sätze des vorherigen Chunks.
+        token_counts: Tokenanzahl je Satz.
+        overlap: Konfigurierte maximale Overlap-Größe.
+        available_tokens: Platz vor dem nächsten Satz.
+
+    Returns:
+        tuple[List[str], List[int]]: Übernommene Sätze und Tokenanzahlen.
+    """
+    selected_count = 0
+    selected_tokens = 0
+    allowed_tokens = min(overlap, max(available_tokens, 0))
+    for token_count in reversed(token_counts):
+        if selected_tokens + token_count > allowed_tokens:
+            break
+        selected_count += 1
+        selected_tokens += token_count
+    if selected_count == 0:
+        return [], []
+    return sentences[-selected_count:], token_counts[-selected_count:]
+
+
+def _chunk_unstructured_text(
+    text: str,
+    tokenizer: Any,
+    chunk_size: int,
+    overlap: int,
+) -> List[str]:
+    """Teilt überlangen Text ohne erkennbare Satzgrenzen tokenbasiert.
+
+    Args:
+        text: Unstrukturierter Text.
+        tokenizer: Tokenizer des Embedding-Modells.
+        chunk_size: Maximale Tokenanzahl pro Chunk.
+        overlap: Tokenbasierter Overlap der Rückfallebene.
+
+    Returns:
+        List[str]: Dekodierte, nicht leere Textfenster.
+    """
+    tokens = _encode(tokenizer, text)
+    chunks: List[str] = []
     for position in range(0, len(tokens), chunk_size - overlap):
         chunk_tokens = tokens[position : position + chunk_size]
         chunk = tokenizer.decode(chunk_tokens).strip()
