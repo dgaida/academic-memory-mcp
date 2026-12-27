@@ -883,10 +883,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#docling-pdf-parsing" class="md-nav__link">
+  <a href="#liteparse-pdf-parsing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Docling (PDF Parsing)
+        LiteParse (PDF parsing)
       
     </span>
   </a>
@@ -3995,10 +3995,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#docling-pdf-parsing" class="md-nav__link">
+  <a href="#liteparse-pdf-parsing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Docling (PDF Parsing)
+        LiteParse (PDF parsing)
       
     </span>
   </a>
@@ -4087,7 +4087,7 @@
 <ol>
 <li>
 <p><strong>Create Conda Environment:</strong><br />
-   Create the new environment with all dependencies (including Python, PyTorch, and libraries such as Docling):
+   Create the new environment with all dependencies (including Python, PyTorch, and PDF libraries such as LiteParse):
    <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>conda<span class="w"> </span>env<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>environment.yml
 </code></pre></div></p>
 </li>
@@ -4123,12 +4123,12 @@
 <p>The system requires a running Ollama instance.<br />
 - <strong>Download:</strong> <a href="https://ollama.com">ollama.com</a><br />
 - <strong>Models:</strong> By default, the model <a href="https://ollama.com/library/gemma4">gemma4:e2b</a> (<code>gemma4:e2b</code>) is used. You can change this in <code>config/models.yaml</code>.  </p>
-<h3 id="docling-pdf-parsing">Docling (PDF Parsing)<a class="headerlink" href="#docling-pdf-parsing" title="Permanent link">&para;</a></h3>
-<p>The system uses Docling for optimal PDF extraction. This is automatically installed as a dependency during the installation of <code>mcp-university</code> (via <code>pip install -e .</code>).
-If you still need to install it separately:
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"docling"</span>
+<h3 id="liteparse-pdf-parsing">LiteParse (PDF parsing)<a class="headerlink" href="#liteparse-pdf-parsing" title="Permanent link">&para;</a></h3>
+<p>The system primarily uses LiteParse for PDF extraction. LiteParse is installed automatically with <code>mcp-university</code>, so a separate installation is normally unnecessary.</p>
+<p>If LiteParse is missing from an existing environment, install it with:</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>pip<span class="w"> </span>install<span class="w"> </span>liteparse
 </code></pre></div>
-Ensure that the necessary model weights for Docling are initialized (usually happens automatically on the first run).</p>
+<p>The current parser implementation still includes Docling as a fallback: it is invoked only when LiteParse fails or returns no content. Docling is therefore currently also listed as a project dependency, but it is not the regular PDF parser.</p>
 <h2 id="verify-installation">Verify Installation<a class="headerlink" href="#verify-installation" title="Permanent link">&para;</a></h2>
 <p>Check if the CLI tool was installed correctly:</p>
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>mcp-uni<span class="w"> </span>--help

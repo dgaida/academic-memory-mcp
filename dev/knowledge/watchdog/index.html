@@ -1713,6 +1713,13 @@
     A --&gt; H[OKF bei PDF]
 </div>
 <p>Bei Änderungen ersetzt der Watchdog alle alten Chunks der Quelldatei. Bei Datei- oder Ordnerlöschungen entfernt er die betroffenen Chunks. Beim Start synchronisiert er alle konfigurierten Memory-Ordner, sodass Änderungen während einer Unterbrechung nachgeholt werden.</p>
+<p>Fällige rekursive Ordnerzusammenfassungen und die persistente Memory-Indexierung
+werden in zwei getrennten Workern parallel ausgeführt. Die Zusammenfassung nutzt
+den konfigurierten Ollama-Dienst; die Memory-Indexierung arbeitet unabhängig davon
+mit Parser, Embedding-Modell, Qdrant und BM25. Die anschließende OKF-Neuerzeugung
+bleibt bewusst separat, damit sie nicht gleichzeitig mit der Memory-Indexierung
+auf denselben Quelldokumenten arbeitet. Die GUI kann beide parallel laufenden
+Aufgaben gleichzeitig anzeigen.</p>
 <h2 id="studentenordner-und-semester">Studentenordner und Semester<a class="headerlink" href="#studentenordner-und-semester" title="Permanent link">¶</a></h2>
 <p>Bei einer fälligen Aktualisierung prüft der Watchdog alle <code>Inbox</code>- und
 <code>SentItems</code>-Ordner der konfigurierten E-Mailklassen. Für jeden Studenten wird

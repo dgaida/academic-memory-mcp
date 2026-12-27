@@ -1714,6 +1714,12 @@
     A --&gt; H[OKF for PDF]
 </div>
 <p>For changes, the Watchdog replaces all old chunks belonging to the source file. File or directory deletions remove the affected chunks. At startup it synchronizes every configured Memory folder, catching changes made while it was offline.</p>
+<p>Due recursive folder summaries and persistent Memory indexing run in parallel in
+two separate workers. Summarization uses the configured Ollama service, while
+Memory indexing independently uses the parser, embedding model, Qdrant, and
+BM25. The subsequent OKF rebuild intentionally remains separate so that it does
+not access the same source documents at the same time as Memory indexing. The
+GUI can display both concurrently running tasks.</p>
 <h2 id="student-folders-and-semesters">Student folders and semesters<a class="headerlink" href="#student-folders-and-semesters" title="Permanent link">¶</a></h2>
 <p>During a due update, the Watchdog checks every <code>Inbox</code> and <code>SentItems</code> folder
 of the configured email classes. For each student it determines the oldest

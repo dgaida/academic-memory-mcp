@@ -3762,18 +3762,18 @@
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">chunk_overlap</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">128</span>
 </code></pre></div>
 <p>The values are tokens produced by the BGE-M3 tokenizer. <code>chunk_size</code> is a target upper bound, not an instruction to fill every chunk to the last token. Chunking observes the following boundaries in order:</p>
-<p>&lt;&lt;&lt;&lt;&lt;&lt;&lt; Updated upstream
+<p>&lt;&lt;&lt;&lt;&lt;&lt;&lt; Updated upstream<br />
 1. Legal sections beginning with headings such as <code>§ 12</code> or <code>Art. 5</code> are preserved as independent units.<br />
 2. In text without legal sectioning, every paragraph separated by a blank line becomes its own chunk, even if this uses fewer than 768 tokens.<br />
 3. Only a paragraph or legal section exceeding the target size is split further. It is split at sentence boundaries, so regular chunks begin and end with complete sentences.<br />
 4. Overlap copies complete sentences only, up to 128 tokens. It may therefore be smaller than the configured value.<br />
 5. A token-based fallback remains necessary only for a single oversized unit without a detectable sentence boundary, in order to respect the model limit.<br />
-=======
-1. Legal sections beginning with headings such as <code>§ 12</code> or <code>Art. 5</code>, as well as ordinary paragraphs separated by blank lines, are first detected as complete structural units.
-2. The chunk is then greedily filled with as many complete paragraphs or legal sections as fit below 768 tokens. Three suitable paragraphs can therefore share one chunk.
-3. If the next structural unit no longer fits completely, the chunk ends before it. <code>chunk_overlap</code> also serves as the minimum size here: a regular chunk should contain at least 128 tokens by default.
-4. If the chunk would be shorter at that structural boundary, complete opening sentences from the next unit are added until at least 128 tokens are reached or no further sentence fits. The next unit remains complete in the following chunk; the added sentences form the structured overlap. This prevents short headings from ever standing alone.
-5. Only a single paragraph or legal section that itself exceeds the target size is split at sentence boundaries. A single oversized sentence without a usable sentence boundary requires token-based splitting as the final fallback.</p>
+=======<br />
+1. Legal sections beginning with headings such as <code>§ 12</code> or <code>Art. 5</code>, as well as ordinary paragraphs separated by blank lines, are first detected as complete structural units.<br />
+2. The chunk is then greedily filled with as many complete paragraphs or legal sections as fit below 768 tokens. Three suitable paragraphs can therefore share one chunk.<br />
+3. If the next structural unit no longer fits completely, the chunk ends before it. <code>chunk_overlap</code> also serves as the minimum size here: a regular chunk should contain at least 128 tokens by default.<br />
+4. If the chunk would be shorter at that structural boundary, complete opening sentences from the next unit are added until at least 128 tokens are reached or no further sentence fits. The next unit remains complete in the following chunk. In addition, every regular successor chunk starts with complete sentences from the end of the previous chunk. At least 128 overlap tokens are targeted; indivisible sentence boundaries may make the actual overlap larger, or smaller when space is insufficient. This prevents short headings from standing alone and preserves context across chunk boundaries.
+5. Only a single paragraph or legal section that itself exceeds the target size is split at sentence boundaries. A single oversized sentence without a usable sentence boundary requires token-based splitting as the final fallback.  </p>
 <blockquote>
 <blockquote>
 <blockquote>

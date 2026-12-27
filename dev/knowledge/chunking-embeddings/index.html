@@ -3760,18 +3760,18 @@
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">chunk_overlap</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">128</span>
 </code></pre></div>
 <p>Die Werte sind Tokens des BGE-M3-Tokenizers. <code>chunk_size</code> ist dabei eine Zielobergrenze und keine Aufforderung, jeden Chunk bis zum letzten Token zu füllen. Das Chunking beachtet folgende Grenzen in dieser Reihenfolge:</p>
-<p>&lt;&lt;&lt;&lt;&lt;&lt;&lt; Updated upstream
+<p>&lt;&lt;&lt;&lt;&lt;&lt;&lt; Updated upstream<br />
 1. Juristische Paragraphen ab Überschriften wie <code>§ 12</code> oder <code>Art. 5</code> werden als eigenständige Einheiten erhalten.<br />
 2. In nicht juristisch gegliederten Texten bildet jeder durch eine Leerzeile getrennte Absatz einen eigenen Chunk, auch wenn dadurch weniger als 768 Tokens genutzt werden.<br />
 3. Nur ein Absatz oder Paragraph, der die Zielgröße überschreitet, wird weiter geteilt. Die Teilung erfolgt an Satzgrenzen, sodass reguläre Chunks mit einem vollständigen Satz beginnen und enden.<br />
 4. Der Overlap übernimmt ausschließlich vollständige Sätze und höchstens 128 Tokens. Er kann daher kleiner als der konfigurierte Wert sein.<br />
 5. Nur bei einer einzelnen überlangen Einheit ohne erkennbare Satzgrenze bleibt ein tokenbasierter Fallback notwendig, damit die Modellgrenze eingehalten werden kann.<br />
-=======
-1. Juristische Paragraphen ab Überschriften wie <code>§ 12</code> oder <code>Art. 5</code> sowie gewöhnliche, durch Leerzeilen getrennte Absätze werden zunächst als vollständige Struktureinheiten erkannt.
-2. Der Chunk wird anschließend gierig mit so vielen vollständigen Absätzen oder Paragraphen gefüllt, wie unterhalb von 768 Tokens vollständig hineinpassen. Drei passende Absätze können daher gemeinsam einen Chunk bilden.
-3. Passt die nächste Struktureinheit nicht mehr vollständig, endet der Chunk vor ihr. <code>chunk_overlap</code> dient hierbei zugleich als Mindestgröße: Ein regulärer Chunk soll standardmäßig mindestens 128 Tokens enthalten.
-4. Wäre der Chunk an der Strukturgrenze kürzer, werden so viele vollständige Anfangssätze der nächsten Einheit ergänzt, bis mindestens 128 Tokens erreicht sind oder kein weiterer Satz mehr passt. Die nächste Einheit bleibt für den Folgechunk vollständig erhalten; die ergänzten Sätze bilden den strukturierten Overlap. Dadurch stehen kurze Überschriften niemals allein.
-5. Nur ein einzelner Absatz oder Paragraph, der selbst die Zielgröße überschreitet, wird an Satzgrenzen geteilt. Ein einzelner überlanger Satz ohne mögliche Satzgrenze benötigt als letzte Rückfallebene eine tokenbasierte Teilung.</p>
+=======<br />
+1. Juristische Paragraphen ab Überschriften wie <code>§ 12</code> oder <code>Art. 5</code> sowie gewöhnliche, durch Leerzeilen getrennte Absätze werden zunächst als vollständige Struktureinheiten erkannt.<br />
+2. Der Chunk wird anschließend gierig mit so vielen vollständigen Absätzen oder Paragraphen gefüllt, wie unterhalb von 768 Tokens vollständig hineinpassen. Drei passende Absätze können daher gemeinsam einen Chunk bilden.<br />
+3. Passt die nächste Struktureinheit nicht mehr vollständig, endet der Chunk vor ihr. <code>chunk_overlap</code> dient hierbei zugleich als Mindestgröße: Ein regulärer Chunk soll standardmäßig mindestens 128 Tokens enthalten.<br />
+4. Wäre der Chunk an der Strukturgrenze kürzer, werden so viele vollständige Anfangssätze der nächsten Einheit ergänzt, bis mindestens 128 Tokens erreicht sind oder kein weiterer Satz mehr passt. Die nächste Einheit bleibt für den Folgechunk vollständig erhalten. Zusätzlich beginnt jeder reguläre Folgechunk mit vollständigen Sätzen vom Ende des vorherigen Chunks. Es werden mindestens 128 Overlap-Tokens angestrebt; wegen der unteilbaren Satzgrenzen kann der tatsächliche Overlap größer sein oder bei fehlendem Platz kleiner ausfallen. Dadurch stehen kurze Überschriften niemals allein und Kontext bleibt über Chunkgrenzen hinweg erhalten.
+5. Nur ein einzelner Absatz oder Paragraph, der selbst die Zielgröße überschreitet, wird an Satzgrenzen geteilt. Ein einzelner überlanger Satz ohne mögliche Satzgrenze benötigt als letzte Rückfallebene eine tokenbasierte Teilung.  </p>
 <blockquote>
 <blockquote>
 <blockquote>

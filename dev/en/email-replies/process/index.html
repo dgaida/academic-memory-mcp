@@ -1705,28 +1705,28 @@
 </div>
 <h2 id="what-does-the-diagram-show">What does the diagram show?<a class="headerlink" href="#what-does-the-diagram-show" title="Permanent link">¶</a></h2>
 <ol>
-<li><strong>Understand the email:</strong> The subject, message body, and attachments help assign the request to a topic class. For example, the system can recognize whether the message concerns an examination, a thesis, or an appointment request.</li>
-<li><strong>Find suitable knowledge:</strong> The system derives a few focused questions from the request and uses them to search only the relevant domain sources.</li>
-<li><strong>Consider the calendar when needed:</strong> If the message contains an appointment request, a concrete proposal, or a confirmation, existing appointments or available time slots are included.</li>
-<li><strong>Draft the reply:</strong> The incoming email, previous context, suitable evidence, and calendar information where relevant are combined into a reply draft.</li>
-<li><strong>Review the draft:</strong> The draft appears in NiceGUI. You decide whether to accept, edit, or discard it. An automatically generated reply is not sent without review.</li>
+<li><strong>Understand the email:</strong> The subject, message body, and attachments help assign the request to a topic class. For example, the system can recognize whether the message concerns an examination, a thesis, or an appointment request.  </li>
+<li><strong>Find suitable knowledge:</strong> The system derives a few focused questions from the request and uses them to search only the relevant domain sources.  </li>
+<li><strong>Consider the calendar when needed:</strong> If the message contains an appointment request, a concrete proposal, or a confirmation, existing appointments or available time slots are included.  </li>
+<li><strong>Draft the reply:</strong> The incoming email, previous context, suitable evidence, and calendar information where relevant are combined into a reply draft.  </li>
+<li><strong>Review the draft:</strong> The draft appears in NiceGUI. You decide whether to accept, edit, or discard it. An automatically generated reply is not sent without review.  </li>
 </ol>
 <h2 id="how-is-the-calendar-considered">How is the calendar considered?<a class="headerlink" href="#how-is-the-calendar-considered" title="Permanent link">¶</a></h2>
 <p>Calendar handling becomes relevant when the email refers to an appointment:</p>
 <ul>
-<li><strong>General appointment request:</strong> If no time has been specified, the reply can suggest suitable available slots.</li>
-<li><strong>Concrete appointment proposal:</strong> A stated date and time are checked against existing calendar entries.</li>
-<li><strong>Appointment confirmation:</strong> If the confirmed time is available, the appointment can be prepared or entered in Outlook according to the selected action and configuration.</li>
-<li><strong>Scheduling conflict:</strong> If the requested time is already occupied, the draft offers available alternatives instead of simply confirming it.</li>
+<li><strong>General appointment request:</strong> If no time has been specified, the reply can suggest suitable available slots.  </li>
+<li><strong>Concrete appointment proposal:</strong> A stated date and time are checked against existing calendar entries.  </li>
+<li><strong>Appointment confirmation:</strong> If the confirmed time is available, the appointment can be prepared or entered in Outlook according to the selected action and configuration.  </li>
+<li><strong>Scheduling conflict:</strong> If the requested time is already occupied, the draft offers available alternatives instead of simply confirming it.  </li>
 </ul>
 <p>This keeps the written reply consistent with the actual calendar situation. Calendar changes are more than text generation, so review both the reply draft and any prepared calendar entry before completing the process.</p>
 <h2 id="result">Result<a class="headerlink" href="#result" title="Permanent link">¶</a></h2>
 <p>The final reply aims to combine four perspectives:</p>
 <ul>
-<li>the specific request in the new email,</li>
-<li>previous agreements and known information about the person,</li>
-<li>relevant and preferably current domain information,</li>
-<li>actual calendar availability for appointment-related messages.</li>
+<li>the specific request in the new email,  </li>
+<li>previous agreements and known information about the person,  </li>
+<li>relevant and preferably current domain information,  </li>
+<li>actual calendar availability for appointment-related messages.  </li>
 </ul>
 <p>The information used and processing steps remain traceable in the process traces. If a draft is unsuitable, you can therefore inspect which sources or calendar information were considered.</p>
 <h2 id="technical-details">Technical details<a class="headerlink" href="#technical-details" title="Permanent link">¶</a></h2>
