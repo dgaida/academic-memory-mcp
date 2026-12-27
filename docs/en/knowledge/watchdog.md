@@ -43,6 +43,11 @@ Watchdog logs the search and the number of matching messages found and included.
 Matching is based on mail addresses: `Inbox` uses the sender, while `SentItems`
 uses direct recipients (`To` and `Cc`). A JSON address index is maintained next
 to each dataset class folder for every dataset, class, and mail folder.
+At student level, the Watchdog always checks both directions consecutively,
+regardless of whether the physical subfolders exist. Real or virtual messages
+in both `Inbox` and `SentItems` produce `.emails_summary.md`. Only when the
+opposite direction is also empty in the training/test index does it create only
+`.Inbox_summary.md` or `.SentItems_summary.md`, respectively.
 
 ## What does the GUI display?
 

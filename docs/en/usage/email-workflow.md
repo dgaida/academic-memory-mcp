@@ -146,6 +146,8 @@ The technical RAG flow is described under [RAG Process](rag-process.md).
 
 The GUI suggests an action. You can change it before execution.
 
+A manually selected action remains authoritative when using **“Process all emails in the detail tab”**. Immediately before batch processing, the GUI synchronizes the visible selection fields with its internal state, so rerendering cannot restore the automatic suggestion.
+
 | Action | Purpose | Result |
 |---|---|---|
 | **1) Write reply** | Create a reply draft and optionally detect/book appointments. | Outlook draft or Markdown fallback; optional calendar appointment. |
@@ -154,6 +156,8 @@ The GUI suggests an action. You can change it before execution.
 | **4) Colloquium appointment** | Plan a final presentation. | Create appointment and update `config.json` in the student folder. |
 
 Automatic archiving is suggested when an email is old, already answered, or located in `SentItems`.
+
+Technical context sources are internal working material only. A generated email does not mention knowledge sources, retrieval, RAG, Memory chunks, or missing information in a database. If information cannot be established reliably, the draft expresses this naturally from the sender's perspective without disclosing the technical generation process.
 
 ## 9. Appointment logic in Action 1
 

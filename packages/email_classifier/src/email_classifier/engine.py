@@ -98,7 +98,7 @@ class EmailClassifier:
         self,
         mode: str = "combined",
         method: str = "xgboost",
-        embedding_model_name: str = "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",  # DEFAULT_OLLAMA_EMBEDDING_MODEL,
+        embedding_model_name: str = DEFAULT_OLLAMA_EMBEDDING_MODEL,
         ollama_base_url: Optional[str] = None,
     ) -> None:
         """Initialisiert den Klassifikator.
@@ -589,6 +589,7 @@ class EmailClassifier:
             }
             if is_ollama_head:
                 config_data["embedding_dim"] = self.classifier.embedding_dim
+                config_data["hidden_dim"] = self.classifier.hidden_dim
 
             classifier_data = {
                 "state_dict": self.classifier.state_dict(),
@@ -642,17 +643,21 @@ class EmailClassifier:
 
             if is_ollama_backbone:
                 embedding_dim = c_data["config"].get("embedding_dim")
-                if embedding_dim is None and "classifier.weight" in c_data["state_dict"]:
-                    embedding_dim = int(c_data["state_dict"]["classifier.weight"].shape[1])
+                if embedding_dim is None and "hidden_layer.weight" in c_data["state_dict"]:
+                    embedding_dim = int(c_data["state_dict"]["hidden_layer.weight"].shape[1])
                 if embedding_dim is None:
                     raise ValueError(
                         "Konnte embedding_dim für OllamaEmbeddingClassifier nicht aus dem Checkpoint bestimmen."
                     )
+                hidden_dim = c_data["config"].get("hidden_dim")
+                if hidden_dim is None and "hidden_layer.weight" in c_data["state_dict"]:
+                    hidden_dim = int(c_data["state_dict"]["hidden_layer.weight"].shape[0])
 
                 self.classifier = OllamaEmbeddingClassifier(
                     embedding_dim=embedding_dim,
                     num_classes=c_data["config"]["num_classes"],
                     dropout_rate=c_data["config"].get("dropout_rate", 0.3),
+                    hidden_dim=hidden_dim,
                 )
                 incompatible_keys = self.classifier.load_state_dict(c_data["state_dict"], strict=False)
                 if incompatible_keys.missing_keys:
@@ -725,21 +730,30 @@ class EmailClassifier:
 class OllamaEmbeddingClassifier(nn.Module):
     """Klassifikationsmodell mit nichtlinearem Layer auf Ollama-Embeddings."""
 
-    def __init__(self, embedding_dim: int, num_classes: int, dropout_rate: float = 0.3) -> None:
+    def __init__(
+        self,
+        embedding_dim: int,
+        num_classes: int,
+        dropout_rate: float = 0.3,
+        hidden_dim: Optional[int] = None,
+    ) -> None:
         """Initialisiert den Klassifikationskopf.
 
         Args:
             embedding_dim (int): Dimension der Eingabe-Embeddings.
             num_classes (int): Anzahl der Klassen.
             dropout_rate (float): Dropout-Wahrscheinlichkeit.
+            hidden_dim (Optional[int]): Dimension des Hidden-Layers. Standardmäßig ein Drittel
+                der Embedding-Dimension, mindestens jedoch eins.
         """
         super().__init__()
         self.embedding_dim = embedding_dim
         self.num_classes = num_classes
-        self.hidden_layer = nn.Linear(embedding_dim, embedding_dim // 3)
+        self.hidden_dim = hidden_dim if hidden_dim is not None else max(1, embedding_dim // 3)
+        self.hidden_layer = nn.Linear(embedding_dim, self.hidden_dim)
         self.activation = nn.ReLU()
         self.dropout = nn.Dropout(dropout_rate)
-        self.classifier = nn.Linear(embedding_dim // 3, num_classes)
+        self.classifier = nn.Linear(self.hidden_dim, num_classes)
 
     def forward(self, embeddings: torch.Tensor) -> torch.Tensor:
         """Führt den Forward-Pass auf den vorberechneten Embeddings aus.

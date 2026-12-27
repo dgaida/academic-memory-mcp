@@ -174,3 +174,103 @@ def test_dataset_email_summary_is_added_to_inbox_summary(tmp_path):
     crawler._process_directory(inbox_dir)
 
     assert "dataset summary" in summarizer.summarize_folder.call_args.args[1][0]
+
+
+def test_student_with_real_inbox_and_virtual_sentitems_gets_combined_summary(tmp_path):
+    """Testet kombinierte Summary nach Prüfung realer und virtueller Richtungen.
+
+    Args:
+        tmp_path: Temporärer pytest-Pfad.
+
+    Returns:
+        None
+    """
+    student_dir = tmp_path / "archive" / "ClassA" / "2026_SoSe" / "Student"
+    inbox_dir = student_dir / "Inbox"
+    inbox_dir.mkdir(parents=True)
+    (inbox_dir / "inbox.msg").write_text("inbox")
+    virtual_sent = tmp_path / "train" / "ClassA" / "SentItems" / "sent.msg"
+    virtual_sent.parent.mkdir(parents=True)
+    virtual_sent.write_text("sent")
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "classifier_paths.yaml").write_text(
+        yaml.safe_dump({"class_paths": {"ClassA": str(tmp_path / "archive" / "ClassA")}}),
+        encoding="utf-8",
+    )
+    (config_dir / "train_test_folders.yaml").write_text(
+        yaml.safe_dump({"train_path": str(tmp_path / "train")}), encoding="utf-8"
+    )
+    config = MagicMock()
+    config.config_dir = config_dir
+    config.folders.exclude_patterns = []
+    config.folders.supported_extensions = [".msg"]
+    config.folders.summarize_emails_individually = False
+    config.user.email = "prof@example.org"
+    parser = MagicMock()
+    parser.mail_parser.get_email_details.side_effect = lambda path: {
+        "date": datetime.now(),
+        "from_email": "student@example.org" if path.name == "inbox.msg" else "prof@example.org",
+        "from_name": "Student",
+        "to": [{"email": "student@example.org", "name": "Student"}],
+        "cc": [],
+    }
+    parser.mail_parser.parse.return_value = "mail content"
+    summarizer = MagicMock()
+    summarizer.summarize_email_conversation.return_value = "combined"
+    summarizer.summarize_folder.return_value = "folder"
+    store = MagicMock()
+    store.upsert_folder.return_value = 1
+    store._get_connection.return_value.execute.return_value.fetchone.return_value = None
+    crawler = Crawler(config, store, parser, summarizer, MagicMock())
+
+    crawler._process_directory(student_dir)
+
+    assert (student_dir / ".emails_summary.md").exists()
+    assert not (student_dir / ".Inbox_summary.md").exists()
+
+
+def test_student_with_only_inbox_gets_inbox_summary_after_sentitems_check(tmp_path, caplog):
+    """Testet Inbox-Summary erst nach erfolgloser virtueller SentItems-Prüfung.
+
+    Args:
+        tmp_path: Temporärer pytest-Pfad.
+        caplog: Pytest-Logging-Fixture.
+
+    Returns:
+        None
+    """
+    student_dir = tmp_path / "archive" / "ClassA" / "2026_SoSe" / "Student"
+    inbox_dir = student_dir / "Inbox"
+    inbox_dir.mkdir(parents=True)
+    (inbox_dir / "inbox.msg").write_text("inbox")
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "classifier_paths.yaml").write_text(
+        yaml.safe_dump({"class_paths": {"ClassA": str(tmp_path / "archive" / "ClassA")}}),
+        encoding="utf-8",
+    )
+    (config_dir / "train_test_folders.yaml").write_text("{}", encoding="utf-8")
+    config = MagicMock()
+    config.config_dir = config_dir
+    config.folders.exclude_patterns = []
+    config.folders.supported_extensions = [".msg"]
+    config.user.email = "prof@example.org"
+    parser = MagicMock()
+    parser.mail_parser.get_email_details.return_value = {
+        "date": datetime.now(), "from_email": "student@example.org", "to": [], "cc": []
+    }
+    parser.mail_parser.parse.return_value = "mail content"
+    summarizer = MagicMock()
+    summarizer.summarize_email_conversation.return_value = "inbox only"
+    summarizer.summarize_folder.return_value = "folder"
+    store = MagicMock()
+    store.upsert_folder.return_value = 1
+    crawler = Crawler(config, store, parser, summarizer, MagicMock())
+
+    with caplog.at_level("INFO"):
+        crawler._process_directory(student_dir)
+
+    assert (student_dir / ".Inbox_summary.md").exists()
+    assert not (student_dir / ".emails_summary.md").exists()
+    assert "Inbox=1, SentItems=0" in caplog.text

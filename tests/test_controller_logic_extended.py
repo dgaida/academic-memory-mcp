@@ -234,6 +234,9 @@ def test_generate_reply_combines_okf_memory_and_web_sources(mock_controller_deps
     assert "MEMORY-VEKTOR" in final_prompt
     assert "WEB-HOCHSCHULGESETZ" in final_prompt
     assert "amtliche Web-Quelle vor OKF-Artefakt vor ursprünglichem Memory-Chunk" in final_prompt
+    assert "Der fertige E-Mail-Text darf weder Wissensquellen" in final_prompt
+    assert "Dazu liegen mir derzeit keine verlässlichen Informationen vor." in final_prompt
+    assert "Schreibe niemals, dass Angaben in Wissensquellen" in final_prompt
     assert subject == "Prüfende"
     assert "unabhängig" in reply
     mock_okf_context.assert_called_once_with(
@@ -251,6 +254,49 @@ def test_generate_reply_combines_okf_memory_and_web_sources(mock_controller_deps
         "Was ist der Unterschied zwischen Erst- und Zweitprüfer?",
         queries=["Was gilt für Erstprüfer?", "Was gilt für Zweitprüfer?"],
     )
+
+
+def test_generate_reply_rewrites_internal_source_disclosure(
+    mock_controller_deps, tmp_path
+):
+    """Entfernt interne Wissenshinweise aus einem erzeugten E-Mail-Text.
+
+    Args:
+        mock_controller_deps: Gemockter Controller samt Abhängigkeiten.
+        tmp_path: Temporäres Verzeichnis für die Testmail.
+
+    Returns:
+        None
+    """
+    controller, _ = mock_controller_deps
+    mail_path = tmp_path / "question.msg"
+    mail_path.write_text("mail", encoding="utf-8")
+    controller.agent.chat.side_effect = [
+        "NO_APPOINTMENT_RELEVANCE",
+        (
+            "ANHANG: NEIN\nBETREFF: Prüfungsmodalitäten\nTEXT:\n"
+            "Die Prozedur ist in den aktuellen Wissensquellen nicht hinterlegt."
+        ),
+        "Dazu kann ich Ihnen derzeit leider keine verlässliche Auskunft geben.",
+    ]
+    with patch.object(
+        controller.mail_parser,
+        "parse",
+        return_value="Wie ändere ich die Prüfungsmodalitäten?",
+    ), patch.object(
+        controller.mail_parser,
+        "extract_latest_message",
+        side_effect=lambda content: content,
+    ):
+        subject, reply, _ = controller.generate_reply(mail_path, action_idx=0)
+
+    assert subject == "Prüfungsmodalitäten"
+    assert reply == "Dazu kann ich Ihnen derzeit leider keine verlässliche Auskunft geben."
+    assert "Wissensquellen" not in reply
+    rewrite_prompt = controller.agent.chat.call_args_list[-1].kwargs["messages"][0][
+        "content"
+    ]
+    assert "Entferne ausnahmslos jeden Hinweis auf" in rewrite_prompt
 
 def test_get_similarity_info_error_path(mock_controller_deps, tmp_path):
     """Test function docstring."""

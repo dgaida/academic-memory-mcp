@@ -41,8 +41,9 @@ def test_ollama_embedding_classifier_head_architecture() -> None:
     assert isinstance(model.dropout, nn.Dropout)
     assert isinstance(model.classifier, nn.Linear)
     assert model.hidden_layer.in_features == 768
-    assert model.hidden_layer.out_features == 768
-    assert model.classifier.in_features == 768
+    assert model.hidden_dim == 256
+    assert model.hidden_layer.out_features == 256
+    assert model.classifier.in_features == 256
     assert model.classifier.out_features == 3
 
     inputs = torch.randn(4, 768)
@@ -165,8 +166,35 @@ def test_save_and_load_ollama_classifier_roundtrip(tmp_path: Path) -> None:
     assert loaded.tokenizer is None
     assert isinstance(loaded.classifier, OllamaEmbeddingClassifier)
     assert loaded.classifier.embedding_dim == 8
+    assert loaded.classifier.hidden_dim == 2
     assert loaded.classifier.num_classes == 2
     assert loaded.is_trained is True
+
+
+def test_load_ollama_classifier_infers_legacy_full_hidden_dimension(tmp_path: Path) -> None:
+    """Prüft das Laden älterer Checkpoints mit Hidden-Layer in voller Embedding-Dimension."""
+    model_path = tmp_path / "legacy_email_classifier_transformer.pkl"
+    classifier = EmailClassifier(method="transformer")
+    classifier.label_encoder.fit(["ClassA", "ClassB"])
+    classifier.classifier = OllamaEmbeddingClassifier(
+        embedding_dim=6,
+        num_classes=2,
+        hidden_dim=6,
+    )
+    classifier.is_trained = True
+    classifier.save(model_path)
+
+    checkpoint = torch.load(model_path, weights_only=False)
+    del checkpoint["classifier"]["config"]["hidden_dim"]
+    torch.save(checkpoint, model_path)
+
+    loaded = EmailClassifier()
+    loaded.load(model_path)
+
+    assert isinstance(loaded.classifier, OllamaEmbeddingClassifier)
+    assert loaded.classifier.embedding_dim == 6
+    assert loaded.classifier.hidden_dim == 6
+    assert loaded.classifier.classifier.in_features == 6
 
 
 def test_train_main_with_default_ollama_model(tmp_path: Path) -> None:

@@ -146,6 +146,8 @@ Der technische RAG-Ablauf ist unter [RAG-Prozess](rag-process.md) beschrieben.
 
 Die GUI schlägt eine Aktion vor. Sie können diese vor der Ausführung ändern.
 
+Eine manuell gewählte Aktion bleibt auch bei **„Alle E-Mails im Detail-Tab verarbeiten“** verbindlich. Unmittelbar vor der Stapelverarbeitung synchronisiert die GUI die sichtbaren Auswahlfelder mit dem internen Zustand; ein Neurendern darf die Auswahl daher nicht auf den automatischen Vorschlag zurücksetzen.
+
 | Aktion | Zweck | Ergebnis |
 |---|---|---|
 | **1) Antwort schreiben** | Antwortentwurf erzeugen, ggf. Termine erkennen und buchen. | Outlook-Entwurf oder Markdown-Fallback; optional Kalendertermin. |
@@ -154,6 +156,8 @@ Die GUI schlägt eine Aktion vor. Sie können diese vor der Ausführung ändern.
 | **4) Kolloquium-Termin** | Abschlussvortrag planen. | Termin anlegen, `config.json` im Studierendenordner aktualisieren. |
 
 Automatische Archivierung wird vorgeschlagen, wenn eine E-Mail alt ist, bereits beantwortet wurde oder im Ordner `SentItems` liegt.
+
+Die technischen Kontextquellen sind nur interne Arbeitsgrundlagen. Ein erzeugter E-Mail-Text erwähnt weder Wissensquellen, Retrieval, RAG, Memory-Chunks noch fehlende Angaben in einer Datenbasis. Falls eine Information nicht verlässlich bestimmt werden kann, formuliert der Entwurf dies natürlich aus Sicht des Absenders, ohne den technischen Erstellungsprozess offenzulegen.
 
 ## 9. Terminlogik in Aktion 1
 

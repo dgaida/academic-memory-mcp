@@ -329,6 +329,40 @@ async def test_process_all_skips_completed_mails(tmp_path: Path) -> None:
     assert application.processing_all_detail_mails is False
 
 
+@pytest.mark.asyncio
+async def test_process_all_preserves_visible_archive_selection(tmp_path: Path) -> None:
+    """Übernimmt vor der Stapelaktion die sichtbare manuelle Aktionsauswahl.
+
+    Args:
+        tmp_path: Temporäres Konfigurationsverzeichnis.
+
+    Returns:
+        None
+    """
+    application = _application(tmp_path)
+    mail = {
+        "path": "pending.msg",
+        "selected_action": "1) Antwort schreiben.",
+    }
+    application.detail_mails = [mail]
+    application.detail_action_selects[id(mail)] = SimpleNamespace(
+        value="2) E-Mail nur archivieren."
+    )
+    observed_actions = []
+
+    async def process_mail(item: dict, client: object = None) -> None:
+        """Erfasst die beim Verarbeitungsstart gespeicherte Aktion."""
+        observed_actions.append(item["selected_action"])
+
+    application.process_mail = process_mail
+    application.render_details.refresh = MagicMock()
+
+    await application.process_all_detail_mails()
+
+    assert observed_actions == ["2) E-Mail nur archivieren."]
+    assert mail["selected_action"] == "2) E-Mail nur archivieren."
+
+
 def test_status_uses_client_captured_before_refresh(tmp_path: Path) -> None:
     """Zeigt Statusmeldungen im explizit gesicherten Client-Kontext an.
 

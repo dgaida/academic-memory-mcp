@@ -3,6 +3,7 @@ import os
 import logging
 import hashlib
 import json
+import re
 import subprocess
 import yaml
 from pathlib import Path
@@ -91,13 +92,39 @@ class Crawler:
         any_changed = False
         item_summaries = []
 
-        # Check for email conversation pattern
+        # Beide Mailrichtungen werden auf Studentenebene immer gemeinsam geprüft,
+        # bevor über die Art der zu erzeugenden Summary entschieden wird.
         subdirs = [d.name for d in os.scandir(dir_path) if d.is_dir()]
         conv_summary = None
         conv_changed = False
-        if "Inbox" in subdirs and "SentItems" in subdirs:
-            logger.info(f"Detected email conversation pattern in {dir_path}")
-            conv_summary, conv_changed = self._process_email_conversation(dir_path, folder_id, relative_path)
+        if self._is_student_email_directory(dir_path, subdirs):
+            files_by_direction = self._collect_student_email_files_by_direction(dir_path)
+            inbox_files = files_by_direction["Inbox"]
+            sent_files = files_by_direction["SentItems"]
+            logger.info(
+                "Gemeinsame Mailprüfung für %s abgeschlossen: Inbox=%d, SentItems=%d.",
+                dir_path,
+                len(inbox_files),
+                len(sent_files),
+            )
+            if inbox_files and sent_files:
+                logger.info("Erzeuge kombinierte .emails_summary.md für %s.", dir_path)
+                conv_summary, conv_changed = self._process_email_conversation(
+                    dir_path,
+                    folder_id,
+                    relative_path,
+                    inbox_files + sent_files,
+                )
+            elif inbox_files:
+                logger.info("Keine realen oder virtuellen SentItems-Mails gefunden; erzeuge .Inbox_summary.md.")
+                conv_summary, conv_changed = self._process_direction_summary(
+                    dir_path, "Inbox", inbox_files, relative_path
+                )
+            elif sent_files:
+                logger.info("Keine realen oder virtuellen Inbox-Mails gefunden; erzeuge .SentItems_summary.md.")
+                conv_summary, conv_changed = self._process_direction_summary(
+                    dir_path, "SentItems", sent_files, relative_path
+                )
             if conv_summary:
                 item_summaries.append(conv_summary)
             if conv_changed:
@@ -116,6 +143,11 @@ class Crawler:
                     logger.info(
                         f"Skipping OKF directory in email class root: {entry_path}"
                     )
+                    continue
+
+                # Mail-Unterordner wurden bereits gemeinsam auf Studentenebene
+                # einschließlich virtueller Train-/Testmails verarbeitet.
+                if entry.name in {"Inbox", "SentItems"} and conv_summary is not None:
                     continue
 
                 sub_summary, sub_changed = self._process_directory(entry_path, folder_id, relative_path / entry_path.name)
@@ -197,18 +229,25 @@ class Crawler:
 
         return folder_summary, any_changed
 
-    def _process_email_conversation(self, dir_path: Path, folder_id: int, relative_path: Path) -> Tuple[Optional[str], bool]:
+    def _process_email_conversation(
+        self,
+        dir_path: Path,
+        folder_id: int,
+        relative_path: Path,
+        email_files: Optional[List[Path]] = None,
+    ) -> Tuple[Optional[str], bool]:
         """Verarbeitet eine E-Mail-Konversation aus Archiv-, Trainings- und Testdaten.
 
         Args:
             dir_path (Path): Studentenordner mit Inbox und SentItems.
             folder_id (int): Datenbank-ID des Studentenordners.
             relative_path (Path): Relativer Pfad für die LLM-Zusammenfassung.
+            email_files (Optional[List[Path]]): Bereits gemeinsam ermittelte reale und virtuelle Mails.
 
         Returns:
             Tuple[Optional[str], bool]: Zusammenfassung und Änderungsstatus.
         """
-        email_files = self._collect_conversation_files(dir_path)
+        email_files = email_files or self._collect_conversation_files(dir_path)
         inbox_path = dir_path / "Inbox"
         sent_path = dir_path / "SentItems"
 
@@ -305,6 +344,12 @@ class Crawler:
             # Save to file
             try:
                 summary_file_path.write_text(combined_summary, encoding="utf-8")
+                for obsolete_path in (
+                    dir_path / ".Inbox_summary.md",
+                    dir_path / ".SentItems_summary.md",
+                ):
+                    if obsolete_path.exists():
+                        obsolete_path.unlink()
             except Exception as e:
                 logger.error(f"Failed to save email summary for {dir_path.name}: {e}")
 
@@ -320,6 +365,81 @@ class Crawler:
             return combined_summary, True
 
         return None, False
+
+    def _process_direction_summary(
+        self,
+        student_dir: Path,
+        folder_name: str,
+        email_files: List[Path],
+        relative_path: Path,
+    ) -> Tuple[Optional[str], bool]:
+        """Erzeugt eine Richtungssummary erst nach gemeinsamer Richtungsprüfung.
+
+        Args:
+            student_dir (Path): Studentenordner.
+            folder_name (str): ``Inbox`` oder ``SentItems``.
+            email_files (List[Path]): Reale und virtuelle Mails dieser Richtung.
+            relative_path (Path): Relativer Studentenpfad.
+
+        Returns:
+            Tuple[Optional[str], bool]: Summary und Änderungsstatus.
+        """
+        contents: list[str] = []
+        for file_path in email_files:
+            parsed = self.academic_parser.mail_parser.parse(file_path)
+            if parsed:
+                contents.append(f"--- EMAIL ({file_path.name}) ---\n{parsed}")
+        if not contents:
+            return None, False
+        summary = self.summarizer.summarize_email_conversation(
+            f"{relative_path}: {folder_name}",
+            "\n\n".join(contents),
+        )
+        if not summary:
+            return None, False
+        summary_path = student_dir / f".{folder_name}_summary.md"
+        summary_path.write_text(summary, encoding="utf-8")
+        other_paths = {
+            student_dir / ".emails_summary.md",
+            student_dir / (".SentItems_summary.md" if folder_name == "Inbox" else ".Inbox_summary.md"),
+        }
+        for obsolete_path in other_paths:
+            if obsolete_path.exists():
+                obsolete_path.unlink()
+        self.index.add_document(
+            str(summary_path),
+            summary,
+            {
+                "path": str(summary_path),
+                "folder": str(student_dir),
+                "filename": summary_path.name,
+                "type": ".md",
+                "is_conversation_summary": "true",
+            },
+        )
+        return summary, True
+
+    def _collect_student_email_files_by_direction(self, student_dir: Path) -> dict[str, List[Path]]:
+        """Sammelt reale und virtuelle Mails beider Richtungen gemeinsam.
+
+        Args:
+            student_dir (Path): Studentenordner.
+
+        Returns:
+            dict[str, List[Path]]: Mails für Inbox und SentItems.
+        """
+        result: dict[str, List[Path]] = {}
+        for folder_name in ("Inbox", "SentItems"):
+            files: dict[str, Path] = {}
+            for file_path in self._recent_email_files(
+                student_dir / folder_name,
+                apply_age_limit=False,
+            ):
+                files[str(file_path.resolve()).lower()] = file_path
+            for file_path in self._find_dataset_email_files_for_student(student_dir, folder_name):
+                files[str(file_path.resolve()).lower()] = file_path
+            result[folder_name] = sorted(files.values(), key=lambda item: str(item).lower())
+        return result
 
     def _collect_conversation_files(self, student_dir: Path) -> List[Path]:
         """Sammelt Mails aus dem Studentenordner sowie passenden Train-/Testordnern.
@@ -418,11 +538,32 @@ class Crawler:
             for folder_name in folder_names:
                 index = self._load_or_build_dataset_address_index(class_root, folder_name)
                 for address in counterpart_addresses:
-                    for raw_path in index.get(address, []):
+                    matching_paths = index.get(address, [])
+                    if not matching_paths and address in self._student_name_address_keys(student_dir.name):
+                        matching_paths = self._index_paths_matching_name(index, address)
+                    for raw_path in matching_paths:
                         file_path = Path(raw_path)
                         if file_path.exists():
                             files[str(file_path.resolve()).lower()] = file_path
         return sorted(files.values(), key=lambda item: str(item).lower())
+
+    @staticmethod
+    def _index_paths_matching_name(index: dict[str, list[str]], name_key: str) -> list[str]:
+        """Findet Indexdateien, deren Adress-Lokalteil einen Namensschlüssel enthält.
+
+        Args:
+            index (dict[str, list[str]]): Adressindex.
+            name_key (str): Normalisierter Namensbestandteil.
+
+        Returns:
+            list[str]: Eindeutige passende Dateipfade.
+        """
+        paths: set[str] = set()
+        for address, address_paths in index.items():
+            local_part = address.split("@", 1)[0]
+            if name_key in re.split(r"[^a-z0-9]+", local_part):
+                paths.update(address_paths)
+        return sorted(paths)
 
     def _collect_student_addresses(self, student_dir: Path) -> set[str]:
         """Ermittelt Gegenüberadressen aus Inbox und SentItems des Studenten.
@@ -451,7 +592,39 @@ class Crawler:
                     )
                 except (OSError, TypeError, ValueError) as exc:
                     logger.debug("Archivadresse konnte nicht gelesen werden: %s (%s)", file_path, exc)
+        if not addresses:
+            addresses.update(self._student_name_address_keys(student_dir.name))
         return addresses
+
+    @staticmethod
+    def _student_name_address_keys(student_name: str) -> set[str]:
+        """Erzeugt Fallback-Suchschlüssel aus einem Studentenordnernamen.
+
+        Args:
+            student_name (str): Name des Studentenordners.
+
+        Returns:
+            set[str]: Normalisierte Namensbestandteile.
+        """
+        normalized = re.sub(r"[^a-z0-9]+", " ", student_name.casefold())
+        return {part for part in normalized.split() if len(part) >= 3}
+
+    @staticmethod
+    def _is_student_email_directory(dir_path: Path, subdirs: list[str]) -> bool:
+        """Prüft, ob ein Ordner als Studentenordner verarbeitet werden soll.
+
+        Args:
+            dir_path (Path): Zu prüfender Ordner.
+            subdirs (list[str]): Unterordner des Ordners.
+
+        Returns:
+            bool: True, wenn der Ordner als E-Mail-Kontext geeignet ist.
+        """
+        if dir_path.name in {"Inbox", "SentItems", "Memory", "okf"}:
+            return False
+        if {"Inbox", "SentItems"}.intersection(subdirs):
+            return True
+        return bool(re.match(r"^\d{4}(?:_\d{2})?_(?:SoSe|WS)$", dir_path.parent.name, re.IGNORECASE))
 
     def _load_or_build_dataset_address_index(self, class_root: Path, folder_name: str) -> dict[str, list[str]]:
         """Baut den Adressindex einer Datasetklasse und eines Mailordners.
@@ -492,6 +665,8 @@ class Crawler:
 
         Args:
             folder (Path): Zu durchsuchender Mailordner.
+            apply_age_limit (bool): True für die Einjahresgrenze bei Dataset-Mails.
+            recursive (bool): True für die rekursive Suche im Mailordner.
 
         Returns:
             List[Path]: Aktuelle E-Maildateien.

@@ -1344,6 +1344,80 @@ Gib ausschließlich das im Skill geforderte Format mit TO, CC, BETREFF und TEXT 
 
         return errors
 
+    @staticmethod
+    def _contains_internal_source_disclosure(reply_text: str) -> bool:
+        """Erkennt technische Hinweise auf interne Grundlagen eines Entwurfs.
+
+        Args:
+            reply_text (str): Zu prüfender E-Mail-Text.
+
+        Returns:
+            bool: ``True``, wenn der Text interne Wissens- oder Retrievaltechnik erwähnt.
+        """
+        disclosure_patterns = (
+            r"\bwissensquell(?:e|en)\b",
+            r"\bknowledge sources?\b",
+            r"\b(?:rag|retrieval)\b",
+            r"\bmemory[- ]chunks?\b",
+            r"\b(?:bereitgestellte[nmrs]?|obige[nmrs]?) kontext\b",
+            r"\b(?:datenbank|database)\b.{0,50}\b(?:hinterlegt|gespeichert|available|stored)\b",
+        )
+        return any(
+            re.search(pattern, reply_text, flags=re.IGNORECASE | re.DOTALL)
+            for pattern in disclosure_patterns
+        )
+
+    def _ensure_external_reply_text(
+        self,
+        reply_text: str,
+        detected_language: str,
+        sender_name: Optional[str],
+        sender_email: Optional[str],
+    ) -> str:
+        """Entfernt technische Hinweise auf die interne Antworterstellung.
+
+        Args:
+            reply_text (str): Vom Modell erzeugter E-Mail-Text.
+            detected_language (str): Sprache des E-Mail-Entwurfs.
+            sender_name (Optional[str]): Name des ursprünglichen Absenders.
+            sender_email (Optional[str]): Adresse des ursprünglichen Absenders.
+
+        Returns:
+            str: Extern geeigneter E-Mail-Text ohne interne Quellenhinweise.
+        """
+        if not self._contains_internal_source_disclosure(reply_text):
+            return reply_text
+        logger.warning(
+            "E-Mail-Entwurf enthält einen internen Quellenhinweis und wird neu formuliert."
+        )
+        rewrite_prompt = f"""Formuliere den folgenden E-Mail-Text auf {detected_language} neu.
+Bewahre Anrede, Inhalt, Ton und Verabschiedung. Entferne ausnahmslos jeden Hinweis auf
+Wissensquellen, Datenbanken, Retrieval, RAG, Memory-Chunks, bereitgestellten Kontext oder
+die technische Erstellung des Textes. Formuliere fehlende Gewissheit natürlich aus Sicht
+des Absenders. Gib ausschließlich den fertigen E-Mail-Text zurück.
+
+E-MAIL-TEXT:
+{reply_text}
+"""
+        try:
+            rewritten_text = self.agent.chat(
+                messages=[{"role": "user", "content": rewrite_prompt}],
+                system_prompt="Du überarbeitest einen E-Mail-Entwurf für externe Empfänger.",
+                sender_name=sender_name,
+                sender_email=sender_email,
+            ).strip()
+        except Exception:
+            logger.exception("Interner Quellenhinweis konnte nicht neu formuliert werden.")
+            rewritten_text = ""
+        if rewritten_text and not self._contains_internal_source_disclosure(rewritten_text):
+            return rewritten_text
+        logger.error(
+            "Neu formulierter E-Mail-Entwurf enthält weiterhin interne Quellenhinweise."
+        )
+        if detected_language.lower().startswith("german"):
+            return "Dazu kann ich Ihnen derzeit leider keine verlässliche Auskunft geben."
+        return "Unfortunately, I cannot currently provide reliable information on this matter."
+
     def generate_reply(
         self,
         mail_path: Path,
@@ -1548,6 +1622,12 @@ VERBOTE:
                         if "TEXT:" in content
                         else content
                     )
+                    reply_text = self._ensure_external_reply_text(
+                        reply_text,
+                        detected_language,
+                        sender_name,
+                        sender_email,
+                    )
                     return reply_subject, reply_text, should_attach
             except Exception as e:
                 logger.error(f"Fehler in Schritt 1 (Appointment): {e}")
@@ -1606,6 +1686,12 @@ WICHTIGE ANWEISUNG:
                         content.split("TEXT:", 1)[1].strip()
                         if "TEXT:" in content
                         else content
+                    )
+                    reply_text = self._ensure_external_reply_text(
+                        reply_text,
+                        detected_language,
+                        sender_name,
+                        sender_email,
                     )
                     return reply_subject, reply_text, should_attach
             except Exception as e:
@@ -1744,6 +1830,8 @@ AKTUELLE E-MAIL:
 WICHTIGE ANWEISUNGEN:
 - Beziehe dich bei der Formulierung der Antwort zwingend auf den bisherigen Konversationskontext aus der obigen Ordner-Zusammenfassung, um den roten Faden der Kommunikation beizubehalten.
 - Nutze alle verfügbaren Wissensquellen. Bei Widersprüchen gilt: aktuelle amtliche Web-Quelle vor OKF-Artefakt vor ursprünglichem Memory-Chunk. Weise auf verbleibende Unsicherheiten hin und erfinde keine Regelungen.
+- Der fertige E-Mail-Text darf weder Wissensquellen, Datenbanken, Retrieval, RAG, Memory-Chunks, interne Kontexte noch die technische Erstellung der Antwort erwähnen. Diese Informationen sind ausschließlich interne Arbeitsgrundlagen.
+- Formuliere Unsicherheiten ausschließlich natürlich aus Sicht des Absenders, zum Beispiel: "Dazu liegen mir derzeit keine verlässlichen Informationen vor." Schreibe niemals, dass Angaben in Wissensquellen, im bereitgestellten Kontext oder in einer Datenbasis fehlen beziehungsweise nicht hinterlegt seien.
 {instructions_instruction}- Formatiere die Antwort im folgenden Format:
 ANHANG: [JA/NEIN]
 BETREFF: [Passender Betreff]
@@ -1767,6 +1855,12 @@ TEXT:
             )
             reply_text = (
                 content.split("TEXT:", 1)[1].strip() if "TEXT:" in content else content
+            )
+            reply_text = self._ensure_external_reply_text(
+                reply_text,
+                detected_language,
+                sender_name,
+                sender_email,
             )
             return reply_subject, reply_text, should_attach
         except Exception as e:

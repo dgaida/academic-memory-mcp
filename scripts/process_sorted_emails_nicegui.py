@@ -207,6 +207,7 @@ class SortedEmailNiceGUI:
         self.main_tabs: Any = None
         self.detail_tab: Any = None
         self.processing_all_detail_mails = False
+        self.detail_action_selects: Dict[int, Any] = {}
 
     def build(self) -> None:
         """Baut die vollständige NiceGUI-Seite auf.
@@ -291,6 +292,7 @@ class SortedEmailNiceGUI:
         Returns:
             None
         """
+        self.detail_action_selects = {}
         if not self.detail_mails:
             ui.label("Keine E-Mails zur Detailansicht ausgewählt.").classes("text-slate-500 p-4")
             return
@@ -348,6 +350,7 @@ class SortedEmailNiceGUI:
                         value=selected_action,
                         label="Aktion",
                     ).classes("min-w-80")
+                    self.detail_action_selects[id(mail)] = action_select
                     ui.checkbox(
                         "Anhang speichern",
                         value=mail.get("save_attachments", False),
@@ -368,8 +371,7 @@ class SortedEmailNiceGUI:
                     ).classes("min-w-80")
                 instruction_container.set_visibility(str(selected_action).startswith("1)"))
                 skill_container.set_visibility(selected_action == self.skill_action_label)
-                action_select.on(
-                    "update:model-value",
+                action_select.on_value_change(
                     lambda event, item=mail, instructions=instruction_container, skills=skill_container: self._update_action_fields(
                         event,
                         item,
@@ -398,6 +400,29 @@ class SortedEmailNiceGUI:
             for mail in self.detail_mails
             if mail.get("processing_status") != "completed"
         ]
+
+    def _synchronize_detail_actions(self) -> None:
+        """Übernimmt sichtbare Aktionswerte vor einer Stapelverarbeitung.
+
+        NiceGUI übermittelt Auswahländerungen und Schaltflächenklicks als getrennte
+        Ereignisse. Daher werden die aktuellen Werte der sichtbaren Auswahlfelder vor
+        dem Neurendern zusätzlich direkt in den Mail-Zustand übernommen.
+
+        Returns:
+            None
+        """
+        for mail in self._pending_detail_mails():
+            action_select = self.detail_action_selects.get(id(mail))
+            if action_select is None:
+                continue
+            selected_action = self._resolve_action(action_select.value)
+            if selected_action is None:
+                logger.warning(
+                    "Sichtbare Aktionsauswahl ist ungültig und wird nicht übernommen: %r",
+                    action_select.value,
+                )
+                continue
+            mail["selected_action"] = selected_action
 
     def _update_primary_label(self, event: Any, mail: Dict[str, Any]) -> None:
         """Übernimmt eine Hauptklasse und verhindert identische Zweitlabels.
@@ -683,6 +708,7 @@ class SortedEmailNiceGUI:
         if self.processing_all_detail_mails:
             return
         client = self._current_client()
+        self._synchronize_detail_actions()
         self.processing_all_detail_mails = True
         self.render_details.refresh()
         try:
