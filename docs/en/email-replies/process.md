@@ -29,20 +29,20 @@ sequenceDiagram
 
 ## What does the diagram show?
 
-1. **Understand the email:** The subject, message body, and attachments help assign the request to a topic class. For example, the system can recognize whether the message concerns an examination, a thesis, or an appointment request.
-2. **Find suitable knowledge:** The system derives a few focused questions from the request and uses them to search only the relevant domain sources.
-3. **Consider the calendar when needed:** If the message contains an appointment request, a concrete proposal, or a confirmation, existing appointments or available time slots are included.
-4. **Draft the reply:** The incoming email, previous context, suitable evidence, and calendar information where relevant are combined into a reply draft.
-5. **Review the draft:** The draft appears in NiceGUI. You decide whether to accept, edit, or discard it. An automatically generated reply is not sent without review.
+1. **Understand the email:** The subject, message body, and attachments help assign the request to a topic class. For example, the system can recognize whether the message concerns an examination, a thesis, or an appointment request.  
+2. **Find suitable knowledge:** The system derives a few focused questions from the request and uses them to search only the relevant domain sources.  
+3. **Consider the calendar when needed:** If the message contains an appointment request, a concrete proposal, or a confirmation, existing appointments or available time slots are included.  
+4. **Draft the reply:** The incoming email, previous context, suitable evidence, and calendar information where relevant are combined into a reply draft.  
+5. **Review the draft:** The draft appears in NiceGUI. You decide whether to accept, edit, or discard it. An automatically generated reply is not sent without review.  
 
 ## How is the calendar considered?
 
 Calendar handling becomes relevant when the email refers to an appointment:
 
-- **General appointment request:** If no time has been specified, the reply can suggest suitable available slots.
-- **Concrete appointment proposal:** A stated date and time are checked against existing calendar entries.
-- **Appointment confirmation:** If the confirmed time is available, the appointment can be prepared or entered in Outlook according to the selected action and configuration.
-- **Scheduling conflict:** If the requested time is already occupied, the draft offers available alternatives instead of simply confirming it.
+- **General appointment request:** If no time has been specified, the reply can suggest suitable available slots.  
+- **Concrete appointment proposal:** A stated date and time are checked against existing calendar entries.  
+- **Appointment confirmation:** If the confirmed time is available, the appointment can be prepared or entered in Outlook according to the selected action and configuration.  
+- **Scheduling conflict:** If the requested time is already occupied, the draft offers available alternatives instead of simply confirming it.  
 
 This keeps the written reply consistent with the actual calendar situation. Calendar changes are more than text generation, so review both the reply draft and any prepared calendar entry before completing the process.
 
@@ -50,10 +50,10 @@ This keeps the written reply consistent with the actual calendar situation. Cale
 
 The final reply aims to combine four perspectives:
 
-- the specific request in the new email,
-- previous agreements and known information about the person,
-- relevant and preferably current domain information,
-- actual calendar availability for appointment-related messages.
+- the specific request in the new email,  
+- previous agreements and known information about the person,  
+- relevant and preferably current domain information,  
+- actual calendar availability for appointment-related messages.  
 
 The information used and processing steps remain traceable in the process traces. If a draft is unsuitable, you can therefore inspect which sources or calendar information were considered.
 

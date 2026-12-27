@@ -22,12 +22,12 @@ python scripts/email_class_gui_nicegui.py
 
 The application combines six work areas:
 
-1. **Latest emails in the class:** Shows the 50 latest messages from both `Inbox` and `SentItems` for the selected class, providing an immediate overview of recent communication.
-2. **By email address & profile:** Groups messages by contact, separates received and sent email, and displays an existing person profile. If no profile exists, it can be generated directly.
-3. **Email quick search:** Searches across classes by name, address, subject, filename, and path. Results can be read in the interface or opened as a local file or folder.
-4. **Archive topic search:** Researches a freely worded topic within the selected email archive. It first evaluates summaries and then inspects relevant original messages.
-5. **Weekly appointments & profile:** Connects exported calendar appointments with participants, email histories, person folders, and profiles. This view is particularly useful for preparing meetings.
-6. **Grade projects and theses:** Finds matching student folders, displays submitted documents and grading configurations, and starts the integrated creation of grading materials.
+1. **Latest emails in the class:** Shows the 50 latest messages from both `Inbox` and `SentItems` for the selected class, providing an immediate overview of recent communication.  
+2. **By email address & profile:** Groups messages by contact, separates received and sent email, and displays an existing person profile. If no profile exists, it can be generated directly.  
+3. **Email quick search:** Searches across classes by name, address, subject, filename, and path. Results can be read in the interface or opened as a local file or folder.  
+4. **Archive topic search:** Researches a freely worded topic within the selected email archive. It first evaluates summaries and then inspects relevant original messages.  
+5. **Weekly appointments & profile:** Connects exported calendar appointments with participants, email histories, person folders, and profiles. This view is particularly useful for preparing meetings.  
+6. **Grade projects and theses:** Finds matching student folders, displays submitted documents and grading configurations, and starts the integrated creation of grading materials.  
 
 The NiceGUI interface therefore covers the former quick and class search features while adding person, appointment, research, and grading functions.
 

@@ -22,12 +22,12 @@ python scripts/email_class_gui_nicegui.py
 
 Die Anwendung bündelt sechs Arbeitsbereiche:
 
-1. **Letzte Mails der Klasse:** Zeigt für die ausgewählte Klasse jeweils die 50 neuesten Nachrichten aus `Inbox` und `SentItems`. So erhalten Sie sofort einen Überblick über die aktuelle Kommunikation.
-2. **Nach E-Mail-Adresse & Steckbrief:** Gruppiert Nachrichten nach Kontakt, trennt empfangene und gesendete E-Mails und zeigt einen vorhandenen Personen-Steckbrief an. Fehlt der Steckbrief, kann er direkt erzeugt werden.
-3. **E-Mail-Schnellsuche:** Sucht klassenübergreifend nach Namen, Adressen, Betreffzeilen, Dateinamen und Pfaden. Treffer lassen sich in der Oberfläche lesen oder als lokale Datei beziehungsweise Ordner öffnen.
-4. **Archiv-Themensuche:** Recherchiert ein frei formuliertes Thema innerhalb des ausgewählten E-Mail-Archivs. Dafür werden zunächst Zusammenfassungen ausgewertet und anschließend relevante Originalmails geprüft.
-5. **Wochen-Termine & Steckbrief:** Verknüpft exportierte Kalendertermine mit Teilnehmenden, E-Mail-Verläufen, Personenordnern und Steckbriefen. Diese Sicht dient insbesondere der Vorbereitung von Gesprächen.
-6. **Projekt- und Abschlussarbeiten bewerten:** Findet passende Studierendenordner, zeigt eingereichte Dokumente und Bewertungskonfigurationen und startet die integrierte Erstellung der Bewertungsunterlagen.
+1. **Letzte Mails der Klasse:** Zeigt für die ausgewählte Klasse jeweils die 50 neuesten Nachrichten aus `Inbox` und `SentItems`. So erhalten Sie sofort einen Überblick über die aktuelle Kommunikation.  
+2. **Nach E-Mail-Adresse & Steckbrief:** Gruppiert Nachrichten nach Kontakt, trennt empfangene und gesendete E-Mails und zeigt einen vorhandenen Personen-Steckbrief an. Fehlt der Steckbrief, kann er direkt erzeugt werden.  
+3. **E-Mail-Schnellsuche:** Sucht klassenübergreifend nach Namen, Adressen, Betreffzeilen, Dateinamen und Pfaden. Treffer lassen sich in der Oberfläche lesen oder als lokale Datei beziehungsweise Ordner öffnen.  
+4. **Archiv-Themensuche:** Recherchiert ein frei formuliertes Thema innerhalb des ausgewählten E-Mail-Archivs. Dafür werden zunächst Zusammenfassungen ausgewertet und anschließend relevante Originalmails geprüft.  
+5. **Wochen-Termine & Steckbrief:** Verknüpft exportierte Kalendertermine mit Teilnehmenden, E-Mail-Verläufen, Personenordnern und Steckbriefen. Diese Sicht dient insbesondere der Vorbereitung von Gesprächen.  
+6. **Projekt- und Abschlussarbeiten bewerten:** Findet passende Studierendenordner, zeigt eingereichte Dokumente und Bewertungskonfigurationen und startet die integrierte Erstellung der Bewertungsunterlagen.  
 
 Damit deckt die NiceGUI-Oberfläche die frühere Schnell- und Klassensuche ab und ergänzt sie um Personen-, Termin-, Recherche- und Bewertungsfunktionen.
 
