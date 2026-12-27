@@ -46,7 +46,7 @@ Als Alternative zur standardmäßigen Python-Umgebung können Sie das System auc
 ### Prozess der Conda-Installation:
 
 1. **Conda-Umgebung erstellen:**  
-   Erstellen Sie die neue Umgebung mit allen Abhängigkeiten (einschließlich Python, PyTorch und aller Bibliotheken wie Docling):
+   Erstellen Sie die neue Umgebung mit allen Abhängigkeiten (einschließlich Python, PyTorch und PDF-Bibliotheken wie LiteParse):
    ```bash
    conda env create -f environment.yml
    ```
@@ -92,14 +92,17 @@ Das System setzt eine laufende Ollama-Instanz voraus.
 
 
 
-### Docling (PDF Parsing)
+### LiteParse (PDF-Parsing)
 
-Für eine optimale PDF-Extraktion nutzt das System Docling. Dieses wird bereits bei der Installation von `mcp-university` (mittels `pip install -e .`) automatisch mitinstalliert.
-Sollte es dennoch separat benötigt werden:
+Für die PDF-Extraktion verwendet das System vorrangig LiteParse. LiteParse wird bei der Installation von `mcp-university` automatisch mitinstalliert. Eine separate Installation ist normalerweise nicht erforderlich.
+
+Falls LiteParse in einer bestehenden Umgebung fehlt, können Sie es nachinstallieren:
+
 ```bash
-pip install "docling"
+pip install liteparse
 ```
-Stellen Sie sicher, dass die notwendigen Modellgewichte für Docling initialisiert sind (geschieht meist automatisch beim ersten Start).
+
+Die aktuelle Parser-Implementierung enthält zusätzlich noch Docling als Fallback: Docling wird nur aufgerufen, wenn LiteParse fehlschlägt oder keinen Inhalt liefert. Es ist daher derzeit ebenfalls als Projektabhängigkeit eingetragen, aber nicht der reguläre PDF-Parser.
 
 ## Installation verifizieren
 

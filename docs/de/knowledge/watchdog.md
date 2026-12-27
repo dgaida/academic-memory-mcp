@@ -26,6 +26,14 @@ flowchart LR
 
 Bei Änderungen ersetzt der Watchdog alle alten Chunks der Quelldatei. Bei Datei- oder Ordnerlöschungen entfernt er die betroffenen Chunks. Beim Start synchronisiert er alle konfigurierten Memory-Ordner, sodass Änderungen während einer Unterbrechung nachgeholt werden.
 
+Fällige rekursive Ordnerzusammenfassungen und die persistente Memory-Indexierung
+werden in zwei getrennten Workern parallel ausgeführt. Die Zusammenfassung nutzt
+den konfigurierten Ollama-Dienst; die Memory-Indexierung arbeitet unabhängig davon
+mit Parser, Embedding-Modell, Qdrant und BM25. Die anschließende OKF-Neuerzeugung
+bleibt bewusst separat, damit sie nicht gleichzeitig mit der Memory-Indexierung
+auf denselben Quelldokumenten arbeitet. Die GUI kann beide parallel laufenden
+Aufgaben gleichzeitig anzeigen.
+
 ## Studentenordner und Semester
 
 Bei einer fälligen Aktualisierung prüft der Watchdog alle `Inbox`- und

@@ -1,6 +1,8 @@
 """Tests für den rekursiven classifier_paths-Watchdog."""
 import json
 import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path  # noqa: F401
 from unittest.mock import MagicMock, patch
 
@@ -15,6 +17,7 @@ from mcp_university.crawler.watcher import (
     MemoryOKFPathLoader,
     OKFUpdateQueue,
     RecursiveSummaryQueue,
+    WatchdogTask,
     WatchdogRuntimeState,
     Watcher,
     enforce_primary_ollama_config,
@@ -190,6 +193,63 @@ def test_runtime_state_keeps_persisted_memory_report(tmp_path):
         "Zweiter Abschnitt",
     ]
     assert snapshot["memory_files"][str(pdf_path.resolve())]["status"] == "indexed"
+
+
+def test_runtime_state_exposes_multiple_current_tasks():
+    """Testet die gleichzeitige Anzeige paralleler Watchdog-Aufgaben."""
+    runtime_state = WatchdogRuntimeState()
+    summary_task = WatchdogTask("summary", "archive", "Zusammenfassung", 1.0)
+    memory_task = WatchdogTask("memory_index", "memory", "Indexierung", 2.0)
+
+    runtime_state.begin_task(summary_task)
+    runtime_state.begin_task(memory_task)
+
+    snapshot = runtime_state.snapshot()
+    assert [task["task_type"] for task in snapshot["current_tasks"]] == ["summary", "memory_index"]
+
+    runtime_state.finish_task(summary_task)
+    assert runtime_state.snapshot()["current_task"]["task_type"] == "memory_index"
+
+
+def test_watcher_processes_summary_and_memory_index_in_parallel(mock_crawler, tmp_path):
+    """Testet parallele Summary- und Memory-Verarbeitung vor dem OKF-Lauf."""
+    watch_root = tmp_path / "watch"
+    watch_root.mkdir()
+    watcher = Watcher(mock_crawler, watch_roots=[watch_root], debounce_seconds=0)
+    parallel_barrier = threading.Barrier(2)
+    completed_updates = []
+
+    def process_summary() -> None:
+        """Synchronisiert den Testworker mit der Memory-Verarbeitung."""
+        parallel_barrier.wait(timeout=1)
+        completed_updates.append("summary")
+
+    def process_memory() -> None:
+        """Synchronisiert den Testworker mit der Summary-Verarbeitung."""
+        parallel_barrier.wait(timeout=1)
+        completed_updates.append("memory")
+
+    watcher.queue.process_due = process_summary
+    watcher.memory_index_queue.process_due = process_memory
+    watcher.okf_queue.process_due = MagicMock(
+        side_effect=lambda: completed_updates.append("okf")
+    )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        watcher._process_due_updates(executor)
+
+    assert set(completed_updates[:2]) == {"summary", "memory"}
+    assert completed_updates[2] == "okf"
+
+
+def test_watcher_uses_dedicated_parser_for_memory_index(mock_crawler, tmp_path):
+    """Testet die Parser-Isolation zwischen Zusammenfassung und Memory-Worker."""
+    watch_root = tmp_path / "watch"
+    watch_root.mkdir()
+
+    watcher = Watcher(mock_crawler, watch_roots=[watch_root], debounce_seconds=0)
+
+    assert watcher.memory_index_queue.indexer.parser_factory is not mock_crawler.academic_parser
 
 
 def test_memory_index_path_loader_resolves_shared_index(tmp_path):

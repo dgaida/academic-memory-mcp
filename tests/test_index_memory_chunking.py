@@ -185,6 +185,26 @@ def test_three_complete_paragraphs_are_greedily_packed() -> None:
     ]
 
 
+def test_structural_chunks_retain_sentence_overlap() -> None:
+    """Test that every structural successor repeats complete predecessor sentences.
+
+    Returns:
+        None
+    """
+    chunks = chunk_text(
+        "Erster Satz hier. Zweiter Satz hier.\n\n"
+        "Dritter Absatz enthält mehrere zusätzliche Wörter.",
+        WordTokenizer(),
+        chunk_size=10,
+        overlap=3,
+    )
+
+    assert chunks == [
+        "Erster Satz hier. Zweiter Satz hier.",
+        "Zweiter Satz hier.\n\nDritter Absatz enthält mehrere zusätzliche Wörter.",
+    ]
+
+
 def test_large_paragraph_chunks_only_at_sentence_boundaries() -> None:
     """Test sentence-aligned chunks and overlap in an oversized paragraph.
 

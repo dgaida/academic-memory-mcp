@@ -159,6 +159,14 @@ def _chunk_structural_units(
         if unit_token_count > chunk_size:
             if current_units:
                 current_chunk = _join_structural_units(current_units)
+                if chunks:
+                    current_chunk = _prepend_overlap(
+                        chunks[-1],
+                        current_chunk,
+                        tokenizer,
+                        chunk_size,
+                        minimum_size,
+                    )
                 if len(_encode(tokenizer, current_chunk)) < minimum_size:
                     current_chunk = _extend_with_sentence_prefix(
                         current_chunk,
@@ -180,9 +188,21 @@ def _chunk_structural_units(
                     )
                 )
             else:
-                chunks.extend(
-                    _chunk_sentences(sentences, tokenizer, chunk_size, minimum_size)
+                unit_chunks = _chunk_sentences(
+                    sentences,
+                    tokenizer,
+                    chunk_size,
+                    minimum_size,
                 )
+                if chunks and unit_chunks:
+                    unit_chunks[0] = _prepend_overlap(
+                        chunks[-1],
+                        unit_chunks[0],
+                        tokenizer,
+                        chunk_size,
+                        minimum_size,
+                    )
+                chunks.extend(unit_chunks)
             continue
 
         candidate = _join_structural_units([*current_units, structural_unit])
@@ -191,6 +211,14 @@ def _chunk_structural_units(
             continue
 
         current_chunk = _join_structural_units(current_units)
+        if chunks:
+            current_chunk = _prepend_overlap(
+                chunks[-1],
+                current_chunk,
+                tokenizer,
+                chunk_size,
+                minimum_size,
+            )
         if len(_encode(tokenizer, current_chunk)) < minimum_size:
             current_chunk = _extend_with_sentence_prefix(
                 current_chunk,
@@ -204,8 +232,8 @@ def _chunk_structural_units(
 
     if current_units:
         final_chunk = _join_structural_units(current_units)
-        if chunks and len(_encode(tokenizer, final_chunk)) < minimum_size:
-            final_chunk = _prepend_sentence_suffix(
+        if chunks:
+            final_chunk = _prepend_overlap(
                 chunks[-1],
                 final_chunk,
                 tokenizer,
@@ -262,38 +290,46 @@ def _extend_with_sentence_prefix(
     return extended_chunk
 
 
-def _prepend_sentence_suffix(
+def _prepend_overlap(
     previous_chunk: str,
-    final_chunk: str,
+    next_chunk: str,
     tokenizer: Any,
     chunk_size: int,
-    minimum_size: int,
+    overlap: int,
 ) -> str:
-    """Vergrößert einen kurzen Schlusschunk mit vollständigen Vorgängersätzen.
+    """Stellt einen satzbasierten Overlap vor einem Folgechunk wieder her.
+
+    Es werden möglichst viele vollständige Sätze vom Ende des vorherigen Chunks
+    übernommen, bis mindestens ``overlap`` Tokens erreicht sind. Der letzte
+    passende Satz darf den Zielwert überschreiten, niemals aber ``chunk_size``.
 
     Args:
         previous_chunk: Unmittelbar vorheriger Chunk.
-        final_chunk: Zu kurzer letzter Chunk.
+        next_chunk: Nachfolgender Chunk ohne rückwärtigen Overlap.
         tokenizer: Tokenizer des Embedding-Modells.
         chunk_size: Maximale Tokenanzahl.
-        minimum_size: Angestrebte Mindestgröße.
+        overlap: Angestrebte Mindestanzahl übernommener Tokens.
 
     Returns:
-        str: Schlusschunk mit möglichst kleinem vollständigem Satzpräfix.
+        str: Folgechunk mit vollständigem Satzsuffix des Vorgängerchunks.
     """
     selected_sentences: List[str] = []
+    selected_token_count = 0
     for sentence in reversed(_split_sentences(previous_chunk)):
         candidate = _join_structural_units(
-            [" ".join([sentence, *selected_sentences]), final_chunk]
+            [" ".join([sentence, *selected_sentences]), next_chunk]
         )
         if len(_encode(tokenizer, candidate)) > chunk_size:
             break
         selected_sentences.insert(0, sentence)
-        if len(_encode(tokenizer, candidate)) >= minimum_size:
+        selected_token_count = len(
+            _encode(tokenizer, " ".join(selected_sentences))
+        )
+        if selected_token_count >= overlap:
             return candidate
     if selected_sentences:
-        return _join_structural_units([" ".join(selected_sentences), final_chunk])
-    return final_chunk
+        return _join_structural_units([" ".join(selected_sentences), next_chunk])
+    return next_chunk
 
 
 def _ends_with_non_terminal_abbreviation(text: str) -> bool:

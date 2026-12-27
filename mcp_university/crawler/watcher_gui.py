@@ -46,8 +46,8 @@ class WatchdogGUI:
 
         with ui.column().classes("w-full max-w-screen-xl mx-auto p-4 gap-4"):
             with ui.card().classes("w-full"):
-                ui.label("Aktuelle Aufgabe").classes("text-h6")
-                self.current_task_label = ui.label("Keine Aufgabe aktiv").classes("text-body1")
+                ui.label("Aktuelle Aufgaben").classes("text-h6")
+                self.current_task_label = ui.label("Keine Aufgabe aktiv").classes("text-body1 whitespace-pre-line")
 
             with ui.card().classes("w-full"):
                 ui.label("Warteschlange").classes("text-h6")
@@ -91,9 +91,11 @@ class WatchdogGUI:
             None
         """
         snapshot = self.watcher.status_snapshot()
-        current_task = snapshot["current_task"]
-        if current_task:
-            self.current_task_label.text = f"{current_task['label']}: {current_task['path']}"
+        current_tasks = snapshot.get("current_tasks", [])
+        if current_tasks:
+            self.current_task_label.text = "\n".join(
+                f"{task['label']}: {task['path']}" for task in current_tasks
+            )
         else:
             self.current_task_label.text = "Keine Aufgabe aktiv"
 

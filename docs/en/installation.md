@@ -46,7 +46,7 @@ As an alternative to the standard Python virtual environment, you can install th
 ### Conda Installation Process:
 
 1. **Create Conda Environment:**  
-   Create the new environment with all dependencies (including Python, PyTorch, and libraries such as Docling):
+   Create the new environment with all dependencies (including Python, PyTorch, and PDF libraries such as LiteParse):
    ```bash
    conda env create -f environment.yml
    ```
@@ -91,14 +91,17 @@ The system requires a running Ollama instance.
 - **Models:** By default, the model [gemma4:e2b](https://ollama.com/library/gemma4) (`gemma4:e2b`) is used. You can change this in `config/models.yaml`.  
 
 
-### Docling (PDF Parsing)
+### LiteParse (PDF parsing)
 
-The system uses Docling for optimal PDF extraction. This is automatically installed as a dependency during the installation of `mcp-university` (via `pip install -e .`).
-If you still need to install it separately:
+The system primarily uses LiteParse for PDF extraction. LiteParse is installed automatically with `mcp-university`, so a separate installation is normally unnecessary.
+
+If LiteParse is missing from an existing environment, install it with:
+
 ```bash
-pip install "docling"
+pip install liteparse
 ```
-Ensure that the necessary model weights for Docling are initialized (usually happens automatically on the first run).
+
+The current parser implementation still includes Docling as a fallback: it is invoked only when LiteParse fails or returns no content. Docling is therefore currently also listed as a project dependency, but it is not the regular PDF parser.
 
 ## Verify Installation
 

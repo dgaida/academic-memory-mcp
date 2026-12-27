@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import re
+from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +17,7 @@ from urllib.parse import urljoin
 from urllib.request import urlopen
 
 import yaml
+from academic_parser.factory import ParserFactory
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
@@ -200,7 +202,7 @@ class WatchdogRuntimeState:
         """Initialisiert einen leeren Laufzeitstatus im Arbeitsspeicher."""
         self.started_at = time.time()
         self._lock = Lock()
-        self._current_task: Optional[WatchdogTask] = None
+        self._current_tasks: set[WatchdogTask] = set()
         self._memory_files: dict[str, dict[str, Any]] = {}
 
     def begin_task(self, task: WatchdogTask) -> None:
@@ -213,7 +215,7 @@ class WatchdogRuntimeState:
             None
         """
         with self._lock:
-            self._current_task = task
+            self._current_tasks.add(task)
 
     def finish_task(self, task: WatchdogTask) -> None:
         """Entfernt eine Aufgabe aus der Anzeige der aktuellen Verarbeitung.
@@ -225,8 +227,7 @@ class WatchdogRuntimeState:
             None
         """
         with self._lock:
-            if self._current_task == task:
-                self._current_task = None
+            self._current_tasks.discard(task)
 
     def store_memory_report(self, report: dict[str, Any]) -> None:
         """Speichert den Bericht einer persistenten Memory-Indexierung für die GUI.
@@ -251,9 +252,15 @@ class WatchdogRuntimeState:
             dict[str, Any]: Startzeit, aktuelle Aufgabe und Memory-Indexberichte.
         """
         with self._lock:
+            current_tasks = sorted(
+                self._current_tasks,
+                key=lambda task: (task.enqueued_at, task.task_type, task.path),
+            )
             return {
                 "started_at": self.started_at,
-                "current_task": self._task_to_dict(self._current_task),
+                # Das Einzelfeld bleibt für bestehende API-Nutzer erhalten.
+                "current_task": self._task_to_dict(current_tasks[0] if current_tasks else None),
+                "current_tasks": [self._task_to_dict(task) for task in current_tasks],
                 "memory_files": {
                     path: {**report, "chunks": list(report.get("chunks", []))}
                     for path, report in self._memory_files.items()
@@ -1109,7 +1116,10 @@ class Watcher:
             crawler, self.okf_bundles, debounce_seconds, self.runtime_state
         )
         self.memory_index_queue = MemoryIndexUpdateQueue(
-            MemoryIndexer(crawler.config, crawler.academic_parser),
+            MemoryIndexer(
+                crawler.config,
+                ParserFactory(crawler.config.data_dir / "cache" / "memory_watchdog"),
+            ),
             self.memory_indexes,
             crawler.config.folders.supported_extensions,
             debounce_seconds,
@@ -1153,14 +1163,13 @@ class Watcher:
         logger.info("Watchdog für rekursive Zusammenfassungen gestartet.")
         next_queue_check = 0.0
         try:
-            while not self._stop_event.is_set():
-                now = time.time()
-                if now >= next_queue_check:
-                    self.queue.process_due()
-                    self.memory_index_queue.process_due()
-                    self.okf_queue.process_due()
-                    next_queue_check = now + self.poll_interval_seconds
-                time.sleep(1)
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="watchdog-worker") as executor:
+                while not self._stop_event.is_set():
+                    now = time.time()
+                    if now >= next_queue_check:
+                        self._process_due_updates(executor)
+                        next_queue_check = now + self.poll_interval_seconds
+                    time.sleep(1)
         except KeyboardInterrupt:
             logger.info("Watchdog wird beendet.")
         finally:
@@ -1174,6 +1183,29 @@ class Watcher:
             None
         """
         self._stop_event.set()
+
+    def _process_due_updates(self, executor: Executor) -> None:
+        """Verarbeitet Zusammenfassungen und Memory-Index parallel.
+
+        Die OKF-Neuerzeugung läuft anschließend separat, damit nicht gleichzeitig
+        zwei Operationen auf demselben Memory-Dokumentbestand arbeiten.
+
+        Args:
+            executor: Executor mit mindestens zwei parallelen Workern.
+
+        Returns:
+            None
+        """
+        parallel_updates: list[tuple[str, Future[Any]]] = [
+            ("rekursive Zusammenfassungen", executor.submit(self.queue.process_due)),
+            ("persistente Memory-Indexierung", executor.submit(self.memory_index_queue.process_due)),
+        ]
+        for update_name, future in parallel_updates:
+            try:
+                future.result()
+            except Exception as exc:
+                logger.exception(f"Unerwarteter Fehler bei {update_name}: {exc}")
+        self.okf_queue.process_due()
 
     def status_snapshot(self) -> dict[str, Any]:
         """Liefert den vollständigen flüchtigen Zustand für die GUI.

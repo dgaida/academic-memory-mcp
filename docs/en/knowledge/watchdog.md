@@ -26,6 +26,13 @@ flowchart LR
 
 For changes, the Watchdog replaces all old chunks belonging to the source file. File or directory deletions remove the affected chunks. At startup it synchronizes every configured Memory folder, catching changes made while it was offline.
 
+Due recursive folder summaries and persistent Memory indexing run in parallel in
+two separate workers. Summarization uses the configured Ollama service, while
+Memory indexing independently uses the parser, embedding model, Qdrant, and
+BM25. The subsequent OKF rebuild intentionally remains separate so that it does
+not access the same source documents at the same time as Memory indexing. The
+GUI can display both concurrently running tasks.
+
 ## Student folders and semesters
 
 During a due update, the Watchdog checks every `Inbox` and `SentItems` folder
