@@ -3761,11 +3761,19 @@
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">chunk_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">768</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">chunk_overlap</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">128</span>
 </code></pre></div>
-<p>Values are tokens produced by the BGE-M3 tokenizer. Adjacent chunks share 128 tokens so that statements crossing a boundary remain intact.</p>
+<p>The values are tokens produced by the BGE-M3 tokenizer. <code>chunk_size</code> is a target upper bound, not an instruction to fill every chunk to the last token. Chunking observes the following boundaries in order:</p>
+<ol>
+<li>Legal sections beginning with headings such as <code>§ 12</code> or <code>Art. 5</code> are preserved as independent units.</li>
+<li>In text without legal sectioning, every paragraph separated by a blank line becomes its own chunk, even if this uses fewer than 768 tokens.</li>
+<li>Only a paragraph or legal section exceeding the target size is split further. It is split at sentence boundaries, so regular chunks begin and end with complete sentences.</li>
+<li>Overlap copies complete sentences only, up to 128 tokens. It may therefore be smaller than the configured value.</li>
+<li>A token-based fallback remains necessary only for a single oversized unit without a detectable sentence boundary, in order to respect the model limit.</li>
+</ol>
+<p>This preserves semantic and legal units. In particular, a legal section is not joined to the next one merely because the chunk still has spare capacity.</p>
 <h2 id="why-not-8192-tokens">Why not 8192 tokens?<a class="headerlink" href="#why-not-8192-tokens" title="Permanent link">&para;</a></h2>
 <p>BGE-M3 can technically process up to 8192 tokens. That limit is not an optimal retrieval size. One 8192-token vector may represent deadlines, responsibilities, exceptions, and procedures simultaneously. A 768-token chunk is usually more precise for a specific email question and faster to compute on a CPU.</p>
 <h2 id="effects-of-a-change">Effects of a change<a class="headerlink" href="#effects-of-a-change" title="Permanent link">&para;</a></h2>
-<p>Model, chunk-size, or overlap changes only affect newly indexed content. Restart the Watchdog or run <code>mcp-uni memory update</code> afterwards. The Watchdog replaces every chunk of each synchronized source file.</p>
+<p>Changes to the model, chunk size, overlap, or chunking algorithm only affect newly indexed content. Run <code>mcp-uni memory update</code> to rebuild all existing Memory files with the current logic. The Watchdog also replaces all chunks of a file whenever it synchronizes that file again.</p>
 <p>A model change may also alter vector dimensions. Rebuild the affected Memory index completely in that case.</p>
 
 
