@@ -202,7 +202,7 @@
           
   
   
-  Weitere Workflows
+  Workflows nach Ziel
 
         </a>
 </li>
@@ -393,6 +393,17 @@
 </li>
 <li class="md-nav__item md-nav__item--active">
 <input class="md-nav__toggle md-toggle" id="__toc" type="checkbox"/>
+<label class="md-nav__link md-nav__link--active" for="__toc">
+<span class="md-ellipsis">
+    
+  
+    Ablauf einer Antwort
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
 <a class="md-nav__link md-nav__link--active" href="./">
 <span class="md-ellipsis">
     
@@ -403,6 +414,50 @@
     
   </span>
 </a>
+<nav aria-label="Inhaltsverzeichnis" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Inhaltsverzeichnis
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#was-zeigt-das-diagramm">
+<span class="md-ellipsis">
+      
+        Was zeigt das Diagramm?
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#wie-wird-der-kalender-berucksichtigt">
+<span class="md-ellipsis">
+      
+        Wie wird der Kalender berücksichtigt?
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#ergebnis">
+<span class="md-ellipsis">
+      
+        Ergebnis
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#technische-vertiefung">
+<span class="md-ellipsis">
+      
+        Technische Vertiefung
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
 </li>
 <li class="md-nav__item">
 <a class="md-nav__link" href="../retrieval/">
@@ -1027,7 +1082,7 @@
 <span class="md-ellipsis">
     
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
     
@@ -1039,7 +1094,7 @@
 <span class="md-nav__icon md-icon"></span>
             
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
           </label>
@@ -1574,6 +1629,48 @@
 <div class="md-sidebar__scrollwrap">
 <div class="md-sidebar__inner">
 <nav aria-label="Inhaltsverzeichnis" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Inhaltsverzeichnis
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#was-zeigt-das-diagramm">
+<span class="md-ellipsis">
+      
+        Was zeigt das Diagramm?
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#wie-wird-der-kalender-berucksichtigt">
+<span class="md-ellipsis">
+      
+        Wie wird der Kalender berücksichtigt?
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#ergebnis">
+<span class="md-ellipsis">
+      
+        Ergebnis
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#technische-vertiefung">
+<span class="md-ellipsis">
+      
+        Technische Vertiefung
+      
+    </span>
+</a>
+</li>
+</ul>
 </nav>
 </div>
 </div>
@@ -1581,6 +1678,7 @@
 <div class="md-content" data-md-component="content">
 <article class="md-content__inner md-typeset">
 <h1 id="ablauf-einer-e-mail-antwort">Ablauf einer E-Mail-Antwort<a class="headerlink" href="#ablauf-einer-e-mail-antwort" title="Permanent link">¶</a></h1>
+<p>Das System erstellt nicht einfach aus dem Text einer einzelnen E-Mail eine Antwort. Es versucht zuerst, das Anliegen zu verstehen, zieht passende Hintergrundinformationen heran und berücksichtigt bei Terminfragen auch den Kalender. Das Ergebnis ist ein Entwurf, den Sie in NiceGUI prüfen und bei Bedarf ändern.</p>
 <div class="mermaid">sequenceDiagram
     participant Mail as Eingehende E-Mail
     participant Classifier as Klassifikator
@@ -1588,6 +1686,7 @@
     participant Memory as Memory-Index
     participant OKF
     participant Web as Web-Cache
+    participant Calendar as Kalender
     participant Reply as Antwort-LLM
     participant GUI as NiceGUI
 
@@ -1599,11 +1698,44 @@
     Memory--&gt;&gt;Reply: bis zu 3 eindeutige Chunks
     OKF--&gt;&gt;Reply: strukturierte Treffer
     Web--&gt;&gt;Reply: aktuelle Treffer
+    Classifier--&gt;&gt;Calendar: bei Terminbezug prüfen
+    Calendar--&gt;&gt;Reply: Termine oder freie Zeitfenster
     Reply--&gt;&gt;GUI: Antwortentwurf
 </div>
+<h2 id="was-zeigt-das-diagramm">Was zeigt das Diagramm?<a class="headerlink" href="#was-zeigt-das-diagramm" title="Permanent link">¶</a></h2>
+<ol>
+<li><strong>E-Mail verstehen:</strong> Betreff, Nachrichtentext und Anhänge helfen dabei, das Anliegen einer Themenklasse zuzuordnen. So erkennt das System beispielsweise, ob es um eine Prüfung, eine Abschlussarbeit oder eine Terminanfrage geht.</li>
+<li><strong>Passendes Wissen suchen:</strong> Aus dem Anliegen werden wenige konkrete Fragen abgeleitet. Damit sucht das System nur in den fachlich passenden Wissensquellen nach relevanten Informationen.</li>
+<li><strong>Kalender bei Bedarf berücksichtigen:</strong> Enthält die Nachricht einen Terminwunsch, einen konkreten Vorschlag oder eine Zusage, werden bestehende Termine beziehungsweise freie Zeitfenster einbezogen.</li>
+<li><strong>Antwort entwerfen:</strong> Die eingegangene E-Mail, der bisherige Kontext, geeignete Fundstellen und gegebenenfalls Kalenderinformationen werden zu einem Antwortentwurf zusammengeführt.</li>
+<li><strong>Entwurf prüfen:</strong> Der Entwurf erscheint in NiceGUI. Sie entscheiden, ob er übernommen, geändert oder verworfen wird. Eine automatisch erzeugte Antwort wird nicht ungeprüft versendet.</li>
+</ol>
+<h2 id="wie-wird-der-kalender-berucksichtigt">Wie wird der Kalender berücksichtigt?<a class="headerlink" href="#wie-wird-der-kalender-berucksichtigt" title="Permanent link">¶</a></h2>
+<p>Die Kalenderprüfung wird relevant, sobald sich die E-Mail auf einen Termin bezieht:</p>
+<ul>
+<li><strong>Allgemeine Terminanfrage:</strong> Wenn noch kein Zeitpunkt genannt wurde, kann die Antwort passende freie Zeitfenster vorschlagen.</li>
+<li><strong>Konkreter Terminwunsch:</strong> Ein genanntes Datum mit Uhrzeit wird mit den vorhandenen Kalendereinträgen abgeglichen.</li>
+<li><strong>Terminbestätigung:</strong> Ist der bestätigte Zeitpunkt frei, kann der Termin entsprechend der gewählten Aktion und Konfiguration vorbereitet oder in Outlook eingetragen werden.</li>
+<li><strong>Terminkonflikt:</strong> Ist der gewünschte Zeitpunkt bereits belegt, nennt der Entwurf verfügbare Alternativen, statt den Termin einfach zu bestätigen.</li>
+</ul>
+<p>Damit stimmt die formulierte Antwort mit der tatsächlichen Terminlage überein. Kalenderänderungen sind dabei mehr als reine Texterzeugung: Prüfen Sie deshalb vor dem Abschluss sowohl den Antwortentwurf als auch einen eventuell vorbereiteten Kalendereintrag.</p>
+<h2 id="ergebnis">Ergebnis<a class="headerlink" href="#ergebnis" title="Permanent link">¶</a></h2>
+<p>Am Ende steht eine Antwort, die möglichst vier Perspektiven zusammenführt:</p>
+<ul>
+<li>das konkrete Anliegen aus der neuen E-Mail,</li>
+<li>frühere Absprachen und den bekannten Personenkontext,</li>
+<li>fachlich relevante und möglichst aktuelle Informationen,</li>
+<li>bei Terminfragen die tatsächliche Verfügbarkeit im Kalender.</li>
+</ul>
+<p>Die verwendeten Informationen und Verarbeitungsschritte bleiben in den Process Traces nachvollziehbar. So können Sie bei einem unpassenden Entwurf prüfen, welche Quellen oder Kalenderinformationen berücksichtigt wurden.</p>
+<h2 id="technische-vertiefung">Technische Vertiefung<a class="headerlink" href="#technische-vertiefung" title="Permanent link">¶</a></h2>
+<details class="info">
+<summary>Technische Details anzeigen</summary>
 <p>Die Themenklasse wird über <code>config/classifier_memory_paths.yaml</code> einem Indexnamen zugeordnet. Nur <code>data/memory/&lt;Indexname&gt;/</code> wird für diesen Memory-Abruf geöffnet. Die globale Dokumentensuche ist nicht beteiligt.</p>
 <p>Alle Quellabrufe und ausgewählten Chunks werden in den Process Traces gespeichert und in der NiceGUI-Oberfläche sichtbar gemacht. So lässt sich nachvollziehen, welche Information in den Antwortkontext gelangte.</p>
 <p>Bei widersprüchlichen Quellen gilt für den Prompt: aktuelle amtliche Webquelle vor OKF-Artefakt vor Memory-Chunk. Der Entwurf bleibt dennoch prüfpflichtig.</p>
+</details>
+<p>Weitere Einzelheiten finden Sie unter <a href="../retrieval/">Retrieval und RAG</a>, <a href="../../usage/email-workflow/">E-Mail-Workflow</a> und <a href="../../usage/appointment-management/">Terminverwaltung</a>.</p>
 </article>
 </div>
 <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>

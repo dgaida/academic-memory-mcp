@@ -405,7 +405,7 @@
           
   
   
-  Weitere Workflows
+  Workflows nach Ziel
 
         </a>
       </li>
@@ -1466,10 +1466,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#which-interface-should-i-use" class="md-nav__link">
+  <a href="#one-interface-for-the-complete-email-archive" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Which interface should I use?
+        One interface for the complete email archive
       
     </span>
   </a>
@@ -1585,18 +1585,7 @@
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nicegui-extension" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        NiceGUI extension
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="NiceGUI extension">
+    <nav class="md-nav" aria-label="Search by email class">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1799,10 +1788,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#which-interface-should-i-use" class="md-nav__link">
+  <a href="#one-interface-for-the-complete-email-archive" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Which interface should I use?
+        One interface for the complete email archive
       
     </span>
   </a>
@@ -1918,18 +1907,7 @@
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nicegui-extension" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        NiceGUI extension
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="NiceGUI extension">
+    <nav class="md-nav" aria-label="Search by email class">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2842,7 +2820,7 @@
   <span class="md-ellipsis">
     
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
     
@@ -2858,7 +2836,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
           </label>
@@ -4123,10 +4101,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#which-interface-should-i-use" class="md-nav__link">
+  <a href="#one-interface-for-the-complete-email-archive" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Which interface should I use?
+        One interface for the complete email archive
       
     </span>
   </a>
@@ -4242,18 +4220,7 @@
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nicegui-extension" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        NiceGUI extension
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="NiceGUI extension">
+    <nav class="md-nav" aria-label="Search by email class">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -4323,7 +4290,7 @@
 
 
 <h1 id="email-search">Email Search<a class="headerlink" href="#email-search" title="Permanent link">&para;</a></h1>
-<p>Email Search is a fast local interface for finding archived <code>.msg</code> and <code>.eml</code> files. It is designed for situations where you quickly need context about a person, subject, email address, or archived case without manually searching Outlook.</p>
+<p>Email Search is a fast local interface for finding exported and archived <code>.msg</code> and <code>.eml</code> files. It is designed for situations where you quickly need context about a person, subject, email address, or archived case without manually searching the local archive folders.</p>
 <div class="admonition info">
 <p class="admonition-title">Scope</p>
 <p>This page describes search in archived emails. To search arbitrary documents, PDFs, scripts, and memory folders, use <a href="../#search-search">File Search</a>.</p>
@@ -4333,42 +4300,21 @@
 <p class="admonition-title">Deprecated</p>
 <p><code>email_search_gui.py</code>, <code>email_class_gui.py</code> and <code>appointment_gui.py</code> (Gradio) are <strong>deprecated</strong> and no longer maintained. Use <code>email_class_gui_nicegui.py</code> instead.</p>
 </div>
-<p>For the compact Gradio quick search:</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>scripts/email_search_gui.py
+<p>Start the current NiceGUI interface with class search, quick search, and appointment context:</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>scripts/email_class_gui_nicegui.py
 </code></pre></div>
-<p>For topic-oriented search by email class with person profiles:</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>scripts/email_class_gui.py
-</code></pre></div>
-<p>For the modern NiceGUI interface with class search, quick search, and appointment context:</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>scripts/email_class_gui_nicegui.py
-</code></pre></div>
-<h2 id="which-interface-should-i-use">Which interface should I use?<a class="headerlink" href="#which-interface-should-i-use" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Interface</th>
-<th>Purpose</th>
-<th>Typical use</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>email_search_gui.py</code></td>
-<td>Fast full-text and metadata search across archived emails.</td>
-<td>Search by name, email address, subject, or filename.</td>
-</tr>
-<tr>
-<td><code>email_class_gui.py</code></td>
-<td>Search within one email class.</td>
-<td>Show all contacts and emails for <code>BachelorThesis</code>, <code>PAV_*</code>, <code>PraxisProjekt</code>, etc.</td>
-</tr>
-<tr>
-<td><code>email_class_gui_nicegui.py</code></td>
-<td>Extended interface for search, classes, profiles, and weekly appointments.</td>
-<td>Find context before meetings or when a case is hard to classify.</td>
-</tr>
-</tbody>
-</table>
+<h2 id="one-interface-for-the-complete-email-archive">One interface for the complete email archive<a class="headerlink" href="#one-interface-for-the-complete-email-archive" title="Permanent link">&para;</a></h2>
+<p><code>email_class_gui_nicegui.py</code> is the central interface for working with exported emails. Switching between several search applications is no longer necessary. The selected email class provides shared context for the different views.</p>
+<p>The application combines six work areas:</p>
+<ol>
+<li><strong>Latest emails in the class:</strong> Shows the 50 latest messages from both <code>Inbox</code> and <code>SentItems</code> for the selected class, providing an immediate overview of recent communication.</li>
+<li><strong>By email address &amp; profile:</strong> Groups messages by contact, separates received and sent email, and displays an existing person profile. If no profile exists, it can be generated directly.</li>
+<li><strong>Email quick search:</strong> Searches across classes by name, address, subject, filename, and path. Results can be read in the interface or opened as a local file or folder.</li>
+<li><strong>Archive topic search:</strong> Researches a freely worded topic within the selected email archive. It first evaluates summaries and then inspects relevant original messages.</li>
+<li><strong>Weekly appointments &amp; profile:</strong> Connects exported calendar appointments with participants, email histories, person folders, and profiles. This view is particularly useful for preparing meetings.</li>
+<li><strong>Grade projects and theses:</strong> Finds matching student folders, displays submitted documents and grading configurations, and starts the integrated creation of grading materials.</li>
+</ol>
+<p>The NiceGUI interface therefore covers the former quick and class search features while adding person, appointment, research, and grading functions.</p>
 <h2 id="quick-search-features">Quick search features<a class="headerlink" href="#quick-search-features" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Fuzzy search:</strong> Finds matches despite spelling variants, hyphens, spaces, or special characters.  </li>
@@ -4441,19 +4387,6 @@
 <li>preview of the selected email,  </li>
 <li>existing or generatable person profiles.  </li>
 </ul>
-<h2 id="nicegui-extension">NiceGUI extension<a class="headerlink" href="#nicegui-extension" title="Permanent link">&para;</a></h2>
-<p>The NiceGUI interface combines several views:</p>
-<ul>
-<li>Tab 1 shows the 50 latest emails from both Inbox and SentItems for the selected class,  </li>
-<li>current email search,  </li>
-<li>email classes and contacts,  </li>
-<li>person profiles,  </li>
-<li>semantic email search,  </li>
-<li>scoped topic search in the Markdown summaries of the selected email archive,  </li>
-<li>weekly appointments with matching student or person folders.  </li>
-<li>project and thesis work with an editable grading configuration.  </li>
-</ul>
-<p>It is especially useful before a meeting when you quickly need the prior email history, the class of the case, and the person's profile.</p>
 <h3 id="grading-projects-and-theses">Grading projects and theses<a class="headerlink" href="#grading-projects-and-theses" title="Permanent link">&para;</a></h3>
 <p>The <strong>“Grade projects and theses”</strong> tab integrates
 <a href="https://dgaida.github.io/colloquium-protocol-creator/"><code>colloquium-protocol-creator</code></a>

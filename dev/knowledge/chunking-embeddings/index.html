@@ -403,7 +403,7 @@
           
   
   
-  Weitere Workflows
+  Workflows nach Ziel
 
         </a>
       </li>
@@ -2432,7 +2432,7 @@
   <span class="md-ellipsis">
     
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
     
@@ -2448,7 +2448,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
           </label>
@@ -3760,14 +3760,34 @@
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">chunk_overlap</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">128</span>
 </code></pre></div>
 <p>Die Werte sind Tokens des BGE-M3-Tokenizers. <code>chunk_size</code> ist dabei eine Zielobergrenze und keine Aufforderung, jeden Chunk bis zum letzten Token zu füllen. Das Chunking beachtet folgende Grenzen in dieser Reihenfolge:</p>
-<ol>
-<li>Juristische Paragraphen ab Überschriften wie <code>§ 12</code> oder <code>Art. 5</code> werden als eigenständige Einheiten erhalten.  </li>
-<li>In nicht juristisch gegliederten Texten bildet jeder durch eine Leerzeile getrennte Absatz einen eigenen Chunk, auch wenn dadurch weniger als 768 Tokens genutzt werden.  </li>
-<li>Nur ein Absatz oder Paragraph, der die Zielgröße überschreitet, wird weiter geteilt. Die Teilung erfolgt an Satzgrenzen, sodass reguläre Chunks mit einem vollständigen Satz beginnen und enden.  </li>
-<li>Der Overlap übernimmt ausschließlich vollständige Sätze und höchstens 128 Tokens. Er kann daher kleiner als der konfigurierte Wert sein.  </li>
-<li>Nur bei einer einzelnen überlangen Einheit ohne erkennbare Satzgrenze bleibt ein tokenbasierter Fallback notwendig, damit die Modellgrenze eingehalten werden kann.  </li>
-</ol>
-<p>Dadurch bleiben fachliche und rechtliche Sinneinheiten erhalten. Insbesondere wird ein juristischer Paragraph nicht allein deshalb mit dem nächsten Paragraphen verbunden, weil im Chunk noch Platz wäre.</p>
+<p>&lt;&lt;&lt;&lt;&lt;&lt;&lt; Updated upstream
+1. Juristische Paragraphen ab Überschriften wie <code>§ 12</code> oder <code>Art. 5</code> werden als eigenständige Einheiten erhalten.<br />
+2. In nicht juristisch gegliederten Texten bildet jeder durch eine Leerzeile getrennte Absatz einen eigenen Chunk, auch wenn dadurch weniger als 768 Tokens genutzt werden.<br />
+3. Nur ein Absatz oder Paragraph, der die Zielgröße überschreitet, wird weiter geteilt. Die Teilung erfolgt an Satzgrenzen, sodass reguläre Chunks mit einem vollständigen Satz beginnen und enden.<br />
+4. Der Overlap übernimmt ausschließlich vollständige Sätze und höchstens 128 Tokens. Er kann daher kleiner als der konfigurierte Wert sein.<br />
+5. Nur bei einer einzelnen überlangen Einheit ohne erkennbare Satzgrenze bleibt ein tokenbasierter Fallback notwendig, damit die Modellgrenze eingehalten werden kann.<br />
+=======
+1. Juristische Paragraphen ab Überschriften wie <code>§ 12</code> oder <code>Art. 5</code> sowie gewöhnliche, durch Leerzeilen getrennte Absätze werden zunächst als vollständige Struktureinheiten erkannt.
+2. Der Chunk wird anschließend gierig mit so vielen vollständigen Absätzen oder Paragraphen gefüllt, wie unterhalb von 768 Tokens vollständig hineinpassen. Drei passende Absätze können daher gemeinsam einen Chunk bilden.
+3. Passt die nächste Struktureinheit nicht mehr vollständig, endet der Chunk vor ihr. <code>chunk_overlap</code> dient hierbei zugleich als Mindestgröße: Ein regulärer Chunk soll standardmäßig mindestens 128 Tokens enthalten.
+4. Wäre der Chunk an der Strukturgrenze kürzer, werden so viele vollständige Anfangssätze der nächsten Einheit ergänzt, bis mindestens 128 Tokens erreicht sind oder kein weiterer Satz mehr passt. Die nächste Einheit bleibt für den Folgechunk vollständig erhalten; die ergänzten Sätze bilden den strukturierten Overlap. Dadurch stehen kurze Überschriften niemals allein.
+5. Nur ein einzelner Absatz oder Paragraph, der selbst die Zielgröße überschreitet, wird an Satzgrenzen geteilt. Ein einzelner überlanger Satz ohne mögliche Satzgrenze benötigt als letzte Rückfallebene eine tokenbasierte Teilung.</p>
+<blockquote>
+<blockquote>
+<blockquote>
+<blockquote>
+<blockquote>
+<blockquote>
+<blockquote>
+<p>Stashed changes</p>
+</blockquote>
+</blockquote>
+</blockquote>
+</blockquote>
+</blockquote>
+</blockquote>
+</blockquote>
+<p>Dadurch werden die Chunks ausreichend groß, ohne Absätze oder rechtliche Sinneinheiten unnötig zu zerschneiden.</p>
 <h2 id="warum-nicht-8192-tokens">Warum nicht 8192 Tokens?<a class="headerlink" href="#warum-nicht-8192-tokens" title="Permanent link">&para;</a></h2>
 <p>BGE-M3 kann technisch bis zu 8192 Tokens verarbeiten. Diese Obergrenze ist jedoch keine optimale Retrieval-Größe. Ein einzelner 8192-Token-Vektor kann Fristen, Zuständigkeiten, Ausnahmen und Verfahrensschritte zugleich repräsentieren. Ein 768-Token-Chunk ist für eine konkrete E-Mail-Frage meist präziser und auf der CPU schneller zu berechnen.</p>
 <h2 id="auswirkungen-einer-anderung">Auswirkungen einer Änderung<a class="headerlink" href="#auswirkungen-einer-anderung" title="Permanent link">&para;</a></h2>

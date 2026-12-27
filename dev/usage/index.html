@@ -202,7 +202,7 @@
           
   
   
-  Weitere Workflows
+  Workflows nach Ziel
 
         </a>
 </li>
@@ -1171,7 +1171,7 @@
 <span class="md-ellipsis">
     
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
     
@@ -1183,7 +1183,7 @@
 <span class="md-nav__icon md-icon"></span>
             
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
           </label>
@@ -1992,10 +1992,11 @@
 <p>Der Watchdog aktualisiert rekursive Zusammenfassungen für allgemeine Classifier-Ordner und synchronisiert fachliche Dateien aus konfigurierten Memory-Ordnern mit dem jeweiligen persistenten Memory-Index. <a href="../knowledge/watchdog/">Die Unterschiede und der genaue Ablauf sind hier beschrieben.</a></p>
 <div class="language-bash highlight"><pre><span></span><code><a href="#__codelineno-7-1" id="__codelineno-7-1" name="__codelineno-7-1"></a>mcp-uni<span class="w"> </span>watch
 </code></pre></div>
-<p>Optional zeigt <code>mcp-uni watch --gui</code> unter <code>http://127.0.0.1:8088</code> eine NiceGUI-Live-Ansicht mit Warteschlange, aktueller Aufgabe und ausschließlich im Arbeitsspeicher gehaltenen PDF-Chunks des laufenden Watchdog-Prozesses.</p>
+<p>Optional zeigt <code>mcp-uni watch --gui</code> unter <code>http://127.0.0.1:8088</code> eine NiceGUI-Live-Ansicht mit Warteschlange, aktueller Aufgabe und den persistent gespeicherten Memory-Chunks des laufenden Watchdog-Prozesses.</p>
 <p>Für Windows kann der Watchdog als Autostart-Aufgabe eingerichtet werden:</p>
 <div class="language-bash highlight"><pre><span></span><code><a href="#__codelineno-8-1" id="__codelineno-8-1" name="__codelineno-8-1"></a>mcp-uni<span class="w"> </span>watch-install-startup
 </code></pre></div>
+<p>Der Autostart öffnet standardmäßig die Watchdog-GUI im Browser. Für einen reinen Hintergrundstart kann die Installation stattdessen mit <code>mcp-uni watch-install-startup --no-gui</code> erfolgen. Ein erneuter Aufruf aktualisiert einen vorhandenen Autostart-Eintrag.</p>
 <p>Verwenden Sie den Watchdog, wenn der Datenbestand häufig aktualisiert wird und die Suche ohne manuelle Neuindexierung aktuell bleiben soll.</p>
 <h2 id="typischer-arbeitsablauf">Typischer Arbeitsablauf<a class="headerlink" href="#typischer-arbeitsablauf" title="Permanent link">¶</a></h2>
 <ol>

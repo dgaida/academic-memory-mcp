@@ -405,7 +405,7 @@
           
   
   
-  Weitere Workflows
+  Workflows nach Ziel
 
         </a>
       </li>
@@ -2434,7 +2434,7 @@
   <span class="md-ellipsis">
     
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
     
@@ -2450,7 +2450,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
           </label>
@@ -3762,14 +3762,34 @@
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">chunk_overlap</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">128</span>
 </code></pre></div>
 <p>The values are tokens produced by the BGE-M3 tokenizer. <code>chunk_size</code> is a target upper bound, not an instruction to fill every chunk to the last token. Chunking observes the following boundaries in order:</p>
-<ol>
-<li>Legal sections beginning with headings such as <code>§ 12</code> or <code>Art. 5</code> are preserved as independent units.  </li>
-<li>In text without legal sectioning, every paragraph separated by a blank line becomes its own chunk, even if this uses fewer than 768 tokens.  </li>
-<li>Only a paragraph or legal section exceeding the target size is split further. It is split at sentence boundaries, so regular chunks begin and end with complete sentences.  </li>
-<li>Overlap copies complete sentences only, up to 128 tokens. It may therefore be smaller than the configured value.  </li>
-<li>A token-based fallback remains necessary only for a single oversized unit without a detectable sentence boundary, in order to respect the model limit.  </li>
-</ol>
-<p>This preserves semantic and legal units. In particular, a legal section is not joined to the next one merely because the chunk still has spare capacity.</p>
+<p>&lt;&lt;&lt;&lt;&lt;&lt;&lt; Updated upstream
+1. Legal sections beginning with headings such as <code>§ 12</code> or <code>Art. 5</code> are preserved as independent units.<br />
+2. In text without legal sectioning, every paragraph separated by a blank line becomes its own chunk, even if this uses fewer than 768 tokens.<br />
+3. Only a paragraph or legal section exceeding the target size is split further. It is split at sentence boundaries, so regular chunks begin and end with complete sentences.<br />
+4. Overlap copies complete sentences only, up to 128 tokens. It may therefore be smaller than the configured value.<br />
+5. A token-based fallback remains necessary only for a single oversized unit without a detectable sentence boundary, in order to respect the model limit.<br />
+=======
+1. Legal sections beginning with headings such as <code>§ 12</code> or <code>Art. 5</code>, as well as ordinary paragraphs separated by blank lines, are first detected as complete structural units.
+2. The chunk is then greedily filled with as many complete paragraphs or legal sections as fit below 768 tokens. Three suitable paragraphs can therefore share one chunk.
+3. If the next structural unit no longer fits completely, the chunk ends before it. <code>chunk_overlap</code> also serves as the minimum size here: a regular chunk should contain at least 128 tokens by default.
+4. If the chunk would be shorter at that structural boundary, complete opening sentences from the next unit are added until at least 128 tokens are reached or no further sentence fits. The next unit remains complete in the following chunk; the added sentences form the structured overlap. This prevents short headings from ever standing alone.
+5. Only a single paragraph or legal section that itself exceeds the target size is split at sentence boundaries. A single oversized sentence without a usable sentence boundary requires token-based splitting as the final fallback.</p>
+<blockquote>
+<blockquote>
+<blockquote>
+<blockquote>
+<blockquote>
+<blockquote>
+<blockquote>
+<p>Stashed changes</p>
+</blockquote>
+</blockquote>
+</blockquote>
+</blockquote>
+</blockquote>
+</blockquote>
+</blockquote>
+<p>This produces sufficiently large chunks without unnecessarily splitting paragraphs or legal semantic units.</p>
 <h2 id="why-not-8192-tokens">Why not 8192 tokens?<a class="headerlink" href="#why-not-8192-tokens" title="Permanent link">&para;</a></h2>
 <p>BGE-M3 can technically process up to 8192 tokens. That limit is not an optimal retrieval size. One 8192-token vector may represent deadlines, responsibilities, exceptions, and procedures simultaneously. A 768-token chunk is usually more precise for a specific email question and faster to compute on a CPU.</p>
 <h2 id="effects-of-a-change">Effects of a change<a class="headerlink" href="#effects-of-a-change" title="Permanent link">&para;</a></h2>

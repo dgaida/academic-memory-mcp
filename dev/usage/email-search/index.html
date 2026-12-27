@@ -403,7 +403,7 @@
           
   
   
-  Weitere Workflows
+  Workflows nach Ziel
 
         </a>
       </li>
@@ -1464,10 +1464,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#welche-oberflache-fur-welchen-zweck" class="md-nav__link">
+  <a href="#eine-oberflache-fur-das-gesamte-e-mail-archiv" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Welche Oberfläche für welchen Zweck?
+        Eine Oberfläche für das gesamte E-Mail-Archiv
       
     </span>
   </a>
@@ -1583,18 +1583,7 @@
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nicegui-erweiterung" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        NiceGUI-Erweiterung
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="NiceGUI-Erweiterung">
+    <nav class="md-nav" aria-label="Suche nach E-Mail-Klassen">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1797,10 +1786,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#welche-oberflache-fur-welchen-zweck" class="md-nav__link">
+  <a href="#eine-oberflache-fur-das-gesamte-e-mail-archiv" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Welche Oberfläche für welchen Zweck?
+        Eine Oberfläche für das gesamte E-Mail-Archiv
       
     </span>
   </a>
@@ -1916,18 +1905,7 @@
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nicegui-erweiterung" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        NiceGUI-Erweiterung
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="NiceGUI-Erweiterung">
+    <nav class="md-nav" aria-label="Suche nach E-Mail-Klassen">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2840,7 +2818,7 @@
   <span class="md-ellipsis">
     
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
     
@@ -2856,7 +2834,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Weitere Workflows
+    Workflows nach Ziel
   
 
           </label>
@@ -4121,10 +4099,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#welche-oberflache-fur-welchen-zweck" class="md-nav__link">
+  <a href="#eine-oberflache-fur-das-gesamte-e-mail-archiv" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Welche Oberfläche für welchen Zweck?
+        Eine Oberfläche für das gesamte E-Mail-Archiv
       
     </span>
   </a>
@@ -4240,18 +4218,7 @@
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nicegui-erweiterung" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        NiceGUI-Erweiterung
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="NiceGUI-Erweiterung">
+    <nav class="md-nav" aria-label="Suche nach E-Mail-Klassen">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -4321,7 +4288,7 @@
 
 
 <h1 id="e-mail-suche">E-Mail Suche<a class="headerlink" href="#e-mail-suche" title="Permanent link">&para;</a></h1>
-<p>Die E-Mail Suche ist eine schnelle lokale Oberfläche zum Finden archivierter <code>.msg</code>- und <code>.eml</code>-Dateien. Sie ist für Situationen gedacht, in denen Sie rasch Kontext zu einer Person, einem Betreff, einer E-Mail-Adresse oder einem archivierten Vorgang benötigen, ohne Outlook manuell zu durchsuchen.</p>
+<p>Die E-Mail Suche ist eine schnelle lokale Oberfläche zum Finden exportierter und archivierter <code>.msg</code>- und <code>.eml</code>-Dateien. Sie ist für Situationen gedacht, in denen Sie rasch Kontext zu einer Person, einem Betreff, einer E-Mail-Adresse oder einem archivierten Vorgang benötigen, ohne die lokalen Archivordner manuell zu durchsuchen.</p>
 <div class="admonition info">
 <p class="admonition-title">Abgrenzung</p>
 <p>Diese Seite beschreibt die Suche in archivierten E-Mails. Für die Suche in beliebigen Dokumenten, PDFs, Skripten und Memory-Ordnern verwenden Sie die <a href="../#suche-search">Dateisuche</a>.</p>
@@ -4331,42 +4298,21 @@
 <p class="admonition-title">Veraltet</p>
 <p><code>email_search_gui.py</code>, <code>email_class_gui.py</code> und <code>appointment_gui.py</code> (Gradio) sind <strong>veraltet (deprecated)</strong> und werden nicht mehr gepflegt. Bitte stattdessen <code>email_class_gui_nicegui.py</code> verwenden.</p>
 </div>
-<p>Für die kompakte Gradio-Schnellsuche:</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>scripts/email_search_gui.py
+<p>Starten Sie die aktuelle NiceGUI-Oberfläche mit Klassensuche, Schnellsuche und Terminkontext:</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>scripts/email_class_gui_nicegui.py
 </code></pre></div>
-<p>Für die thematische Suche nach E-Mail-Klassen mit Personenprofilen:</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>scripts/email_class_gui.py
-</code></pre></div>
-<p>Für die moderne NiceGUI-Oberfläche mit Klassensuche, Schnellsuche und Terminkontext:</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>scripts/email_class_gui_nicegui.py
-</code></pre></div>
-<h2 id="welche-oberflache-fur-welchen-zweck">Welche Oberfläche für welchen Zweck?<a class="headerlink" href="#welche-oberflache-fur-welchen-zweck" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Oberfläche</th>
-<th>Zweck</th>
-<th>Typische Nutzung</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>email_search_gui.py</code></td>
-<td>Schnelle Volltext- und Metadatensuche über archivierte E-Mails.</td>
-<td>Name, E-Mail-Adresse, Betreff oder Dateiname suchen.</td>
-</tr>
-<tr>
-<td><code>email_class_gui.py</code></td>
-<td>Suche innerhalb einer E-Mail-Klasse.</td>
-<td>Alle Kontakte und Mails zu <code>BachelorThesis</code>, <code>PAV_*</code>, <code>PraxisProjekt</code> usw. anzeigen.</td>
-</tr>
-<tr>
-<td><code>email_class_gui_nicegui.py</code></td>
-<td>Erweiterte Oberfläche für Suche, Klassen, Steckbriefe und Wochen-Termine.</td>
-<td>Kontext vor Besprechungen oder bei unklarer Zuordnung finden.</td>
-</tr>
-</tbody>
-</table>
+<h2 id="eine-oberflache-fur-das-gesamte-e-mail-archiv">Eine Oberfläche für das gesamte E-Mail-Archiv<a class="headerlink" href="#eine-oberflache-fur-das-gesamte-e-mail-archiv" title="Permanent link">&para;</a></h2>
+<p><code>email_class_gui_nicegui.py</code> ist die zentrale Oberfläche für die Arbeit mit den exportierten E-Mails. Ein Wechsel zwischen mehreren Suchprogrammen ist nicht mehr erforderlich. Die ausgewählte E-Mail-Klasse gilt dabei als gemeinsamer Kontext für die verschiedenen Ansichten.</p>
+<p>Die Anwendung bündelt sechs Arbeitsbereiche:</p>
+<ol>
+<li><strong>Letzte Mails der Klasse:</strong> Zeigt für die ausgewählte Klasse jeweils die 50 neuesten Nachrichten aus <code>Inbox</code> und <code>SentItems</code>. So erhalten Sie sofort einen Überblick über die aktuelle Kommunikation.</li>
+<li><strong>Nach E-Mail-Adresse &amp; Steckbrief:</strong> Gruppiert Nachrichten nach Kontakt, trennt empfangene und gesendete E-Mails und zeigt einen vorhandenen Personen-Steckbrief an. Fehlt der Steckbrief, kann er direkt erzeugt werden.</li>
+<li><strong>E-Mail-Schnellsuche:</strong> Sucht klassenübergreifend nach Namen, Adressen, Betreffzeilen, Dateinamen und Pfaden. Treffer lassen sich in der Oberfläche lesen oder als lokale Datei beziehungsweise Ordner öffnen.</li>
+<li><strong>Archiv-Themensuche:</strong> Recherchiert ein frei formuliertes Thema innerhalb des ausgewählten E-Mail-Archivs. Dafür werden zunächst Zusammenfassungen ausgewertet und anschließend relevante Originalmails geprüft.</li>
+<li><strong>Wochen-Termine &amp; Steckbrief:</strong> Verknüpft exportierte Kalendertermine mit Teilnehmenden, E-Mail-Verläufen, Personenordnern und Steckbriefen. Diese Sicht dient insbesondere der Vorbereitung von Gesprächen.</li>
+<li><strong>Projekt- und Abschlussarbeiten bewerten:</strong> Findet passende Studierendenordner, zeigt eingereichte Dokumente und Bewertungskonfigurationen und startet die integrierte Erstellung der Bewertungsunterlagen.</li>
+</ol>
+<p>Damit deckt die NiceGUI-Oberfläche die frühere Schnell- und Klassensuche ab und ergänzt sie um Personen-, Termin-, Recherche- und Bewertungsfunktionen.</p>
 <h2 id="funktionen-der-schnellsuche">Funktionen der Schnellsuche<a class="headerlink" href="#funktionen-der-schnellsuche" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Fuzzy-Suche:</strong> Findet Treffer trotz abweichender Schreibweise, Bindestrichen, Leerzeichen oder Sonderzeichen.  </li>
@@ -4439,19 +4385,6 @@
 <li>Vorschau der ausgewählten E-Mail,  </li>
 <li>optional vorhandene oder generierbare Personen-Steckbriefe.  </li>
 </ul>
-<h2 id="nicegui-erweiterung">NiceGUI-Erweiterung<a class="headerlink" href="#nicegui-erweiterung" title="Permanent link">&para;</a></h2>
-<p>Die NiceGUI-Oberfläche bündelt mehrere Sichten:</p>
-<ul>
-<li>Tab 1 zeigt für die ausgewählte Klasse jeweils die 50 neuesten E-Mails aus Inbox und SentItems,  </li>
-<li>aktuelle E-Mail-Suche,  </li>
-<li>E-Mail-Klassen und Kontakte,  </li>
-<li>Personen-Steckbriefe,  </li>
-<li>semantische E-Mail-Suche,  </li>
-<li>abgegrenzte Themensuche in den Markdown-Zusammenfassungen des ausgewählten E-Mail-Archivs,  </li>
-<li>Wochen-Termine mit passendem Studierenden- oder Personenordner.  </li>
-<li>Projekt- und Abschlussarbeiten mit editierbarer Bewertungskonfiguration.  </li>
-</ul>
-<p>Sie ist besonders nützlich, wenn Sie vor einem Termin schnell den bisherigen E-Mail-Verlauf, die Klasse des Vorgangs und den Steckbrief einer Person sehen möchten.</p>
 <h3 id="projekt-und-abschlussarbeiten-bewerten">Projekt- und Abschlussarbeiten bewerten<a class="headerlink" href="#projekt-und-abschlussarbeiten-bewerten" title="Permanent link">&para;</a></h3>
 <p>Der Tab <strong>„Projekt- und Abschlussarbeiten bewerten“</strong> bindet den
 <a href="https://dgaida.github.io/colloquium-protocol-creator/"><code>colloquium-protocol-creator</code></a>
