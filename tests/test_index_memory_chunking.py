@@ -258,8 +258,119 @@ def test_three_complete_paragraphs_are_greedily_packed() -> None:
 
     assert chunks == [
         "Absatz eins hier.\n\nAbsatz zwei hier.\n\nAbsatz drei hier.",
-        "hier. Absatz drei hier. Absatz vier ist deutlich umfangreicher als alle vorherigen Absätze.",
+        "drei hier. Absatz vier ist deutlich umfangreicher als alle vorherigen Absätze.",
     ]
+
+
+@pytest.mark.parametrize(
+    ("text", "chunk_size", "overlap"),
+    [
+        (
+            "Die Kommission kann nach sorgfältiger Prüfung Entscheidungen "
+            "nachvollziehbar begründen. Anschließend werden die Ergebnisse "
+            "veröffentlicht.",
+            7,
+            4,
+        ),
+        (
+            "Ein sehr langer Text ohne Satzzeichen enthält dennoch viele "
+            "vollständige Wörter und darf niemals mitten in einem Wort beginnen.",
+            6,
+            2,
+        ),
+        (
+            "Alpha eins. Beta zwei. Gamma drei. Delta vier. Epsilon fünf.",
+            4,
+            2,
+        ),
+    ],
+)
+def test_every_successor_starts_at_sentence_or_word_boundary(
+    text: str,
+    chunk_size: int,
+    overlap: int,
+) -> None:
+    """Ensure no chunk starts with a decoded subword fragment.
+
+    Args:
+        text: Document content to chunk.
+        chunk_size: Maximum number of tokenizer tokens.
+        overlap: Configured overlap in tokenizer tokens.
+
+    Returns:
+        None
+    """
+    chunks = chunk_text(text, WordTokenizer(), chunk_size=chunk_size, overlap=overlap)
+
+    assert chunks
+    for chunk in chunks[1:]:
+        first_word = chunk.lstrip().split(maxsplit=1)[0]
+        assert first_word
+        assert first_word[0].isalnum() or first_word[0] in "(\"'§"
+        assert not first_word.startswith(("ieren", "en", "ung", "lich"))
+
+
+def test_reported_mid_word_fragment_is_never_created() -> None:
+    """Regression test for the reported ``-ieren`` chunk prefix.
+
+    Returns:
+        None
+    """
+    text = (
+        "Die Kommission kann nach sorgfältiger Prüfung Entscheidungen "
+        "nachvollziehbar begründen. Danach dokumentiert sie die Ergebnisse "
+        "und veröffentlicht sie."
+    )
+
+    chunks = chunk_text(text, WordTokenizer(), chunk_size=6, overlap=4)
+
+    assert all(not chunk.lstrip().startswith("ieren") for chunk in chunks)
+    assert all(not chunk.lstrip().startswith("nachvollzieh-") for chunk in chunks)
+    assert all(chunk == chunk.strip() for chunk in chunks)
+
+
+def test_sentence_overlap_is_preferred_over_token_suffix_overlap() -> None:
+    """Ensure overlap is a complete sentence whenever one is available.
+
+    Returns:
+        None
+    """
+    tokenizer = WordTokenizer()
+    chunks = chunk_text(
+        "Erster vollständiger Satz. Zweiter vollständiger Satz. "
+        "Dritter vollständiger Satz.",
+        tokenizer,
+        chunk_size=5,
+        overlap=4,
+    )
+
+    assert len(chunks) >= 2
+    for chunk in chunks[1:]:
+        assert not chunk.startswith("ständiger")
+        assert not chunk.startswith("satz")
+        assert chunk[0].isalnum() or chunk[0] in "(\"'§"
+
+
+def test_unstructured_fallback_overlaps_complete_words_only() -> None:
+    """Ensure token-budget fallback advances by words, not subword tokens.
+
+    Returns:
+        None
+    """
+    tokenizer = WordTokenizer()
+    text = " ".join(f"Wort{number}" for number in range(30))
+
+    chunks = chunk_text(text, tokenizer, chunk_size=5, overlap=2)
+
+    assert len(chunks) > 1
+    original_words = set(text.split())
+    for chunk in chunks:
+        words = chunk.split()
+        assert words
+        assert set(words) <= original_words
+        assert all(word in original_words for word in words)
+    for previous_chunk, next_chunk in zip(chunks, chunks[1:]):
+        assert next_chunk.split()[0] in original_words
 
 
 def test_structural_chunks_retain_sentence_overlap() -> None:

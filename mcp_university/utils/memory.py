@@ -153,6 +153,27 @@ def _prepend_token_overlap(
     Returns:
         str: Folgechunk mit tokenbasiertem Overlap.
     """
+    # A token suffix is not a safe textual boundary for subword tokenizers.
+    # In particular, decoding a suffix can produce fragments such as
+    # ``"ieren Entscheidungen"``.  If sentence overlap did not fit, use a
+    # suffix of complete whitespace-delimited words as the safe fallback.
+    if re.search(r"[.!?]\s", previous_chunk):
+        previous_words = previous_chunk.split()
+        minimum_overlap = (configured_overlap + 1) // 2
+        selected_words: List[str] = []
+        selected_tokens = 0
+        for word in reversed(previous_words):
+            word_tokens = len(_encode(tokenizer, word))
+            if selected_words and selected_tokens + word_tokens > configured_overlap:
+                break
+            selected_words.insert(0, word)
+            selected_tokens += word_tokens
+            if selected_tokens >= minimum_overlap:
+                break
+        if selected_words:
+            return " ".join([*selected_words, next_chunk]).strip()
+        return next_chunk
+
     previous_tokens = _encode(tokenizer, previous_chunk)
     next_tokens = _encode(tokenizer, next_chunk)
     minimum_overlap = (configured_overlap + 1) // 2
@@ -545,15 +566,41 @@ def _chunk_unstructured_text(
     Returns:
         List[str]: Dekodierte, nicht leere Textfenster.
     """
-    tokens = _encode(tokenizer, text)
+    # Do not slide over encoded tokens here.  With BPE/SentencePiece this can
+    # start the next decoded chunk in the middle of a word.  Build windows from
+    # complete whitespace-delimited words instead and use the tokenizer only
+    # to enforce the token budget.  A sentence-aware caller reaches this
+    # fallback only when no reliable sentence boundary exists.
+    words = text.split()
     chunks: List[str] = []
-    for position in range(0, len(tokens), chunk_size - overlap):
-        chunk_tokens = tokens[position : position + chunk_size]
-        chunk = tokenizer.decode(chunk_tokens).strip()
-        if chunk:
-            chunks.append(chunk)
-        if position + chunk_size >= len(tokens):
+    position = 0
+    while position < len(words):
+        end = position
+        while end < len(words):
+            candidate = " ".join(words[position : end + 1])
+            if len(_encode(tokenizer, candidate)) > chunk_size and end > position:
+                break
+            end += 1
+            if len(_encode(tokenizer, candidate)) > chunk_size:
+                break
+        chunk = " ".join(words[position:end]).strip()
+        if not chunk:
+            # A single pathological word may exceed the token budget.  It is
+            # still preferable to retain it than to emit an empty chunk.
+            chunk = words[position]
+            end = position + 1
+        chunks.append(chunk)
+        if end >= len(words):
             break
+        overlap_words = 0
+        overlap_token_count = 0
+        for word in reversed(words[position:end]):
+            word_token_count = len(_encode(tokenizer, word))
+            if overlap_token_count + word_token_count > overlap:
+                break
+            overlap_token_count += word_token_count
+            overlap_words += 1
+        position = max(position + 1, end - overlap_words)
     return chunks
 
 
