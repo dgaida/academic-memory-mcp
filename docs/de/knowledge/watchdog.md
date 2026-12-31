@@ -85,18 +85,18 @@ E-Mailklassen-Ordner eine `.todos_overview.md`:
 Zusätzlich ruft der Watchdog das Skript `scripts/tag_emails.py` für die
 konfigurierten E-Mailklassen aus `config/classifier_paths.yaml` auf:
 
-1. Es werden alle E-Mails (`.eml` und `.msg`) der letzten 6 Monate pro
-   E-Mailklasse durchlaufen (konfigurierbar über `--months`).
-2. Für jede Mail schlägt das lokale LLM drei deutsche Schlagwörter vor, die
-   **temporär** in `data/metadata/email_tags.db` gespeichert werden.
-3. Nach Durchlauf einer Klasse werden Duplikate zusammengeführt und gezählt.
+1. Es werden alle E-Mails (`.eml` und `.msg`) der letzten 6 Monate pro  
+   E-Mailklasse durchlaufen (konfigurierbar über `--months`).  
+2. Für jede Mail schlägt das lokale LLM drei deutsche Schlagwörter vor, die  
+   **temporär** in `data/metadata/email_tags.db` gespeichert werden.  
+3. Nach Durchlauf einer Klasse werden Duplikate zusammengeführt und gezählt.  
    Das lokale LLM konsolidiert die Liste anschließend auf 20 allgemeinere
    finale Tags (Tags mit mindestens 30 Nennungen bleiben zwingend erhalten)
-   und liefert eine Äquivalenzliste `Neues Tag -> [alte Tags]`.
-4. Vorschläge, Äquivalenzliste und Rohhäufigkeiten werden in
+   und liefert eine Äquivalenzliste `Neues Tag -> [alte Tags]`.  
+4. Vorschläge, Äquivalenzliste und Rohhäufigkeiten werden in  
    `<Klassenordner>/.tags_suggestions.md` gespeichert. Änderungen an dieser
-   Datei lösen keinen erneuten Watchdog-Lauf aus.
-5. Nach Prüfung und Freigabe (`- [x] ...`) durch den Nutzer überschreibt das
+   Datei lösen keinen erneuten Watchdog-Lauf aus.  
+5. Nach Prüfung und Freigabe (`- [x] ...`) durch den Nutzer überschreibt das  
    zweite Skript die temporären Tags in SQLite mit den gemappten,
    deduplizierten finalen Tags:
 

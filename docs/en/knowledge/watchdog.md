@@ -81,18 +81,18 @@ each configured email class folder:
 In addition, the Watchdog invokes `scripts/tag_emails.py` for the configured
 email classes from `config/classifier_paths.yaml`:
 
-1. It iterates through all emails (`.eml` and `.msg`) from the last 6 months
-   per email class (configurable via `--months`).
-2. For each email, the local LLM proposes three German tags that are stored
-   **temporarily** in `data/metadata/email_tags.db`.
-3. After processing a class, duplicates are merged and counted. The local LLM
+1. It iterates through all emails (`.eml` and `.msg`) from the last 6 months  
+   per email class (configurable via `--months`).  
+2. For each email, the local LLM proposes three German tags that are stored  
+   **temporarily** in `data/metadata/email_tags.db`.  
+3. After processing a class, duplicates are merged and counted. The local LLM  
    then consolidates the list into 20 more general final tags (tags occurring
    at least 30 times are always preserved) and returns an equivalence list
-   `New Tag -> [old tags]`.
-4. Suggestions, equivalence mappings, and raw counts are written to
+   `New Tag -> [old tags]`.  
+4. Suggestions, equivalence mappings, and raw counts are written to  
    `<class-folder>/.tags_suggestions.md`. Writes to this file do not
-   re-trigger the Watchdog.
-5. After reviewing and approving tags (`- [x] ...`), run the second script to
+   re-trigger the Watchdog.  
+5. After reviewing and approving tags (`- [x] ...`), run the second script to  
    overwrite temporary tags in SQLite with the mapped, deduplicated final tags:
 
 ```bash
