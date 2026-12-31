@@ -315,12 +315,21 @@ class SortedEmailNiceGUI:
             primary_label = mail.get("new_class", mail.get("class", ""))
             if "secondary_label" not in mail:
                 mail["secondary_label"] = self.label_manifest.get_secondary_label(mail["path"])
+            folder_label, badge_color, folder_card_classes = self._folder_visual_style(
+                mail.get("folder")
+            )
             card_classes = "w-full mb-3"
             if is_processed:
                 card_classes += " border-2 border-green-500 bg-green-50"
+            elif folder_card_classes:
+                card_classes += f" {folder_card_classes}"
             with ui.card().classes(card_classes):
-                if is_processed:
-                    ui.badge("Verarbeitet", color="positive").props("outline")
+                with ui.row().classes("items-center gap-2"):
+                    ui.badge(folder_label, color=badge_color).classes(
+                        "text-xs font-semibold px-2 py-1"
+                    )
+                    if is_processed:
+                        ui.badge("Verarbeitet", color="positive").props("outline")
                 ui.label(f"{mail.get('lastname')} · {Path(mail['path']).name}").classes("text-lg font-semibold")
                 ui.label(mail.get("summary", "Wird verarbeitet …")).classes("whitespace-pre-wrap")
                 ui.markdown(mail.get("similarity_info", ""))
@@ -388,6 +397,23 @@ class SortedEmailNiceGUI:
                     )
                     if is_processed or is_processing:
                         process_button.disable()
+
+    @staticmethod
+    def _folder_visual_style(folder: Optional[str]) -> tuple[str, str, str]:
+        """Liefert Tag-Text, Badge-Farbe und Kartenklassen für den Mail-Ordner.
+
+        Args:
+            folder: Herkunftsordner der E-Mail (z. B. ``Inbox`` oder ``SentItems``).
+
+        Returns:
+            tuple[str, str, str]: ``(label, badge_color, card_classes)``.
+        """
+        if folder == "Inbox":
+            return ("Inbox", "blue-7", "border-l-4 border-l-blue-500")
+        if folder == "SentItems":
+            return ("SentItems", "amber-9", "border-l-4 border-l-amber-500 bg-amber-50/40")
+        label = str(folder) if folder else "Unbekannt"
+        return (label, "grey-6", "border-l-4 border-l-slate-300")
 
     def _pending_detail_mails(self) -> List[Dict[str, Any]]:
         """Gibt noch nicht erfolgreich verarbeitete Detail-Mails zurück.

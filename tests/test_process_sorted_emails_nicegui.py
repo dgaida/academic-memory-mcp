@@ -402,6 +402,33 @@ def test_render_graph_uses_client_captured_before_refresh(tmp_path: Path) -> Non
     assert '"trace_id": "trace-1"' in javascript
 
 
+def test_folder_visual_style_distinguishes_inbox_and_sent_items() -> None:
+    """Liefert unterschiedliche Tags und Farben für Inbox, SentItems und Unbekannt.
+
+    Returns:
+        None
+    """
+    inbox_label, inbox_color, inbox_classes = SortedEmailNiceGUI._folder_visual_style(
+        "Inbox"
+    )
+    sent_label, sent_color, sent_classes = SortedEmailNiceGUI._folder_visual_style(
+        "SentItems"
+    )
+    unknown_label, unknown_color, unknown_classes = (
+        SortedEmailNiceGUI._folder_visual_style(None)
+    )
+
+    assert inbox_label == "Inbox"
+    assert sent_label == "SentItems"
+    assert unknown_label == "Unbekannt"
+    assert inbox_color != sent_color
+    assert inbox_color != unknown_color
+    assert sent_color != unknown_color
+    assert "border-l-blue-500" in inbox_classes
+    assert "border-l-amber-500" in sent_classes
+    assert "border-l-slate-300" in unknown_classes
+
+
 async def _completed_coroutine(mail: dict) -> None:
     """Stellt einen unmittelbar abgeschlossenen asynchronen Maillauf bereit.
 
