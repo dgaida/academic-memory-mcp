@@ -24,6 +24,24 @@ def get_semester(date: datetime) -> str:
         else:
             return f"{year}_{str(year+1)[2:]}_WS"
 
+
+def get_previous_semester(date: datetime) -> str:
+    """Bestimmt das vorherige Semester basierend auf dem gegebenen Datum.
+
+    Args:
+        date (datetime): Das Referenzdatum.
+
+    Returns:
+        str: Die Bezeichnung des vorherigen Semesters im Format 'YYYY_SoSe' oder 'YYYY_YY_WS'.
+    """
+    year = date.year
+    month = date.month
+    if 4 <= month <= 9:
+        return f"{year-1}_{str(year)[2:]}_WS"
+    if month <= 3:
+        return f"{year-1}_SoSe"
+    return f"{year}_SoSe"
+
 def normalize_name(name: str) -> str:
     """Normalisiert Namen durch Ersetzung von Umlauten und Sonderzeichen.
 

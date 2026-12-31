@@ -388,7 +388,21 @@ class Crawler:
         for file_path in email_files:
             parsed = self.academic_parser.mail_parser.parse(file_path)
             if parsed:
-                contents.append(f"--- EMAIL ({file_path.name}) ---\n{parsed}")
+                mail_date = ""
+                try:
+                    details = self.academic_parser.mail_parser.get_email_details(file_path)
+                    if isinstance(details, dict) and details.get("date"):
+                        mail_date = str(details["date"])
+                except (OSError, TypeError, ValueError) as exc:
+                    logger.debug(
+                        "Maildatum für Richtungssummary konnte nicht gelesen werden: %s (%s)",
+                        file_path,
+                        exc,
+                    )
+                if mail_date:
+                    contents.append(f"--- EMAIL VOM {mail_date} ({file_path.name}) ---\n{parsed}")
+                else:
+                    contents.append(f"--- EMAIL ({file_path.name}) ---\n{parsed}")
         if not contents:
             return None, False
         summary = self.summarizer.summarize_email_conversation(

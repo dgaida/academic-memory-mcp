@@ -26,6 +26,7 @@ from mcp_university.utils.memory import normalize_memory_class_paths, resolve_me
 from mcp_university.utils.semester import get_semester
 
 from .crawler import Crawler
+from .todos_overview import TODOS_OVERVIEW_FILENAME, update_todos_overview_for_class
 
 logger = logging.getLogger(__name__)
 
@@ -846,6 +847,12 @@ class RecursiveSummaryQueue:
                 logger.info(f"Starte rekursive Aktualisierung der Zusammenfassungen: {root}")
                 migrate_students_to_mail_semester([root], self.crawler.academic_parser)
                 self.crawler._process_directory(root)
+                try:
+                    update_todos_overview_for_class(root, self.crawler.summarizer)
+                except Exception as todo_exc:
+                    logger.exception(
+                        f"Fehler bei Aktualisierung der TODO-Übersicht für {root}: {todo_exc}"
+                    )
                 self._mark_done(root_key)
                 logger.info(f"Rekursive Aktualisierung abgeschlossen: {root}")
             except Exception as exc:
@@ -1067,6 +1074,8 @@ class IndexingHandler(FileSystemEventHandler):
         """
         if path.name.startswith(".") and path.name.endswith("_summary.md"):
             return
+        if path.name == TODOS_OVERVIEW_FILENAME:
+            return
         if path.name in {".folder_summary_items_debug.txt", ".folder_summary_combined_debug.txt"}:
             return
         if path.suffix.lower() not in self.crawler.config.folders.supported_extensions:
@@ -1127,6 +1136,8 @@ class Watcher:
         )
         self.poll_interval_seconds = poll_interval_seconds
         self._stop_event = Event()
+        self._pending_todos_roots: list[Path] = []
+        self._todos_lock = Lock()
 
     def start(self) -> None:
         """Startet die rekursive Überwachung und Queue-Verarbeitung."""
@@ -1138,14 +1149,15 @@ class Watcher:
         )
         initial_okf_builds = self._enqueue_initial_okf_builds()
         initial_memory_files = self._enqueue_initial_memory_indexing()
+        initial_todos_count = self._enqueue_initial_todos_overviews()
         scheduled_roots = 0
         all_roots = set(self.watch_roots) | set(self.okf_bundles)
         existing_okf_count = sum(1 for path in set(self.okf_bundles.values()) if (path / "index.md").exists())
         print(
             f"Watchdog startet: {len(all_roots)} Ordner, "
             f"{len(self.okf_bundles)} Memory-Ordner, {existing_okf_count} vorhandene OKF-Bundles, "
-            f"{initial_memory_files} Memory-Ordner und "
-            f"{initial_okf_builds} OKF-Erzeugungen initial vorgemerkt."
+            f"{initial_memory_files} Memory-Ordner, {initial_okf_builds} OKF-Erzeugungen und "
+            f"{initial_todos_count} TODO-Übersichten initial vorgemerkt."
         )
         for folder in sorted(all_roots, key=lambda item: str(item).lower()):
             path = Path(folder)
@@ -1197,7 +1209,7 @@ class Watcher:
             None
         """
         parallel_updates: list[tuple[str, Future[Any]]] = [
-            ("rekursive Zusammenfassungen", executor.submit(self.queue.process_due)),
+            ("rekursive Zusammenfassungen", executor.submit(self._process_summary_and_todos)),
             ("persistente Memory-Indexierung", executor.submit(self.memory_index_queue.process_due)),
         ]
         for update_name, future in parallel_updates:
@@ -1206,6 +1218,66 @@ class Watcher:
             except Exception as exc:
                 logger.exception(f"Unerwarteter Fehler bei {update_name}: {exc}")
         self.okf_queue.process_due()
+
+    def _process_summary_and_todos(self) -> None:
+        """Verarbeitet fällige Zusammenfassungen und danach offene TODO-Übersichten.
+
+        Beide Schritte nutzen das lokale Ollama-Modell und laufen daher sequenziell
+        im selben Worker, parallel zur Memory-Indexierung.
+
+        Returns:
+            None
+        """
+        self.queue.process_due()
+        self._process_pending_todos_overviews()
+
+    def _enqueue_initial_todos_overviews(self) -> int:
+        """Merkt alle definierten E-Mailklassen-Ordner für eine initiale TODO-Übersicht vor.
+
+        Returns:
+            int: Anzahl der vorgemerkten E-Mailklassen-Ordner.
+        """
+        with self._todos_lock:
+            self._pending_todos_roots = list(self.watch_roots)
+            return len(self._pending_todos_roots)
+
+    def _process_pending_todos_overviews(self) -> None:
+        """Erstellt ``.todos_overview.md`` für alle vorgemerkten E-Mailklassen-Ordner.
+
+        Bleibt Ollama nicht erreichbar, verbleiben die Ordner für den nächsten Poll
+        in der Liste.
+
+        Returns:
+            None
+        """
+        with self._todos_lock:
+            pending_roots = list(self._pending_todos_roots)
+        if not pending_roots:
+            return
+        if not self.queue.is_ollama_available():
+            logger.warning(
+                "Ollama ist nicht erreichbar; TODO-Übersichten bleiben vorgemerkt."
+            )
+            return
+
+        remaining_roots: list[Path] = []
+        for root in pending_roots:
+            task = WatchdogTask(
+                task_type="todos",
+                path=str(root),
+                label="TODO-Übersicht aktualisieren",
+                enqueued_at=time.time(),
+            )
+            try:
+                self.runtime_state.begin_task(task)
+                update_todos_overview_for_class(root, self.crawler.summarizer)
+            except Exception as exc:
+                logger.exception(f"Fehler bei TODO-Übersicht für {root}: {exc}")
+                remaining_roots.append(root)
+            finally:
+                self.runtime_state.finish_task(task)
+        with self._todos_lock:
+            self._pending_todos_roots = remaining_roots
 
     def status_snapshot(self) -> dict[str, Any]:
         """Liefert den vollständigen flüchtigen Zustand für die GUI.

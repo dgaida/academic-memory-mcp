@@ -59,6 +59,27 @@ es reale oder virtuelle Mails in `Inbox` und `SentItems`, erzeugt er
 ist, wird stattdessen ausschließlich `.Inbox_summary.md` beziehungsweise
 `.SentItems_summary.md` erzeugt.
 
+## Konsolidierte TODO-Übersicht pro E-Mailklasse
+
+Zusätzlich erstellt und aktualisiert der Watchdog für jeden definierten
+E-Mailklassen-Ordner eine `.todos_overview.md`:
+
+- Er durchsucht ausschließlich den Ordner des aktuellen Semesters (z. B.
+  `2026_27_WS`) und des vorherigen Semesters (z. B. `2026_SoSe`).
+- Es werden nur `*_summary.md`-Dateien berücksichtigt, die **direkt** in diesen
+  beiden Semesterordnern liegen (keine weiteren Unterordner).
+- Aus jedem Abschnitt `Offene Aufgaben` werden offene Einträge extrahiert und
+  an das lokale LLM (`Summarizer.consolidate_todos`) übergeben.
+- Das LLM entfernt Duplikate und stellt erkannte Deadlines bzw. Datumsangaben
+  im Format `YYYY-MM-DD: ...` an den Anfang jeder Aufgabe.
+- Anschließend sortiert der Watchdog deterministisch nach Dringlichkeit:
+  Aufgaben mit frühestem Datum stehen oben, Aufgaben ohne Datum folgen darunter.
+- Die Zusammenfassungs-Prompts in `Summarizer` weisen das Modell an, bei
+  offenen Aufgaben stets die Deadline oder – falls nicht bekannt – das Datum
+  der zugehörigen E-Mail bzw. des Dokuments im Format `YYYY-MM-DD` anzugeben.
+- Änderungen an `.todos_overview.md` selbst lösen keine erneute
+  Watchdog-Verarbeitung aus.
+
 ## Was zeigt die GUI?
 
 Die GUI zeigt ausschließlich Ergebnisse erfolgreicher persistenter Indexoperationen:

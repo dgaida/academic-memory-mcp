@@ -56,6 +56,26 @@ in both `Inbox` and `SentItems` produce `.emails_summary.md`. Only when the
 opposite direction is also empty in the training/test index does it create only
 `.Inbox_summary.md` or `.SentItems_summary.md`, respectively.
 
+## Consolidated TODO overview per email class
+
+In addition, the Watchdog creates and updates a `.todos_overview.md` file in
+each configured email class folder:
+
+- It scans only the current semester folder (e.g., `2026_27_WS`) and the
+  previous semester folder (e.g., `2026_SoSe`).
+- Only `*_summary.md` files located **directly** inside those two semester
+  folders are read (no deeper subdirectories).
+- Open entries are extracted from every `Offene Aufgaben` section and passed to
+  the local LLM (`Summarizer.consolidate_todos`).
+- The LLM removes duplicates and moves any recognized deadline or date to the
+  beginning of the task in `YYYY-MM-DD: ...` format.
+- The Watchdog then sorts deterministically by urgency: tasks with the earliest
+  date appear at the top, followed by tasks without a date.
+- The summarization prompts in `Summarizer` instruct the model to always attach
+  the deadline or—if unknown—the date of the source email or document in
+  `YYYY-MM-DD` format to open tasks.
+- Writes to `.todos_overview.md` itself do not re-trigger the Watchdog.
+
 ## What does the GUI display?
 
 The GUI displays only successful persistent indexing results:

@@ -84,7 +84,8 @@ Format:
 # Kernaussage
 (Zusammenfassung des Inhalts)
 # Aufgaben/Aktionen
-- Aufgabe 1
+(Führe bei jeder Aufgabe immer die Deadline im Format YYYY-MM-DD an; falls keine Deadline bekannt ist, gib das Datum der E-Mail im Format YYYY-MM-DD an.)
+- YYYY-MM-DD: Aufgabe 1
 - ...
 # Wichtige Termine/Deadlines
 - YYYY-MM-DD: Beschreibung
@@ -187,7 +188,8 @@ Format:
 # Status
 (Zusammenfassung des Fortschritts falls relevant)
 # Offene Aufgaben
-- Aufgabe 1
+(Führe bei jeder offenen Aufgabe immer die Deadline im Format YYYY-MM-DD an; falls keine Deadline bekannt ist, gib das Datum der E-Mail bzw. des Dokuments im Format YYYY-MM-DD an, aus dem die Aufgabe extrahiert wurde.)
+- YYYY-MM-DD: Aufgabe 1
 - ...
 # Wichtige Dokumente
 - Dokument 1
@@ -219,7 +221,8 @@ Format:
 # Chronologischer Verlauf
 (Kurze Zusammenfassung der wichtigsten Etappen)
 # Offene Punkte & Next Steps
-- [ ] Punkt 1 (Was ist noch zu tun?)
+(Führe bei jedem offenen Punkt immer die Deadline im Format YYYY-MM-DD an; falls keine Deadline bekannt ist, gib das Datum der E-Mail im Format YYYY-MM-DD an, aus dem der Punkt extrahiert wurde.)
+- [ ] YYYY-MM-DD: Punkt 1 (Was ist noch zu tun?)
 # Erledigte Punkte
 - [x] Punkt A (Was wurde bereits geklärt/beantwortet?)
 # Wichtige Termine & Fristen
@@ -255,6 +258,41 @@ Schriftverkehr:
         elif "Herr" in result:
             return "Herr"
         return "Herr/Frau"
+
+    def consolidate_todos(self, class_name: str, raw_todos: List[str]) -> Optional[str]:
+        """Dedupliziert und normalisiert offene Aufgaben einer E-Mailklasse mittels LLM.
+
+        Entfernt Dubletten und stellt bekannte Deadlines oder Datumsangaben im Format
+        ``YYYY-MM-DD: ...`` an den Anfang jeder Aufgabe, damit ein nachgelagerter
+        Sortieralgorithmus die Aufgaben nach Dringlichkeit ordnen kann.
+
+        Args:
+            class_name (str): Name bzw. Ordnername der E-Mailklasse.
+            raw_todos (List[str]): Extrahierte offene Aufgaben aus den Summary-Dateien.
+
+        Returns:
+            Optional[str]: Bereinigte Markdown-Aufgabenliste oder None bei Fehlern.
+        """
+        if not raw_todos:
+            return None
+        logger.info(f"Consolidating {len(raw_todos)} open tasks for class: {class_name}")
+        todos_text = "\n".join(f"- {item}" for item in raw_todos)
+        system_prompt = (
+            "Du bist ein Assistent für universitäres Aufgabenmanagement. "
+            "Antworte ausschließlich auf Deutsch mit einer Markdown-Liste."
+        )
+        user_prompt = f"""Konsolidiere die folgenden offenen Aufgaben der E-Mailklasse '{class_name}'.
+
+Regeln:
+1. Entferne exakte und inhaltliche Duplikate. Führe zusammengehörige Einträge sinnvoll zusammen und behalte dabei die präzisere bzw. frühere Deadline.
+2. Wenn eine Aufgabe eine Deadline oder generell eine Datumsangabe enthält, stelle das Datum IMMER an den Anfang der Aufgabe im ISO-Format 'YYYY-MM-DD: <Aufgabe>'. Wandle deutsche Datumsformate (z. B. 15.01.2027) in 2027-01-15 um.
+3. Wenn eine Aufgabe kein Datum enthält, lasse kein künstliches Datum ergänzen.
+4. Gib ausschließlich eine flache Markdown-Aufzählung zurück (eine Aufgabe pro Zeile, beginnend mit '- '), ohne Einleitung, Überschriften oder Kommentar.
+
+Rohliste der offenen Aufgaben:
+{todos_text[:40000]}
+"""
+        return self._chat_request(system_prompt, user_prompt)
 
     def answer_question(self, query: str, context: str) -> Optional[str]:
         """Beantwortet eine Frage basierend auf dem Kontext auf Deutsch."""
