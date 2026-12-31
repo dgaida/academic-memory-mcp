@@ -1,0 +1,175 @@
+"""Unit-Tests für das E-Mail-Klassen-Clustering-Skript."""
+
+import json
+from pathlib import Path
+from unittest.mock import MagicMock
+
+from scripts.cluster_email_classes import (
+    build_clustering_prompt,
+    extract_overview_sections,
+    find_parallel_summary_file,
+    format_markdown_report,
+    load_class_paths,
+    parse_clustering_response,
+    prepare_class_summaries,
+    validate_clustering,
+)
+
+
+def test_load_class_paths(tmp_path: Path) -> None:
+    """Prüft das Einlesen von ``class_paths`` aus einer YAML-Datei."""
+    config_file = tmp_path / "classifier_paths.yaml"
+    config_file.write_text(
+        'class_paths:\n  BA_CPS: "D:/Test/BA_CPS/EMailArchiv"\n',
+        encoding="utf-8",
+    )
+
+    result = load_class_paths(config_file)
+    assert result == {"BA_CPS": Path("D:/Test/BA_CPS/EMailArchiv")}
+
+
+def test_find_parallel_summary_file_case_insensitive(tmp_path: Path) -> None:
+    """Prüft das Auffinden von ``.<ordner>_summary.md`` unabhängig von Groß-/Kleinschreibung."""
+    class_folder = tmp_path / "BachelorThesen"
+    class_folder.mkdir()
+    summary_file = tmp_path / ".bachelorthesen_summary.md"
+    summary_file.write_text("# Gesamtübersicht\nTest", encoding="utf-8")
+
+    found = find_parallel_summary_file(class_folder)
+    assert found == summary_file
+
+
+def test_find_parallel_summary_file_without_leading_dot(tmp_path: Path) -> None:
+    """Prüft den Fallback ohne führenden Punkt bei parallelen Summary-Dateien."""
+    class_folder = tmp_path / "EMailArchiv"
+    class_folder.mkdir()
+    summary_file = tmp_path / "EMailArchiv_summary.md"
+    summary_file.write_text("# Gesamtübersicht\nFallback", encoding="utf-8")
+
+    found = find_parallel_summary_file(class_folder)
+    assert found == summary_file
+
+
+def test_extract_overview_sections_multiple() -> None:
+    """Prüft die Extraktion mehrerer ``Gesamtübersicht``-Abschnitte aus einer Datei."""
+    markdown = (
+        "# Ordner: a\n"
+        "# Hauptthema\nThema A\n"
+        "# Gesamtübersicht\nÜbersicht A.\n\n"
+        "***\n\n"
+        "# Ordner: b\n"
+        "## Gesamtübersicht\nÜbersicht B.\n"
+        "## Wichtige Dokumente\nDoku B.\n"
+    )
+
+    extracted = extract_overview_sections(markdown)
+    assert "Übersicht A." in extracted
+    assert "Übersicht B." in extracted
+    assert "Thema A" not in extracted
+    assert "Doku B." not in extracted
+
+
+def test_extract_overview_sections_returns_empty_when_missing() -> None:
+    """Prüft, dass ein leerer String zurückgegeben wird, wenn kein passender Abschnitt existiert."""
+    markdown = "# Ordner: x\n# Details\nNur Rohtext ohne Übersicht.\n"
+    assert extract_overview_sections(markdown) == ""
+
+
+def test_prepare_class_summaries_uses_llm_fallback(tmp_path: Path) -> None:
+    """Prüft den LLM-Fallback für Dateien ohne Abschnitt ``Gesamtübersicht``."""
+    with_overview_dir = tmp_path / "ModuleA" / "EMailArchiv"
+    with_overview_dir.mkdir(parents=True)
+    (with_overview_dir.parent / ".emailarchiv_summary.md").write_text(
+        "# Hauptthema\nIgnored\n# Gesamtübersicht\nLehrmodul zu KI.\n",
+        encoding="utf-8",
+    )
+
+    without_overview_dir = tmp_path / "ModuleB" / "EMailArchiv"
+    without_overview_dir.mkdir(parents=True)
+    (without_overview_dir.parent / ".emailarchiv_summary.md").write_text(
+        "# Ordner: emailarchiv\nKorrespondenz zur Forschung im Labor.\n",
+        encoding="utf-8",
+    )
+
+    missing_dir = tmp_path / "ModuleC" / "EMailArchiv"
+    missing_dir.mkdir(parents=True)
+
+    mock_llm = MagicMock()
+    mock_llm.chat.return_value = {
+        "message": {"content": "Forschungsbezogene Laborkorrespondenz."}
+    }
+
+    prepared, missing = prepare_class_summaries(
+        class_paths={
+            "ModuleA": with_overview_dir,
+            "ModuleB": without_overview_dir,
+            "ModuleC": missing_dir,
+        },
+        llm=mock_llm,
+    )
+
+    assert len(prepared) == 2
+    assert missing == ["ModuleC"]
+    assert prepared[0]["source"] == "gesamtuebersicht"
+    assert prepared[0]["overview"] == "Lehrmodul zu KI."
+    assert prepared[1]["source"] == "llm_fallback"
+    assert prepared[1]["overview"] == "Forschungsbezogene Laborkorrespondenz."
+    assert mock_llm.chat.call_count == 1
+
+
+def test_build_parse_and_validate_clustering() -> None:
+    """Prüft Prompt-Bau, JSON-Parsing aus Code-Fence und Validierung inklusive Divers-Fallback."""
+    summaries = [
+        {"class_name": "BA_CPS", "overview": "Vorlesung Cyber-Physical Systems."},
+        {"class_name": "Privat", "overview": "Private E-Mails."},
+        {"class_name": "Unbekannt", "overview": "Sonstige Mails."},
+    ]
+    prompt = build_clustering_prompt(summaries, num_clusters=8)
+    assert "genau 8" in prompt
+    assert '"BA_CPS"' in prompt
+    assert "Lehre" in prompt
+
+    raw_response = (
+        "Hier ist das Ergebnis:\n```json\n"
+        + json.dumps(
+            {
+                "clusters": [
+                    {
+                        "name": "Lehre",
+                        "description": "Lehrveranstaltungen",
+                        "classes": ["BA_CPS", "BA_CPS", "FantasieKlasse"],
+                    },
+                    {
+                        "name": "Privates",
+                        "description": "Private Korrespondenz",
+                        "classes": ["Privat"],
+                    },
+                ]
+            },
+            ensure_ascii=False,
+        )
+        + "\n```"
+    )
+    parsed = parse_clustering_response(raw_response)
+    validated, report = validate_clustering(
+        clustering_result=parsed,
+        expected_classes=["BA_CPS", "Privat", "Unbekannt"],
+        num_clusters=2,
+        assign_missing_to_divers=True,
+    )
+
+    assert report["duplicate_classes_removed"] == ["BA_CPS"]
+    assert report["unknown_classes_removed"] == ["FantasieKlasse"]
+    assert report["missing_from_llm"] == ["Unbekannt"]
+    divers_cluster = next(
+        cluster for cluster in validated["clusters"] if cluster["name"] == "Divers"
+    )
+    assert divers_cluster["classes"] == ["Unbekannt"]
+
+    markdown = format_markdown_report(
+        clustering=validated,
+        missing_summary_classes=["Booking"],
+        model_name="gemma4:e4b",
+    )
+    assert "# Clustering der E-Mail-Klassen" in markdown
+    assert "- Booking" in markdown

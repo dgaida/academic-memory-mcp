@@ -6,7 +6,7 @@ llm:
   fallback_base_url: "http://localhost:11434"
   connection_timeout: 1.5
   num_ctx: 32768
-  num_predict: 4096
+  num_predict: 8192
 
 # OKF extraction sends complete Memory document contents to this provider.
 # The default uses the KI Connect cloud service. For confidential documents,

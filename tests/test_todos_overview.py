@@ -2,6 +2,7 @@
 from datetime import datetime
 from unittest.mock import MagicMock
 
+from mcp_university.crawler.crawler import Crawler
 from mcp_university.crawler.todos_overview import (
     TODOS_OVERVIEW_FILENAME,
     collect_open_tasks_for_class,
@@ -191,7 +192,7 @@ def test_update_todos_overview_preserves_existing_file_on_llm_failure(tmp_path):
 
 
 def test_indexing_handler_ignores_todos_overview_file(tmp_path):
-    """Verhindert Re-Triggering durch Schreiben von .todos_overview.md.
+    """Verhindert Re-Triggering durch Erstellen oder Ändern von .todos_overview.md.
 
     Args:
         tmp_path (Path): Temporärer Testordner.
@@ -202,13 +203,52 @@ def test_indexing_handler_ignores_todos_overview_file(tmp_path):
     crawler = MagicMock()
     crawler.config.folders.supported_extensions = [".md", ".pdf"]
     summary_queue = MagicMock()
-    handler = IndexingHandler(crawler, summary_queue)
+    okf_queue = MagicMock()
+    memory_queue = MagicMock()
+    handler = IndexingHandler(crawler, summary_queue, okf_queue, memory_queue)
     overview_path = tmp_path / TODOS_OVERVIEW_FILENAME
     overview_path.write_text("- Aufgabe\n", encoding="utf-8")
 
-    handler._handle_path(overview_path)
+    created_event = MagicMock(is_directory=False, src_path=str(overview_path))
+    modified_event = MagicMock(is_directory=False, src_path=str(tmp_path / ".TODOS_OVERVIEW.MD"))
+    handler.on_created(created_event)
+    handler.on_modified(modified_event)
 
     summary_queue.enqueue_path.assert_not_called()
+    okf_queue.enqueue_path.assert_not_called()
+    memory_queue.enqueue_path.assert_not_called()
+
+
+def test_crawler_process_directory_ignores_todos_overview_file(tmp_path):
+    """Prüft, dass der Crawler/Summarizer .todos_overview.md beim Einlesen ignoriert.
+
+    Args:
+        tmp_path (Path): Temporärer Testordner.
+
+    Returns:
+        None: Der Test nutzt Assertions.
+    """
+    config = MagicMock()
+    config.folders.supported_extensions = [".md"]
+    config.folders.exclude_patterns = []
+    store = MagicMock()
+    store.upsert_folder.return_value = 1
+    store.get_folder_files.return_value = []
+    store.get_summary.return_value = None
+    parser = MagicMock()
+    summarizer = MagicMock()
+    index = MagicMock()
+
+    class_dir = tmp_path / "EmailClass"
+    class_dir.mkdir()
+    (class_dir / TODOS_OVERVIEW_FILENAME).write_text("- 2027-01-10: Aufgabe\n", encoding="utf-8")
+
+    crawler = Crawler(config, store, parser, summarizer, index)
+    crawler._process_directory(class_dir)
+
+    parser.parse.assert_not_called()
+    summarizer.summarize_file.assert_not_called()
+    summarizer.summarize_folder.assert_not_called()
 
 
 def test_summarizer_prompts_require_deadline_or_email_date():

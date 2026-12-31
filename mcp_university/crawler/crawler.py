@@ -14,6 +14,9 @@ from ..metadata.store import MetadataStore
 from academic_parser.factory import ParserFactory
 from ..summarizer.engine import Summarizer
 from ..retrieval.index import SearchIndex
+from mcp_university.utils.email_tagger import TAGS_SUGGESTIONS_FILENAME
+
+from .todos_overview import TODOS_OVERVIEW_FILENAME
 
 logger = logging.getLogger(__name__)
 
@@ -158,6 +161,10 @@ class Crawler:
             elif entry.is_file():
                 suffix = entry_path.suffix.lower()
                 if suffix not in self.config.folders.supported_extensions:
+                    continue
+                if entry.name.casefold() == TODOS_OVERVIEW_FILENAME.casefold():
+                    continue
+                if entry.name.casefold() == TAGS_SUGGESTIONS_FILENAME.casefold():
                     continue
                 if entry.name.startswith(".") and entry.name.endswith("_summary.md"):
                     continue

@@ -22,6 +22,7 @@ from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
 from mcp_university.retrieval.memory_indexer import MemoryIndexer
+from mcp_university.utils.email_tagger import TAGS_SUGGESTIONS_FILENAME, load_class_paths
 from mcp_university.utils.memory import normalize_memory_class_paths, resolve_memory_index_names
 from mcp_university.utils.semester import get_semester
 
@@ -1074,7 +1075,9 @@ class IndexingHandler(FileSystemEventHandler):
         """
         if path.name.startswith(".") and path.name.endswith("_summary.md"):
             return
-        if path.name == TODOS_OVERVIEW_FILENAME:
+        if path.name.casefold() == TODOS_OVERVIEW_FILENAME.casefold():
+            return
+        if path.name.casefold() == TAGS_SUGGESTIONS_FILENAME.casefold():
             return
         if path.name in {".folder_summary_items_debug.txt", ".folder_summary_combined_debug.txt"}:
             return
@@ -1138,6 +1141,9 @@ class Watcher:
         self._stop_event = Event()
         self._pending_todos_roots: list[Path] = []
         self._todos_lock = Lock()
+        self._pending_tag_classes: list[tuple[str, Path]] = []
+        self._tag_lock = Lock()
+        self._tag_script_path = Path(__file__).resolve().parents[2] / "scripts" / "tag_emails.py"
 
     def start(self) -> None:
         """Startet die rekursive Überwachung und Queue-Verarbeitung."""
@@ -1150,14 +1156,16 @@ class Watcher:
         initial_okf_builds = self._enqueue_initial_okf_builds()
         initial_memory_files = self._enqueue_initial_memory_indexing()
         initial_todos_count = self._enqueue_initial_todos_overviews()
+        initial_tags_count = self._enqueue_initial_tag_suggestions()
         scheduled_roots = 0
         all_roots = set(self.watch_roots) | set(self.okf_bundles)
         existing_okf_count = sum(1 for path in set(self.okf_bundles.values()) if (path / "index.md").exists())
         print(
             f"Watchdog startet: {len(all_roots)} Ordner, "
             f"{len(self.okf_bundles)} Memory-Ordner, {existing_okf_count} vorhandene OKF-Bundles, "
-            f"{initial_memory_files} Memory-Ordner, {initial_okf_builds} OKF-Erzeugungen und "
-            f"{initial_todos_count} TODO-Übersichten initial vorgemerkt."
+            f"{initial_memory_files} Memory-Ordner, {initial_okf_builds} OKF-Erzeugungen, "
+            f"{initial_todos_count} TODO-Übersichten und {initial_tags_count} E-Mail-Tagging-Läufe "
+            "initial vorgemerkt."
         )
         for folder in sorted(all_roots, key=lambda item: str(item).lower()):
             path = Path(folder)
@@ -1230,6 +1238,7 @@ class Watcher:
         """
         self.queue.process_due()
         self._process_pending_todos_overviews()
+        self._process_pending_tag_suggestions()
 
     def _enqueue_initial_todos_overviews(self) -> int:
         """Merkt alle definierten E-Mailklassen-Ordner für eine initiale TODO-Übersicht vor.
@@ -1278,6 +1287,73 @@ class Watcher:
                 self.runtime_state.finish_task(task)
         with self._todos_lock:
             self._pending_todos_roots = remaining_roots
+
+    def _enqueue_initial_tag_suggestions(self) -> int:
+        """Merkt alle konfigurierten E-Mailklassen für das Tag-Vorschlags-Skript vor.
+
+        Returns:
+            int: Anzahl der vorgemerkten E-Mailklassen.
+        """
+        watch_root_keys = {str(Path(root).resolve()).casefold() for root in self.watch_roots}
+        class_paths = load_class_paths(self.crawler.config.config_dir / "classifier_paths.yaml")
+        pending: list[tuple[str, Path]] = []
+        for class_name, class_dir in class_paths.items():
+            if not class_dir.is_dir():
+                continue
+            if str(class_dir.resolve()).casefold() in watch_root_keys:
+                pending.append((class_name, class_dir))
+        with self._tag_lock:
+            self._pending_tag_classes = pending
+            return len(self._pending_tag_classes)
+
+    def _process_pending_tag_suggestions(self) -> None:
+        """Ruft ``scripts/tag_emails.py`` für alle vorgemerkten E-Mailklassen auf.
+
+        Bleibt Ollama nicht erreichbar oder fehlt das Skript, verbleiben die
+        Klassen für den nächsten Poll in der Liste.
+
+        Returns:
+            None
+        """
+        with self._tag_lock:
+            pending_classes = list(self._pending_tag_classes)
+        if not pending_classes:
+            return
+        if not self._tag_script_path.exists():
+            logger.warning("E-Mail-Tagger-Skript nicht gefunden: %s", self._tag_script_path)
+            return
+        if not self.queue.is_ollama_available():
+            logger.warning(
+                "Ollama ist nicht erreichbar; E-Mail-Tagging bleibt vorgemerkt."
+            )
+            return
+
+        remaining_classes: list[tuple[str, Path]] = []
+        for class_name, class_dir in pending_classes:
+            task = WatchdogTask(
+                task_type="email_tags",
+                path=str(class_dir),
+                label=f"Tag-Vorschläge erstellen ({class_name})",
+                enqueued_at=time.time(),
+            )
+            try:
+                self.runtime_state.begin_task(task)
+                subprocess.run(
+                    [sys.executable, str(self._tag_script_path), "--class", class_name],
+                    check=True,
+                )
+            except (subprocess.CalledProcessError, OSError) as exc:
+                logger.exception(
+                    "Fehler beim Ausführen von %s für Klasse '%s': %s",
+                    self._tag_script_path,
+                    class_name,
+                    exc,
+                )
+                remaining_classes.append((class_name, class_dir))
+            finally:
+                self.runtime_state.finish_task(task)
+        with self._tag_lock:
+            self._pending_tag_classes = remaining_classes
 
     def status_snapshot(self) -> dict[str, Any]:
         """Liefert den vollständigen flüchtigen Zustand für die GUI.

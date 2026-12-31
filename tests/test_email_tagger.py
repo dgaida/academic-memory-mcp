@@ -1,0 +1,309 @@
+"""Tests für das E-Mail-Tagging, die SQLite-Persistenz und die Watchdog-Integration."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+from mcp_university.crawler.watcher import IndexingHandler, Watcher
+from mcp_university.metadata.tag_store import EmailTagStore
+from mcp_university.utils.email_tagger import (
+    TAGS_SUGGESTIONS_FILENAME,
+    apply_approved_tags_for_class,
+    consolidate_tags_with_llm,
+    count_and_deduplicate_tags,
+    generate_tag_suggestions_for_class,
+    parse_tags_suggestions_markdown,
+    write_tags_suggestions_markdown,
+)
+
+
+class _DummyLLM:
+    """Einfacher LLM-Mock für Tag-Vorschläge und Konsolidierung."""
+
+    def __init__(self, responses: list[str]) -> None:
+        """Initialisiert den Mock mit vorbereiteten Antwort-Strings.
+
+        Args:
+            responses: Liste der nacheinander zurückgegebenen JSON-Antworten.
+
+        Returns:
+            None.
+        """
+        self._responses = list(responses)
+        self.calls: list[dict] = []
+
+    def chat(self, messages: list[dict], system_prompt: str | None = None, tools: list | None = None) -> dict:
+        """Liefert die nächste vorbereitete Antwort im Ollama-Format.
+
+        Args:
+            messages: Chat-Nachrichten.
+            system_prompt: Optionaler System-Prompt.
+            tools: Optionale Tool-Definitionen.
+
+        Returns:
+            Antwort-Dictionary mit ``message.content``.
+        """
+        self.calls.append({"messages": messages, "system_prompt": system_prompt})
+        content = self._responses.pop(0) if self._responses else "{}"
+        return {"message": {"role": "assistant", "content": content}}
+
+
+def test_count_and_deduplicate_tags_normalizes_and_sorts() -> None:
+    """Zählt Duplikate ohne Groß-/Kleinschreibungs-Unterschied und sortiert absteigend."""
+    tag_lists = [
+        ["Klausur", "Prüfungsanmeldung", "Noten"],
+        ["klausur", "Fristverlängerung", "Noten"],
+        ["Klausur", "Attest", "noten"],
+    ]
+
+    counts = count_and_deduplicate_tags(tag_lists)
+
+    assert counts[0] == ("Klausur", 3)
+    assert counts[1] == ("Noten", 3)
+    assert ("Attest", 1) in counts
+    assert ("Fristverlängerung", 1) in counts
+    assert ("Prüfungsanmeldung", 1) in counts
+
+
+def test_consolidate_tags_keeps_high_frequency_tags_and_maps_all_old_tags() -> None:
+    """Behält Tags mit >= 30 Nennungen zwingend und ordnet alle alten Tags zu."""
+    tag_counts = [
+        ("Klausur", 35),
+        ("Frist", 30),
+        ("Krankmeldung", 1),
+        ("Ärztliches Attest", 1),
+        ("Sonderwunsch", 1),
+    ]
+    llm_response = json.dumps(
+        {
+            "final_tags": ["Abwesenheit", "Sonstiges"],
+            "equivalence": {
+                "Abwesenheit": ["Krankmeldung", "Ärztliches Attest"],
+            },
+        },
+        ensure_ascii=False,
+    )
+    llm = _DummyLLM([llm_response])
+
+    final_tags, equivalence_map = consolidate_tags_with_llm(
+        email_class="PAV_Divers",
+        tag_counts=tag_counts,
+        llm_client=llm,  # type: ignore[arg-type]
+        target_tag_count=20,
+        min_keep_count=30,
+    )
+
+    assert "Klausur" in final_tags
+    assert "Frist" in final_tags
+    assert "Abwesenheit" in final_tags
+    assert equivalence_map["Abwesenheit"] == ["Krankmeldung", "Ärztliches Attest"]
+    assert "Klausur" in equivalence_map["Klausur"]
+    assert "Frist" in equivalence_map["Frist"]
+    assert "Sonderwunsch" in equivalence_map["Sonderwunsch"]
+
+
+def test_suggestions_markdown_roundtrip_reads_only_approved_tags(tmp_path: Path) -> None:
+    """Parst nur mit [x] freigegebene Tags samt Äquivalenzliste aus Markdown."""
+    suggestions_path = write_tags_suggestions_markdown(
+        class_dir=tmp_path,
+        email_class="BA_CPS",
+        final_tags=["Klausur", "Abwesenheit", "Termin"],
+        equivalence_map={
+            "Klausur": ["Klausur", "Klausurtermin"],
+            "Abwesenheit": ["Attest", "Krankmeldung"],
+            "Termin": ["Sprechstunde"],
+        },
+        tag_counts=[("Klausur", 32), ("Klausurtermin", 2), ("Attest", 1), ("Krankmeldung", 1), ("Sprechstunde", 1)],
+        mail_count=10,
+        months=6,
+        min_keep_count=30,
+        reference_date=datetime(2026, 12, 31, 10, 0),
+    )
+
+    content = suggestions_path.read_text(encoding="utf-8")
+    updated = content.replace("- [ ] Klausur (32x, Pflicht-Tag)", "- [x] Klausur (32x, Pflicht-Tag)")
+    updated = updated.replace("- [ ] Abwesenheit", "- [X] Abwesenheit")
+    suggestions_path.write_text(updated, encoding="utf-8")
+
+    approved_tags, equivalence_map = parse_tags_suggestions_markdown(suggestions_path)
+
+    assert approved_tags == ["Klausur", "Abwesenheit"]
+    assert equivalence_map["Abwesenheit"] == ["Attest", "Krankmeldung"]
+    assert equivalence_map["Klausur"] == ["Klausur", "Klausurtermin"]
+
+
+def test_end_to_end_generate_and_apply_overwrites_temp_tags_with_dedup(tmp_path: Path) -> None:
+    """Erzeugt temporäre Tags, erstellt Vorschläge und überschreibt sie mit finalen Tags.
+
+    Prüft außerdem, dass 3 temporäre Tags auf 2 finale Tags reduziert werden,
+    wenn 2 temporäre Tags auf dasselbe finale Tag gemappt werden.
+    """
+    class_dir = tmp_path / "PAV_Divers"
+    inbox_dir = class_dir / "2026_27_WS" / "Inbox"
+    inbox_dir.mkdir(parents=True)
+
+    recent_mail = inbox_dir / "20261201_100000 - Krankmeldung.eml"
+    recent_mail.write_text("dummy", encoding="utf-8")
+    old_mail = inbox_dir / "20250101_100000 - Alt.eml"
+    old_mail.write_text("dummy", encoding="utf-8")
+
+    reference_date = datetime(2026, 12, 31, 12, 0)
+    mail_details = {
+        recent_mail: {"subject": "Krankmeldung zur Klausur", "date": reference_date - timedelta(days=30)},
+        old_mail: {"subject": "Alte Mail", "date": reference_date - timedelta(days=250)},
+    }
+    parser = SimpleNamespace(
+        get_email_details=lambda path: mail_details[path],
+        parse=lambda path: "Ich bin leider krank und sende ein Attest zur Klausur.",
+    )
+
+    llm = _DummyLLM(
+        [
+            json.dumps(["Attest", "Krankmeldung", "Klausurtermin"], ensure_ascii=False),
+            json.dumps(
+                {
+                    "final_tags": ["Abwesenheit", "Prüfung"],
+                    "equivalence": {
+                        "Abwesenheit": ["Attest", "Krankmeldung"],
+                        "Prüfung": ["Klausurtermin"],
+                    },
+                },
+                ensure_ascii=False,
+            ),
+        ]
+    )
+
+    store = EmailTagStore(tmp_path / "email_tags.db")
+    gen_result = generate_tag_suggestions_for_class(
+        email_class="PAV_Divers",
+        class_dir=class_dir,
+        mail_parser=parser,
+        llm_client=llm,  # type: ignore[arg-type]
+        tag_store=store,
+        months=6,
+        target_tag_count=20,
+        min_keep_count=30,
+        reference_date=reference_date,
+    )
+
+    assert gen_result["mail_count"] == 1
+    assert gen_result["total_temp_tags"] == 3
+    temp_entries = store.get_emails_with_temporary_tags("PAV_Divers")
+    assert len(temp_entries) == 1
+    assert temp_entries[0]["tags"] == ["Attest", "Krankmeldung", "Klausurtermin"]
+
+    suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
+    assert suggestions_path.exists()
+
+    # Nutzer gibt beide vorgeschlagenen finalen Tags frei
+    suggestions_text = suggestions_path.read_text(encoding="utf-8")
+    suggestions_text = suggestions_text.replace("- [ ] Abwesenheit", "- [x] Abwesenheit")
+    suggestions_text = suggestions_text.replace("- [ ] Prüfung", "- [x] Prüfung")
+    suggestions_path.write_text(suggestions_text, encoding="utf-8")
+
+    apply_result = apply_approved_tags_for_class(
+        email_class="PAV_Divers",
+        class_dir=class_dir,
+        tag_store=store,
+    )
+
+    assert apply_result["status"] == "applied"
+    assert apply_result["emails_updated"] == 1
+    assert store.get_emails_with_temporary_tags("PAV_Divers") == []
+
+    final_entries = store.get_emails_for_class("PAV_Divers", only_final=True)
+    assert len(final_entries) == 1
+    # "Attest" und "Krankmeldung" wurden beide auf "Abwesenheit" gemappt -> nur 2 Tags!
+    assert final_entries[0]["tags"] == ["Abwesenheit", "Prüfung"]
+
+
+def test_indexing_handler_ignores_tags_suggestions_file(tmp_path: Path) -> None:
+    """Verhindert, dass Änderungen an .tags_suggestions.md Zusammenfassungen auslösen."""
+    crawler = SimpleNamespace(
+        config=SimpleNamespace(
+            folders=SimpleNamespace(supported_extensions=[".md", ".eml", ".msg"])
+        )
+    )
+    summary_queue = MagicMock()
+    handler = IndexingHandler(crawler, summary_queue)
+    suggestions_file = tmp_path / TAGS_SUGGESTIONS_FILENAME
+    suggestions_file.write_text("# Tags", encoding="utf-8")
+
+    handler._handle_path(suggestions_file)
+
+    summary_queue.enqueue_path.assert_not_called()
+
+
+def test_watcher_invokes_tag_emails_script(tmp_path: Path) -> None:
+    """Prüft, dass der Watchdog das E-Mail-Tagger-Skript für vorgemerkte Klassen aufruft."""
+    class_dir = tmp_path / "BA_CPS"
+    class_dir.mkdir()
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "classifier_paths.yaml").write_text(
+        f'class_paths:\n  BA_CPS: "{class_dir.as_posix()}"\n',
+        encoding="utf-8",
+    )
+
+    crawler = SimpleNamespace(
+        config=SimpleNamespace(
+            config_dir=config_dir,
+            data_dir=tmp_path / "data",
+            folders=SimpleNamespace(supported_extensions=[".md", ".eml", ".msg"]),
+        ),
+        summarizer=MagicMock(),
+    )
+
+    with (
+        patch("mcp_university.crawler.watcher.MemoryOKFPathLoader.load", return_value={}),
+        patch("mcp_university.crawler.watcher.MemoryIndexPathLoader.load", return_value={}),
+        patch("mcp_university.crawler.watcher.MemoryIndexer", return_value=MagicMock()),
+        patch("mcp_university.crawler.watcher.ParserFactory", return_value=MagicMock()),
+    ):
+        watcher = Watcher(crawler, watch_roots=[class_dir], queue_path=tmp_path / "queue.json")
+
+    watcher.queue.is_ollama_available = MagicMock(return_value=True)  # type: ignore[method-assign]
+    fake_script = tmp_path / "tag_emails.py"
+    fake_script.write_text("", encoding="utf-8")
+    watcher._tag_script_path = fake_script
+
+    assert watcher._enqueue_initial_tag_suggestions() == 1
+    with patch("mcp_university.crawler.watcher.subprocess.run") as mock_run:
+        watcher._process_pending_tag_suggestions()
+
+    mock_run.assert_called_once()
+    called_args = mock_run.call_args.args[0]
+    assert str(fake_script) in called_args
+    assert "--class" in called_args
+    assert "BA_CPS" in called_args
+
+
+def test_crawler_skips_tags_suggestions_file(tmp_path: Path) -> None:
+    """Stellt sicher, dass der Crawler .tags_suggestions.md beim Zusammenfassen überspringt."""
+    from mcp_university.crawler.crawler import Crawler
+
+    suggestions_file = tmp_path / TAGS_SUGGESTIONS_FILENAME
+    suggestions_file.write_text("# Tag-Vorschläge\n", encoding="utf-8")
+
+    crawler = object.__new__(Crawler)
+    crawler.config = SimpleNamespace(
+        folders=SimpleNamespace(
+            exclude_patterns=[],
+            supported_extensions=[".md", ".eml", ".msg"],
+        )
+    )
+    crawler.store = MagicMock()
+    crawler.store.upsert_folder.return_value = 1
+    crawler.store.get_files_in_folder.return_value = []
+    crawler.store.get_folder_summary.return_value = None
+    crawler._is_student_email_directory = MagicMock(return_value=False)
+    crawler._is_email_class_okf_directory = MagicMock(return_value=False)
+    crawler._process_file = MagicMock(return_value=("summary", True))
+
+    crawler._process_directory(tmp_path, None, Path("."))
+
+    crawler._process_file.assert_not_called()
