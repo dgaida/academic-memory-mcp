@@ -3,6 +3,8 @@
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 from mcp_university.retrieval.memory_indexer import MemoryIndexer
 from mcp_university.utils.memory import chunk_text
 from scripts.index_memory import process_memory_folder
@@ -91,6 +93,80 @@ def test_chunk_text_uses_configurable_size_and_overlap() -> None:
     assert chunks == ["0 1 2 3", "3 4 5 6", "6 7 8 9"]
 
 
+def test_chunk_text_guarantees_half_configured_overlap() -> None:
+    """Test that structural chunking never produces a zero-overlap transition.
+
+    Returns:
+        None
+    """
+    tokenizer = WordTokenizer()
+    chunks = chunk_text(
+        "Erster langer Absatz mit vielen Wörtern.\n\n"
+        "Zweiter langer Absatz mit vielen Wörtern.",
+        tokenizer,
+        chunk_size=7,
+        overlap=4,
+    )
+
+    previous_tokens = tokenizer.encode(chunks[0])
+    next_tokens = tokenizer.encode(chunks[1])
+    assert any(
+        previous_tokens[-overlap_size:] == next_tokens[:overlap_size]
+        for overlap_size in range(2, min(len(previous_tokens), len(next_tokens)) + 1)
+    )
+
+
+@pytest.mark.parametrize(
+    ("chunk_size", "configured_overlap", "token_count"),
+    [
+        (256, 64, 1_536),
+        (512, 128, 3_072),
+        (768, 128, 4_608),
+    ],
+)
+def test_chunk_text_guarantees_half_configured_overlap_for_typical_chunk_sizes(
+    chunk_size: int,
+    configured_overlap: int,
+    token_count: int,
+) -> None:
+    """Test the overlap guarantee with realistic Memory chunk configurations.
+
+    Args:
+        chunk_size: Maximum number of tokens per chunk.
+        configured_overlap: Requested overlap between adjacent chunks.
+        token_count: Number of unique input tokens.
+
+    Returns:
+        None
+    """
+    tokenizer = NumericTokenizer()
+    paragraph_size = chunk_size * 3 // 4
+    paragraphs = [
+        " ".join(str(token) for token in range(start, min(start + paragraph_size, token_count)))
+        for start in range(0, token_count, paragraph_size)
+    ]
+
+    chunks = chunk_text(
+        "\n\n".join(paragraphs),
+        tokenizer,
+        chunk_size=chunk_size,
+        overlap=configured_overlap,
+    )
+
+    minimum_overlap = (configured_overlap + 1) // 2
+    assert len(chunks) >= 3
+    for previous_chunk, next_chunk in zip(chunks, chunks[1:]):
+        previous_tokens = tokenizer.encode(previous_chunk)
+        next_tokens = tokenizer.encode(next_chunk)
+        assert any(
+            previous_tokens[-overlap_size:] == next_tokens[:overlap_size]
+            for overlap_size in range(
+                minimum_overlap,
+                min(len(previous_tokens), len(next_tokens)) + 1,
+            )
+        )
+
+
 def test_chunk_text_packs_complete_paragraphs() -> None:
     """Test that complete paragraphs share a chunk while they fit.
 
@@ -162,7 +238,7 @@ def test_short_chunk_uses_sentence_prefix_from_following_paragraph() -> None:
     assert chunks == [
         "Kurze Überschrift\n\nDieser Satz liefert Kontext.",
         "Dieser Satz liefert Kontext.",
-        "Ein weiterer Satz bleibt hier.",
+        "Dieser Satz liefert Kontext. Ein weiterer Satz bleibt hier.",
     ]
 
 
@@ -182,7 +258,7 @@ def test_three_complete_paragraphs_are_greedily_packed() -> None:
 
     assert chunks == [
         "Absatz eins hier.\n\nAbsatz zwei hier.\n\nAbsatz drei hier.",
-        "Absatz vier ist deutlich umfangreicher als alle vorherigen Absätze.",
+        "hier. Absatz drei hier. Absatz vier ist deutlich umfangreicher als alle vorherigen Absätze.",
     ]
 
 

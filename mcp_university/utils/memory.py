@@ -72,7 +72,97 @@ def chunk_text(
         return []
 
     structural_units = _split_structural_units(normalized_text)
-    return _chunk_structural_units(structural_units, tokenizer, chunk_size, overlap)
+    chunks = _chunk_structural_units(structural_units, tokenizer, chunk_size, overlap)
+    return _ensure_minimum_overlap(chunks, tokenizer, overlap)
+
+
+def _ensure_minimum_overlap(
+    chunks: List[str],
+    tokenizer: Any,
+    configured_overlap: int,
+) -> List[str]:
+    """Erzwingt den konfigurierten Mindest-Overlap zwischen allen Chunks.
+
+    Satzgrenzen sind die bevorzugte Chunkgrenze. Sie können aber dazu führen,
+    dass die satzbasierte Auswahl keinen Overlap übernimmt. In diesem Fall wird
+    der Token-Suffix des Vorgängerchunks als Rückfallebene übernommen. Der
+    garantierte Mindestwert beträgt die Hälfte des konfigurierten Overlaps,
+    aufgerundet.
+
+    Args:
+        chunks: Bereits erzeugte Textchunks.
+        tokenizer: Tokenizer des konfigurierten Embedding-Modells.
+        configured_overlap: Konfigurierter maximaler Overlap in Tokens.
+
+    Returns:
+        List[str]: Chunks mit garantiertem Mindest-Overlap.
+    """
+    if configured_overlap <= 0 or len(chunks) < 2:
+        return chunks
+    minimum_overlap = (configured_overlap + 1) // 2
+    ensured_chunks = [chunks[0]]
+    for next_chunk in chunks[1:]:
+        previous_chunk = ensured_chunks[-1]
+        if _token_overlap_length(previous_chunk, next_chunk, tokenizer) < minimum_overlap:
+            replacement_chunk = _prepend_token_overlap(
+                previous_chunk,
+                next_chunk,
+                tokenizer,
+                configured_overlap,
+            )
+            ensured_chunks.append(replacement_chunk)
+        else:
+            ensured_chunks.append(next_chunk)
+    return ensured_chunks
+
+
+def _token_overlap_length(previous_chunk: str, next_chunk: str, tokenizer: Any) -> int:
+    """Ermittelt den gemeinsamen Token-Suffix und -Präfix zweier Chunks.
+
+    Args:
+        previous_chunk: Vorgängerchunk.
+        next_chunk: Folgechunk.
+        tokenizer: Tokenizer des Textes.
+
+    Returns:
+        int: Anzahl der am Chunkübergang identischen Tokens.
+    """
+    previous_tokens = _encode(tokenizer, previous_chunk)
+    next_tokens = _encode(tokenizer, next_chunk)
+    maximum = min(len(previous_tokens), len(next_tokens))
+    for overlap_size in range(maximum, 0, -1):
+        if previous_tokens[-overlap_size:] == next_tokens[:overlap_size]:
+            return overlap_size
+    return 0
+
+
+def _prepend_token_overlap(
+    previous_chunk: str,
+    next_chunk: str,
+    tokenizer: Any,
+    configured_overlap: int,
+) -> str:
+    """Ergänzt einen Folgechunk tokenbasiert um den fehlenden Mindest-Overlap.
+
+    Args:
+        previous_chunk: Vorgängerchunk.
+        next_chunk: Folgechunk ohne ausreichenden Overlap.
+        tokenizer: Tokenizer des Textes.
+        configured_overlap: Konfigurierter maximaler Overlap in Tokens.
+
+    Returns:
+        str: Folgechunk mit tokenbasiertem Overlap.
+    """
+    previous_tokens = _encode(tokenizer, previous_chunk)
+    next_tokens = _encode(tokenizer, next_chunk)
+    minimum_overlap = (configured_overlap + 1) // 2
+    overlap_size = min(configured_overlap, len(previous_tokens))
+    if overlap_size < minimum_overlap:
+        return next_chunk
+    overlap_tokens = previous_tokens[-overlap_size:]
+    if _token_overlap_length(previous_chunk, next_chunk, tokenizer) >= minimum_overlap:
+        return next_chunk
+    return tokenizer.decode([*overlap_tokens, *next_tokens]).strip()
 
 
 def _encode(tokenizer: Any, text: str) -> List[int]:
