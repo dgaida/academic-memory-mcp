@@ -74,7 +74,7 @@ The separate legacy application combines five visible work areas:
 2. **By email address & profile:** Groups messages by contact, separates received and sent email, and displays an existing person profile. If no profile exists, it can be generated directly.  
 3. **Email quick search:** Searches across classes by name, address, subject, filename, and path. Results can be read in the interface or opened as a local file or folder.  
 4. **Archive topic search:** Researches a freely worded topic within the selected email archive. It first evaluates summaries and then inspects relevant original messages.  
-5. **Grade projects and theses:** Finds matching student folders, displays submitted documents and grading configurations, and starts the integrated creation of grading materials.
+5. **Grade projects and theses:** Finds matching student folders, displays submitted documents and grading configurations, and starts the integrated creation of grading materials.  
 
 The **Weekly appointments & profile** view remains fully functional, but it is opened through an
 appointment in the work center rather than displayed as a dedicated legacy tab.

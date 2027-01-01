@@ -77,7 +77,7 @@ Die separate Legacy-Anwendung bündelt fünf sichtbare Arbeitsbereiche:
 2. **Nach E-Mail-Adresse & Steckbrief:** Gruppiert Nachrichten nach Kontakt, trennt empfangene und gesendete E-Mails und zeigt einen vorhandenen Personen-Steckbrief an. Fehlt der Steckbrief, kann er direkt erzeugt werden.  
 3. **E-Mail-Schnellsuche:** Sucht klassenübergreifend nach Namen, Adressen, Betreffzeilen, Dateinamen und Pfaden. Treffer lassen sich in der Oberfläche lesen oder als lokale Datei beziehungsweise Ordner öffnen.  
 4. **Archiv-Themensuche:** Recherchiert ein frei formuliertes Thema innerhalb des ausgewählten E-Mail-Archivs. Dafür werden zunächst Zusammenfassungen ausgewertet und anschließend relevante Originalmails geprüft.  
-5. **Projekt- und Abschlussarbeiten bewerten:** Findet passende Studierendenordner, zeigt eingereichte Dokumente und Bewertungskonfigurationen und startet die integrierte Erstellung der Bewertungsunterlagen.
+5. **Projekt- und Abschlussarbeiten bewerten:** Findet passende Studierendenordner, zeigt eingereichte Dokumente und Bewertungskonfigurationen und startet die integrierte Erstellung der Bewertungsunterlagen.  
 
 Die Ansicht **Wochen-Termine & Steckbrief** bleibt funktional erhalten, wird jedoch über einen
 Termin in der Arbeitszentrale geöffnet und nicht mehr als eigener Legacy-Tab angezeigt.
