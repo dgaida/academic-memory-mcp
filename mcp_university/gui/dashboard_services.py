@@ -636,6 +636,59 @@ class SummaryContextRetriever:
         return str(response.get("message", {}).get("content", "")).strip()
 
 
+def _is_folder_summary(path: Path) -> bool:
+    """Prüft, ob eine Markdown-Datei eine Ordnerzusammenfassung ist.
+
+    Args:
+        path: Zu prüfender Dateipfad.
+
+    Returns:
+        bool: ``True`` für Dateien, deren Name auf ``_summary.md`` endet.
+    """
+    return path.is_file() and path.name.casefold().endswith("_summary.md")
+
+
+def _find_folder_summary(folder: Path) -> Optional[Path]:
+    """Findet die zum Ordner gehörende interne oder parallele Summary-Datei.
+
+    Args:
+        folder: Ordner, für den eine Zusammenfassung gesucht wird.
+
+    Returns:
+        Optional[Path]: Bevorzugte Summary-Datei oder ``None``.
+    """
+    candidates = (
+        folder / ".emails_summary.md",
+        folder / f".{folder.name}_summary.md",
+        folder / f"{folder.name}_summary.md",
+        folder / "_summary.md",
+        folder.parent / f".{folder.name}_summary.md",
+        folder.parent / f"{folder.name}_summary.md",
+    )
+    return next(
+        (candidate for candidate in candidates if candidate.is_file()),
+        None,
+    )
+
+
+def _read_folder_summary(summary_path: Optional[Path]) -> str:
+    """Liest eine Ordnerzusammenfassung fehlertolerant ein.
+
+    Args:
+        summary_path: Optionaler Pfad zur Summary-Datei.
+
+    Returns:
+        str: Vollständiger Inhalt oder ein leerer String.
+    """
+    if summary_path is None:
+        return ""
+    try:
+        return summary_path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError as error:
+        logger.warning("Ordnerzusammenfassung %s konnte nicht gelesen werden: %s", summary_path, error)
+        return ""
+
+
 def build_file_tree(
     roots: Iterable[Path],
     maximum_entries: int = 1200,
@@ -666,19 +719,38 @@ def build_file_tree(
         """
         nonlocal count
         count += 1
+        is_directory = path.is_dir()
         node: dict[str, Any] = {
             "id": str(path),
             "label": path.name or str(path),
-            "icon": "folder" if path.is_dir() else "description",
+            "icon": "folder" if is_directory else "description",
         }
-        if path.is_dir() and count < maximum_entries:
+        summary_text = ""
+        if is_directory:
+            summary_path = _find_folder_summary(path)
+            summary_text = _read_folder_summary(summary_path)
+            if summary_text:
+                compact_summary = " ".join(summary_text.split())
+                node["summary"] = summary_text
+                node["summary_path"] = str(summary_path)
+                node["summary_preview"] = compact_summary[:100]
+        if is_directory and count < maximum_entries:
             try:
-                children = sorted(path.iterdir(), key=lambda item: (not item.is_dir(), item.name.casefold()))
+                children = sorted(
+                    (item for item in path.iterdir() if not _is_folder_summary(item)),
+                    key=lambda item: (not item.is_dir(), item.name.casefold()),
+                )
             except OSError:
                 children = []
             child_nodes = [make_node(child) for child in children if count < maximum_entries]
             node["children"] = [child for child in child_nodes if child is not None]
-        if normalized_query and normalized_query not in path.name.casefold() and not node.get("children"):
+        matches_summary = normalized_query and normalized_query in summary_text.casefold()
+        if (
+            normalized_query
+            and normalized_query not in path.name.casefold()
+            and not matches_summary
+            and not node.get("children")
+        ):
             return None
         return node
 

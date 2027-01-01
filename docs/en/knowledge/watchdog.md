@@ -98,7 +98,11 @@ email classes from `config/classifier_paths.yaml`:
    `<class-folder>/.tags_suggestions.md`. Writes to this file do not
    re-trigger the Watchdog.  
    An existing file is updated again only after its modification time is more
-   than two weeks old.  
+   than two weeks old. Tags already approved with `[x]` are never overwritten
+   or renamed during regeneration. The LLM receives the complete existing tag
+   set, the locked approved tags, and every current temporary tag with its
+   frequency. Unchecked tags may be changed; a new tag may only be added when
+   a genuinely important newly detected topic requires it.  
 5. After reviewing and approving tags (`- [x] ...`), run the second script to  
    overwrite temporary tags in SQLite with the mapped, deduplicated final tags:
 

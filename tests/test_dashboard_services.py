@@ -132,6 +132,51 @@ def test_file_tree_filter_keeps_matching_ancestors(tmp_path: Path) -> None:
     assert len(tree[0]["children"][0]["children"]) == 1
 
 
+def test_file_tree_attaches_parallel_summary_to_folder(tmp_path: Path) -> None:
+    """Blendet parallele Summary-Dateien aus und hängt ihren Inhalt an den Ordner.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None.
+    """
+    semester = tmp_path / "2026_27_WS"
+    semester.mkdir()
+    summary = "Wichtige Informationen zum Wintersemester mit weiteren Details."
+    (tmp_path / ".2026_27_WS_summary.md").write_text(summary, encoding="utf-8")
+
+    tree = build_file_tree([tmp_path])
+    root = tree[0]
+    folder_node = root["children"][0]
+
+    assert [child["label"] for child in root["children"]] == ["2026_27_WS"]
+    assert folder_node["summary"] == summary
+    assert folder_node["summary_preview"] == summary
+    assert folder_node["summary_path"].endswith(".2026_27_WS_summary.md")
+
+
+def test_file_tree_searches_folder_summary_content(tmp_path: Path) -> None:
+    """Findet Ordner über Begriffe in der ausgeblendeten Zusammenfassung.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None.
+    """
+    semester = tmp_path / "Semester"
+    semester.mkdir()
+    (tmp_path / ".Semester_summary.md").write_text(
+        "Enthält Hinweise zur Prüfungsanmeldung.",
+        encoding="utf-8",
+    )
+
+    tree = build_file_tree([tmp_path], query="prüfungsanmeldung")
+
+    assert tree[0]["children"][0]["label"] == "Semester"
+
+
 def test_context_retriever_includes_summary_and_email_sources(tmp_path: Path) -> None:
     """Durchsucht lokale Zusammenfassungen und relevante E-Mail-Metadaten gemeinsam.
 

@@ -42,6 +42,12 @@ cluster/tag navigation, a file tree, and the complete email workflow:
 python scripts/email_class_gui_nicegui.py
 ```
 
+The **“Folders & Files”** tab uses a two-column layout. The left column contains the file
+tree; `*_summary.md` files are not shown as separate files. Selecting a folder displays its
+complete folder summary in the right column. A preview of the first 100 characters is also
+available as a tooltip on the folder name. Search covers the contents of these summaries in
+addition to file and folder names.
+
 Modern NiceGUI interface for email classes, quick search, and the **“Weekly Appointments & Profile”** tab. The appointment tab can switch between profiles when multiple people are invited, determines the matching email class from the appointment title (direct class name, trained classifier, local Ollama fallback), shows the class folder with a clickable top-level folder structure, and displays the matched person's `.emails_summary.md` in an enlarged view. See [Appointment Management](appointment-management.md) for details.
 ```bash
 python scripts/email_class_gui_nicegui.py --legacy

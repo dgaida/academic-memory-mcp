@@ -103,7 +103,12 @@ konfigurierten E-Mailklassen aus `config/classifier_paths.yaml` auf:
    `<Klassenordner>/.tags_suggestions.md` gespeichert. Änderungen an dieser
    Datei lösen keinen erneuten Watchdog-Lauf aus.  
    Eine vorhandene Datei wird erst wieder aktualisiert, wenn ihr
-   Änderungszeitpunkt mehr als zwei Wochen zurückliegt.  
+   Änderungszeitpunkt mehr als zwei Wochen zurückliegt. Bereits mit `[x]`
+   bestätigte Tags werden bei einer Neugenerierung jedoch niemals überschrieben
+   oder umbenannt. Das LLM erhält den vollständigen bisherigen Tag-Bestand, die
+   gesperrten Tags und alle aktuellen temporären Tags samt Häufigkeit. Nicht
+   angehakte Tags dürfen angepasst werden; ein neues Tag darf nur bei einem
+   wirklich wichtigen, neu erkannten Thema ergänzt werden.  
 5. Nach Prüfung und Freigabe (`- [x] ...`) durch den Nutzer überschreibt das  
    zweite Skript die temporären Tags in SQLite mit den gemappten,
    deduplizierten finalen Tags:

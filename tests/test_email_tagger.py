@@ -18,6 +18,7 @@ from mcp_university.utils.email_tagger import (
     count_and_deduplicate_tags,
     generate_tag_suggestions_for_class,
     parse_tags_suggestions_markdown,
+    parse_tags_suggestions_state,
     write_tags_suggestions_markdown,
 )
 
@@ -135,6 +136,44 @@ def test_suggestions_markdown_roundtrip_reads_only_approved_tags(tmp_path: Path)
     assert approved_tags == ["Klausur", "Abwesenheit"]
     assert equivalence_map["Abwesenheit"] == ["Attest", "Krankmeldung"]
     assert equivalence_map["Klausur"] == ["Klausur", "Klausurtermin"]
+
+
+def test_suggestions_state_preserves_checked_tags_and_equivalence(tmp_path: Path) -> None:
+    """Liest bestätigte und veränderbare Tags getrennt aus der Vorschlagsdatei."""
+    suggestions_path = write_tags_suggestions_markdown(
+        class_dir=tmp_path,
+        email_class="BA_CPS",
+        final_tags=["Bestätigt", "Veränderbar"],
+        equivalence_map={"Bestätigt": ["Alt bestätigt"], "Veränderbar": ["Alt"]},
+        tag_counts=[("Bestätigt", 4), ("Veränderbar", 2)],
+        mail_count=2,
+        locked_tags=["Bestätigt"],
+    )
+
+    all_tags, locked_tags, equivalence_map = parse_tags_suggestions_state(suggestions_path)
+
+    assert all_tags == ["Bestätigt", "Veränderbar"]
+    assert locked_tags == ["Bestätigt"]
+    assert equivalence_map["Bestätigt"] == ["Alt bestätigt"]
+
+
+def test_consolidate_prompt_contains_existing_and_temporary_tag_state() -> None:
+    """Übermittelt dem LLM Bestand, Sperren und alle temporären Häufigkeiten."""
+    llm = _DummyLLM([json.dumps({"final_tags": ["Bestätigt"], "equivalence": {}})])
+
+    consolidate_tags_with_llm(
+        email_class="BA_CPS",
+        tag_counts=[("Neue Mail", 7), ("Anderes Thema", 2)],
+        llm_client=llm,  # type: ignore[arg-type]
+        existing_tags=["Bestätigt", "Veränderbar"],
+        locked_tags=["Bestätigt"],
+    )
+
+    prompt = llm.calls[0]["messages"][0]["content"]
+    assert "Bestätigt" in prompt
+    assert "Unveränderlich bestätigte Tags" in prompt
+    assert "Neue Mail (7x)" in prompt
+    assert "Anderes Thema (2x)" in prompt
 
 
 def test_end_to_end_generate_and_apply_overwrites_temp_tags_with_dedup(tmp_path: Path) -> None:

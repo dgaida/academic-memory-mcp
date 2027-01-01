@@ -107,6 +107,8 @@ class AcademicMemoryDashboard:
         self.task_container: Any = None
         self.appointment_container: Any = None
         self.file_tree: Any = None
+        self.folder_summary_title: Any = None
+        self.folder_summary_markdown: Any = None
         self.selected_tree_path = ""
         self.search_input: Any = None
         self.tag_container: Any = None
@@ -783,13 +785,40 @@ class AcademicMemoryDashboard:
                                 self.inbox_table = self._mail_table("Inbox")
                                 self.sent_table = self._mail_table("SentItems")
                         with ui.tab_panel(files_tab):
-                            self.file_tree = ui.tree(
-                                [],
-                                label_key="label",
-                                node_key="id",
-                                on_select=self.select_tree_item,
-                            ).classes("w-full")
-                            self.file_tree.on("dblclick", self.open_tree_item)
+                            with ui.row().classes("w-full items-start gap-4 no-wrap"):
+                                with ui.card().classes(
+                                    "w-1/2 min-h-[520px] max-h-[70vh] overflow-auto p-3"
+                                ):
+                                    ui.label("Ordner & Dateien").classes("font-bold")
+                                    self.file_tree = ui.tree(
+                                        [],
+                                        label_key="label",
+                                        node_key="id",
+                                        on_select=self.select_tree_item,
+                                    ).classes("w-full")
+                                    self.file_tree.add_slot(
+                                        "default-header",
+                                        """
+                                        <div class="row items-center no-wrap">
+                                          <q-icon :name="props.node.icon" class="q-mr-sm" />
+                                          <span>{{ props.node.label }}</span>
+                                          <q-tooltip v-if="props.node.summary_preview" max-width="420px">
+                                            {{ props.node.summary_preview }}
+                                          </q-tooltip>
+                                        </div>
+                                        """,
+                                    )
+                                    self.file_tree.on("dblclick", self.open_tree_item)
+                                with ui.card().classes(
+                                    "w-1/2 min-h-[520px] max-h-[70vh] overflow-auto p-4"
+                                ):
+                                    self.folder_summary_title = ui.label(
+                                        "Ordnerinformationen"
+                                    ).classes("text-lg font-bold")
+                                    self.folder_summary_markdown = ui.markdown(
+                                        "Wählen Sie links einen Ordner aus, um dessen Zusammenfassung anzuzeigen.",
+                                        extras=["fenced-code-blocks", "tables", "code-friendly"],
+                                    ).classes("w-full text-sm")
                         with ui.tab_panel(schedule_tab):
                             with ui.row().classes("w-full gap-4 no-wrap"):
                                 self.appointment_container = ui.column().classes("w-1/2")
@@ -897,8 +926,9 @@ class AcademicMemoryDashboard:
                 clearable=True,
                 on_change=self._persist_class_changed,
             ).props("outlined dense").classes("w-full max-w-xl")
-            self.persist_tags_container = ui.column().classes("w-full gap-1")
-            self.persist_temp_tags_container = ui.column().classes("w-full gap-1")
+            with ui.row().classes("w-full items-start gap-6 no-wrap"):
+                self.persist_tags_container = ui.column().classes("w-1/2 gap-1")
+                self.persist_temp_tags_container = ui.column().classes("w-1/2 gap-1")
         self._render_persist_tags(initial_class)
 
     def _persist_class_changed(self, event: Any) -> None:
@@ -1199,7 +1229,7 @@ class AcademicMemoryDashboard:
             self.open_path(str(selected))
 
     def select_tree_item(self, event: Any) -> None:
-        """Merkt den ausgewählten Baumknoten für den nachfolgenden Doppelklick.
+        """Merkt den Baumknoten und zeigt seine Ordnerzusammenfassung an.
 
         Args:
             event: NiceGUI-Auswahlereignis mit dem Knotenpfad.
@@ -1208,6 +1238,39 @@ class AcademicMemoryDashboard:
             None.
         """
         self.selected_tree_path = str(getattr(event, "value", "") or "")
+        selected_node = self._find_tree_node(self.selected_tree_path)
+        selected_path = Path(self.selected_tree_path) if self.selected_tree_path else None
+        if selected_node and selected_path and selected_path.is_dir():
+            self.folder_summary_title.set_text(f"Ordnerinformationen: {selected_path.name}")
+            summary = str(selected_node.get("summary", "")).strip()
+            if summary:
+                self.folder_summary_markdown.set_content(summary)
+            else:
+                self.folder_summary_markdown.set_content(
+                    "*Für diesen Ordner ist keine `*_summary.md`-Zusammenfassung vorhanden.*"
+                )
+        elif selected_path:
+            self.folder_summary_title.set_text(f"Datei: {selected_path.name}")
+            self.folder_summary_markdown.set_content(
+                "*Wählen Sie einen Ordner aus, um dessen Zusammenfassung anzuzeigen.*"
+            )
+
+    def _find_tree_node(self, node_id: str) -> Optional[dict[str, Any]]:
+        """Sucht einen Knoten in den aktuell angezeigten Baumdaten.
+
+        Args:
+            node_id: Pfadbasierte ID des gesuchten Knotens.
+
+        Returns:
+            Optional[dict[str, Any]]: Gefundener Baumknoten oder ``None``.
+        """
+        pending = list(self.file_tree._props.get("nodes", []))
+        while pending:
+            node = pending.pop()
+            if str(node.get("id", "")) == node_id:
+                return node
+            pending.extend(node.get("children", []))
+        return None
 
     @staticmethod
     def open_path(path_value: str) -> None:

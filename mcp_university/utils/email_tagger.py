@@ -30,6 +30,7 @@ SUPPORTED_MAIL_EXTENSIONS = {".eml", ".msg"}
 
 _CODE_FENCE_PATTERN = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
 _APPROVED_TAG_PATTERN = re.compile(r"^\s*-\s*\[[xX]\]\s*(?P<tag>.+?)\s*$")
+_ANY_TAG_PATTERN = re.compile(r"^\s*-\s*\[(?P<checked>[ xX])\]\s*(?P<tag>.+?)\s*$")
 _ANNOTATION_SUFFIX_PATTERN = re.compile(r"\s*\([^)]*(?:×|x\b|Pflicht|Vorkommen)[^)]*\)\s*$", re.IGNORECASE)
 _EQUIVALENCE_LINE_PATTERN = re.compile(r"^\s*-\s*\*\*(?P<new_tag>.+?)\*\*\s*:\s*(?P<old_tags>.+?)\s*$")
 _HEADING_PATTERN = re.compile(r"^#{1,6}\s+(?P<title>.+?)\s*$")
@@ -347,6 +348,9 @@ def consolidate_tags_with_llm(
     llm_client: LLMClientWrapper,
     target_tag_count: int = DEFAULT_TARGET_TAG_COUNT,
     min_keep_count: int = DEFAULT_MIN_KEEP_COUNT,
+    existing_tags: Optional[list[str]] = None,
+    locked_tags: Optional[list[str]] = None,
+    locked_equivalence: Optional[dict[str, list[str]]] = None,
 ) -> tuple[list[str], dict[str, list[str]]]:
     """Verdichtet alle temporären Tags einer Klasse auf ca. 20 finale Tags samt Äquivalenzliste.
 
@@ -360,6 +364,9 @@ def consolidate_tags_with_llm(
         llm_client: Konfigurierter ``LLMClientWrapper``.
         target_tag_count: Gewünschte Anzahl finaler Tags (Standard: 20).
         min_keep_count: Schwellwert, ab dem ein Tag zwingend erhalten bleibt (Standard: 30).
+        existing_tags: Bereits in der Vorschlagsdatei vorhandene Tags.
+        locked_tags: Bereits mit ``[x]`` bestätigte, unveränderliche Tags.
+        locked_equivalence: Äquivalenzzuordnungen bestätigter Tags, die erhalten bleiben.
 
     Returns:
         Tupel ``(final_tags, equivalence_map)``, wobei ``equivalence_map`` jedem
@@ -369,6 +376,9 @@ def consolidate_tags_with_llm(
         return [], {}
 
     pinned_tags = [tag for tag, count in tag_counts if count >= min_keep_count]
+    existing_tags = existing_tags or []
+    locked_tags = locked_tags or []
+    locked_equivalence = locked_equivalence or {}
     all_old_tags = [tag for tag, _ in tag_counts]
     old_by_key = {normalize_tag_key(tag): tag for tag in all_old_tags}
 
@@ -392,6 +402,14 @@ def consolidate_tags_with_llm(
         f"Fasse die folgenden temporären Tags der E-Mailklasse '{email_class}' zu genau "
         f"{target_tag_count} finalen, etwas allgemeineren deutschen Tags zusammen.\n"
         f"{pinned_instruction}\n"
+        "Die folgende Liste enthält bereits vorhandene finale Tags aus der bisherigen "
+        "Vorschlagsdatei. Tags mit [x] sind vom Nutzer bestätigt und MÜSSEN mit exakt "
+        "demselben Namen und derselben Bedeutung erhalten bleiben. Tags mit [ ] dürfen "
+        "vom LLM geändert, zusammengefasst oder entfernt werden.\n"
+        f"Bereits vorhandene Tags: {', '.join(existing_tags) or '(keine)'}\n"
+        f"Unveränderlich bestätigte Tags: {', '.join(locked_tags) or '(keine)'}\n"
+        "Ein neues Tag darf nur vorgeschlagen werden, wenn es wegen eines wirklich "
+        "wichtigen, in den neuen E-Mails erkennbaren Themas unbedingt erforderlich ist.\n"
         "Tags, die nur einmal oder selten vorkamen, aber ähnliches beschreiben, "
         "sollen durch ein passendes allgemeineres Tag abgebildet werden.\n"
         "Gib zusätzlich eine vollständige Äquivalenzliste zurück, die jedem neuen Tag "
@@ -447,7 +465,7 @@ def consolidate_tags_with_llm(
     # Pflicht-Tags (>= min_keep_count) verbindlich sicherstellen
     final_tags: list[str] = []
     final_keys: set[str] = set()
-    for pinned_tag in pinned_tags:
+    for pinned_tag in [*locked_tags, *pinned_tags]:
         key = normalize_tag_key(pinned_tag)
         if key not in final_keys:
             final_tags.append(pinned_tag)
@@ -466,8 +484,14 @@ def consolidate_tags_with_llm(
     final_display_by_key = {normalize_tag_key(tag): tag for tag in final_tags}
 
     # Äquivalenzliste normalisieren und sicherstellen, dass jedes alte Tag erfasst ist
-    equivalence_map: dict[str, list[str]] = {tag: [] for tag in final_tags}
-    assigned_old_keys: set[str] = set()
+    equivalence_map: dict[str, list[str]] = {
+        tag: list(locked_equivalence.get(tag, [])) for tag in final_tags
+    }
+    assigned_old_keys: set[str] = {
+        normalize_tag_key(old_tag)
+        for tag in locked_tags
+        for old_tag in locked_equivalence.get(tag, [])
+    }
 
     for raw_new_tag, old_list in llm_equivalence.items():
         new_key = normalize_tag_key(raw_new_tag)
@@ -513,6 +537,7 @@ def write_tags_suggestions_markdown(
     months: int = DEFAULT_MONTHS_BACK,
     min_keep_count: int = DEFAULT_MIN_KEEP_COUNT,
     reference_date: Optional[datetime] = None,
+    locked_tags: Optional[list[str]] = None,
 ) -> Path:
     """Schreibt die Tag-Vorschläge und Äquivalenzliste nach ``.tags_suggestions.md``.
 
@@ -526,6 +551,7 @@ def write_tags_suggestions_markdown(
         months: Berücksichtigter Zeitraum in Monaten.
         min_keep_count: Schwellwert für Pflicht-Tags.
         reference_date: Optionales Referenzdatum für den Zeitstempel.
+        locked_tags: Bereits bestätigte Tags, die weiterhin mit ``[x]`` erscheinen.
 
     Returns:
         Path: Pfad zur geschriebenen ``.tags_suggestions.md``.
@@ -534,6 +560,14 @@ def write_tags_suggestions_markdown(
     suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
     now = reference_date or datetime.now()
     count_by_key = {normalize_tag_key(tag): count for tag, count in tag_counts}
+    locked_tags = locked_tags or []
+    locked_keys = {normalize_tag_key(tag) for tag in locked_tags}
+    ordered_tags = list(locked_tags)
+    ordered_keys = set(locked_keys)
+    for tag in final_tags:
+        if normalize_tag_key(tag) not in ordered_keys:
+            ordered_tags.append(tag)
+            ordered_keys.add(normalize_tag_key(tag))
 
     lines = [
         f"# Tag-Vorschläge: {email_class}",
@@ -555,14 +589,15 @@ def write_tags_suggestions_markdown(
     if not final_tags:
         lines.append("Keine Tags vorgeschlagen.")
     else:
-        for tag in final_tags:
+        for tag in ordered_tags:
             raw_count = count_by_key.get(normalize_tag_key(tag), 0)
+            checkbox = "x" if normalize_tag_key(tag) in locked_keys else " "
             if raw_count >= min_keep_count:
-                lines.append(f"- [ ] {tag} ({raw_count}x, Pflicht-Tag)")
+                lines.append(f"- [{checkbox}] {tag} ({raw_count}x, Pflicht-Tag)")
             elif raw_count > 0:
-                lines.append(f"- [ ] {tag} ({raw_count}x direkt)")
+                lines.append(f"- [{checkbox}] {tag} ({raw_count}x direkt)")
             else:
-                lines.append(f"- [ ] {tag}")
+                lines.append(f"- [{checkbox}] {tag}")
 
     lines.extend(["", "## Äquivalenzliste (Neues Tag -> Alte Tags)", ""])
     if not equivalence_map:
@@ -583,6 +618,54 @@ def write_tags_suggestions_markdown(
 
     suggestions_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return suggestions_path
+
+
+def parse_tags_suggestions_state(
+    suggestions_path: Path,
+) -> tuple[list[str], list[str], dict[str, list[str]]]:
+    """Liest alle vorhandenen Tags, bestätigte Tags und Äquivalenzzuordnungen.
+
+    Args:
+        suggestions_path: Pfad zur Vorschlagsdatei.
+
+    Returns:
+        Tupel aus allen Tags, bestätigten Tags und Äquivalenzliste.
+    """
+    if not suggestions_path.exists():
+        return [], [], {}
+    all_tags: list[str] = []
+    locked_tags: list[str] = []
+    equivalence_map: dict[str, list[str]] = {}
+    current_section = ""
+    for line in suggestions_path.read_text(encoding="utf-8").splitlines():
+        heading_match = _HEADING_PATTERN.match(line)
+        if heading_match:
+            title = heading_match.group("title").casefold()
+            current_section = (
+                "tags" if "vorgeschlagene finale tags" in title
+                else "equivalence" if "äquivalenzliste" in title
+                else "other"
+            )
+            continue
+        if current_section == "tags":
+            tag_match = _ANY_TAG_PATTERN.match(line)
+            if not tag_match:
+                continue
+            tag = clean_tag_display(_ANNOTATION_SUFFIX_PATTERN.sub("", tag_match.group("tag")))
+            if not tag or normalize_tag_key(tag) in {normalize_tag_key(item) for item in all_tags}:
+                continue
+            all_tags.append(tag)
+            if tag_match.group("checked").casefold() == "x":
+                locked_tags.append(tag)
+        elif current_section == "equivalence":
+            eq_match = _EQUIVALENCE_LINE_PATTERN.match(line)
+            if eq_match:
+                new_tag = clean_tag_display(eq_match.group("new_tag"))
+                old_raw = eq_match.group("old_tags").strip()
+                equivalence_map[new_tag] = [] if old_raw == "-" else [
+                    clean_tag_display(part) for part in old_raw.split(",") if clean_tag_display(part)
+                ]
+    return all_tags, locked_tags, equivalence_map
 
 
 def parse_tags_suggestions_markdown(
@@ -684,6 +767,7 @@ def generate_tag_suggestions_for_class(
     """
     now = reference_date or datetime.now()
     suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
+    existing_tags, locked_tags, locked_equivalence = parse_tags_suggestions_state(suggestions_path)
     if suggestions_path.is_file():
         try:
             suggestions_modified_at = datetime.fromtimestamp(
@@ -766,6 +850,9 @@ def generate_tag_suggestions_for_class(
         llm_client=llm_client,
         target_tag_count=target_tag_count,
         min_keep_count=min_keep_count,
+        existing_tags=existing_tags,
+        locked_tags=locked_tags,
+        locked_equivalence=locked_equivalence,
     )
 
     if not dry_run:
@@ -780,6 +867,7 @@ def generate_tag_suggestions_for_class(
             months=months,
             min_keep_count=min_keep_count,
             reference_date=reference_date,
+            locked_tags=locked_tags,
         )
         tag_store.record_suggestion_run(
             email_class=email_class,

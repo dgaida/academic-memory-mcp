@@ -42,6 +42,13 @@ Cluster-/Tag-Navigation, Dateibaum und den vollständigen E-Mail-Workflow:
 python scripts/email_class_gui_nicegui.py
 ```
 
+Im Tab **„Ordner & Dateien“** wird die Ordnerstruktur zweispaltig dargestellt. Die linke
+Spalte enthält den Dateibaum; `*_summary.md`-Dateien werden dort nicht als eigenständige
+Dateien angezeigt. Beim Auswählen eines Ordners erscheint ihre vollständige
+Ordnerzusammenfassung in der rechten Spalte. Eine Kurzvorschau der ersten 100 Zeichen ist
+zusätzlich als Tooltip am Ordnernamen verfügbar. Die Suche berücksichtigt neben Datei- und
+Ordnernamen auch den Inhalt dieser Zusammenfassungen.
+
 Moderne NiceGUI-Oberfläche für E-Mail-Klassen, Schnellsuche und den Tab **„Wochen-Termine & Steckbrief“**. Der Termin-Tab kann bei mehreren eingeladenen Personen zwischen deren Steckbriefen wechseln, bestimmt die passende E-Mail-Klasse aus dem Termintitel (direkter Klassenname, trainierter Klassifikator, lokaler Ollama-Fallback), zeigt den Klassenordner samt klickbarer oberster Ordnerstruktur und stellt die `.emails_summary.md` des gefundenen Personenordners in einer vergrößerten Ansicht dar. Details finden Sie unter [Terminverwaltung](appointment-management.md).
 ```bash
 python scripts/email_class_gui_nicegui.py --legacy
