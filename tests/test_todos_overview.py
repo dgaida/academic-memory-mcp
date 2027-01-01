@@ -1,4 +1,5 @@
 """Tests für die Konsolidierung offener Aufgaben in .todos_overview.md."""
+import os
 from datetime import datetime
 from unittest.mock import MagicMock
 
@@ -181,6 +182,11 @@ def test_update_todos_overview_preserves_existing_file_on_llm_failure(tmp_path):
     )
     overview_path = class_dir / TODOS_OVERVIEW_FILENAME
     overview_path.write_text("vorheriger Stand\n", encoding="utf-8")
+    os.utime(overview_path, (1_700_000_000, 1_700_000_000))
+    os.utime(
+        sem_dir / ".Test_summary.md",
+        (1_700_000_001, 1_700_000_001),
+    )
 
     summarizer = MagicMock()
     summarizer.consolidate_todos.return_value = None
@@ -189,6 +195,41 @@ def test_update_todos_overview_preserves_existing_file_on_llm_failure(tmp_path):
 
     assert result is None
     assert overview_path.read_text(encoding="utf-8") == "vorheriger Stand\n"
+
+
+def test_update_todos_overview_skips_when_overview_is_not_older(tmp_path):
+    """Überspringt eine Übersicht, die mindestens so neu wie ihre neueste Summary ist.
+
+    Args:
+        tmp_path (Path): Temporärer Testordner.
+
+    Returns:
+        None: Der Test nutzt Assertions.
+    """
+    ref_date = datetime(2026, 12, 31)
+    class_dir = tmp_path / "MasterThesis"
+    sem_dir = class_dir / "2026_27_WS"
+    sem_dir.mkdir(parents=True)
+    summary_path = sem_dir / ".Test_summary.md"
+    summary_path.write_text(
+        "# Offene Aufgaben\n- 2027-01-10: Expose lesen\n",
+        encoding="utf-8",
+    )
+    overview_path = class_dir / TODOS_OVERVIEW_FILENAME
+    overview_path.write_text("aktueller Stand\n", encoding="utf-8")
+    os.utime(summary_path, (1_700_000_000, 1_700_000_000))
+    os.utime(overview_path, (1_700_000_001, 1_700_000_001))
+    summarizer = MagicMock()
+
+    result = update_todos_overview_for_class(
+        class_dir,
+        summarizer,
+        reference_date=ref_date,
+    )
+
+    assert result is None
+    assert overview_path.read_text(encoding="utf-8") == "aktueller Stand\n"
+    summarizer.consolidate_todos.assert_not_called()
 
 
 def test_indexing_handler_ignores_todos_overview_file(tmp_path):

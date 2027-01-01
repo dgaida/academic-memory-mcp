@@ -82,6 +82,9 @@ E-Mailklassen-Ordner eine `.todos_overview.md`:
   zuständige Person (`[Zuständig: <Name>]`) anzugeben.  
 - Änderungen an `.todos_overview.md` selbst lösen keine erneute  
   Watchdog-Verarbeitung aus.
+- Eine vorhandene `.todos_overview.md` wird nur neu erstellt, wenn sie älter
+  als die neueste berücksichtigte `*_summary.md` ist. Dadurch entfallen
+  unveränderte LLM-Konsolidierungen beim Watchdog-Start.
 
 ## E-Mail-Tagging (Vorschläge & Freigabe)
 
@@ -99,6 +102,8 @@ konfigurierten E-Mailklassen aus `config/classifier_paths.yaml` auf:
 4. Vorschläge, Äquivalenzliste und Rohhäufigkeiten werden in  
    `<Klassenordner>/.tags_suggestions.md` gespeichert. Änderungen an dieser
    Datei lösen keinen erneuten Watchdog-Lauf aus.  
+   Eine vorhandene Datei wird erst wieder aktualisiert, wenn ihr
+   Änderungszeitpunkt mehr als zwei Wochen zurückliegt.
 5. Nach Prüfung und Freigabe (`- [x] ...`) durch den Nutzer überschreibt das  
    zweite Skript die temporären Tags in SQLite mit den gemappten,
    deduplizierten finalen Tags:

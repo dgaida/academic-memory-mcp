@@ -36,8 +36,8 @@ def test_address_store_accepts_only_full_addresses(tmp_path: Path) -> None:
     ]
 
 
-def test_cluster_loader_merges_ninth_cluster_and_missing_classes(tmp_path: Path) -> None:
-    """Prüft die Normalisierung der fehlerhaften Neun-Cluster-Cachedatei.
+def test_cluster_loader_preserves_all_defined_clusters(tmp_path: Path) -> None:
+    """Prüft, dass alle definierten Cluster ohne Zusammenführung geladen werden.
 
     Args:
         tmp_path: Temporäres Testverzeichnis.
@@ -60,11 +60,12 @@ def test_cluster_loader_merges_ninth_cluster_and_missing_classes(tmp_path: Path)
         encoding="utf-8",
     )
 
-    clusters = load_email_clusters(source, {"Missing": tmp_path}, maximum_clusters=8)
+    clusters = load_email_clusters(source, {"Missing": tmp_path})
 
-    assert len(clusters) == 8
+    assert len(clusters) == 9
     divers = next(cluster for cluster in clusters if cluster["name"] == "Divers & Unklassifiziert")
-    assert set(divers["classes"]) == {"Divers", "Overflow", "Missing"}
+    assert divers["classes"] == ["Divers"]
+    assert clusters[-1] == {"name": "Divers", "description": "", "classes": ["Overflow"]}
 
 
 def test_tasks_are_filtered_and_can_be_completed(tmp_path: Path) -> None:

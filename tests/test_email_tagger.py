@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -219,6 +220,37 @@ def test_end_to_end_generate_and_apply_overwrites_temp_tags_with_dedup(tmp_path:
     assert len(final_entries) == 1
     # "Attest" und "Krankmeldung" wurden beide auf "Abwesenheit" gemappt -> nur 2 Tags!
     assert final_entries[0]["tags"] == ["Abwesenheit", "Prüfung"]
+
+
+def test_generate_tag_suggestions_skips_file_not_older_than_two_weeks(tmp_path: Path) -> None:
+    """Verändert frische Tag-Vorschläge nicht und ruft weder Parser noch LLM auf."""
+    class_dir = tmp_path / "BA_CPS"
+    class_dir.mkdir()
+    suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
+    suggestions_path.write_text("bestehende Vorschläge\n", encoding="utf-8")
+    reference_date = datetime(2027, 1, 1, 12, 0)
+    modified_at = reference_date - timedelta(days=14)
+    modified_timestamp = modified_at.timestamp()
+    os.utime(suggestions_path, (modified_timestamp, modified_timestamp))
+    parser = MagicMock()
+    llm = MagicMock()
+    store = MagicMock()
+
+    result = generate_tag_suggestions_for_class(
+        email_class="BA_CPS",
+        class_dir=class_dir,
+        mail_parser=parser,
+        llm_client=llm,
+        tag_store=store,
+        reference_date=reference_date,
+    )
+
+    assert result["status"] == "skipped_fresh"
+    assert result["suggestions_path"] == str(suggestions_path)
+    assert suggestions_path.read_text(encoding="utf-8") == "bestehende Vorschläge\n"
+    parser.get_email_details.assert_not_called()
+    llm.chat.assert_not_called()
+    store.save_temporary_tags.assert_not_called()
 
 
 def test_indexing_handler_ignores_tags_suggestions_file(tmp_path: Path) -> None:

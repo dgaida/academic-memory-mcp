@@ -25,6 +25,7 @@ DEFAULT_MONTHS_BACK = 6
 DEFAULT_TARGET_TAG_COUNT = 20
 DEFAULT_MIN_KEEP_COUNT = 30
 DEFAULT_TAGS_PER_EMAIL = 3
+TAG_SUGGESTIONS_MAX_AGE = timedelta(weeks=2)
 SUPPORTED_MAIL_EXTENSIONS = {".eml", ".msg"}
 
 _CODE_FENCE_PATTERN = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
@@ -681,6 +682,37 @@ def generate_tag_suggestions_for_class(
     Returns:
         Zusammenfassungsdictionary des Durchlaufs.
     """
+    now = reference_date or datetime.now()
+    suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
+    if suggestions_path.is_file():
+        try:
+            suggestions_modified_at = datetime.fromtimestamp(
+                suggestions_path.stat().st_mtime
+            )
+            if suggestions_modified_at >= now - TAG_SUGGESTIONS_MAX_AGE:
+                logger.info(
+                    "Tag-Vorschläge für '%s' sind höchstens zwei Wochen alt; "
+                    "überspringe Aktualisierung: %s",
+                    email_class,
+                    suggestions_path,
+                )
+                return {
+                    "email_class": email_class,
+                    "mail_count": 0,
+                    "total_temp_tags": 0,
+                    "unique_temp_tags": 0,
+                    "final_tags": [],
+                    "suggestions_path": str(suggestions_path),
+                    "status": "skipped_fresh",
+                }
+        except OSError as exc:
+            logger.warning(
+                "Zeitstempel der Tag-Vorschläge konnte nicht gelesen werden; "
+                "Datei wird vorsichtshalber aktualisiert: %s (%s)",
+                suggestions_path,
+                exc,
+            )
+
     recent_emails = collect_recent_emails(
         class_dir=class_dir,
         mail_parser=mail_parser,
@@ -736,7 +768,6 @@ def generate_tag_suggestions_for_class(
         min_keep_count=min_keep_count,
     )
 
-    suggestions_path: Optional[Path] = class_dir / TAGS_SUGGESTIONS_FILENAME
     if not dry_run:
         tag_store.save_tag_equivalence(email_class, equivalence_map)
         suggestions_path = write_tags_suggestions_markdown(

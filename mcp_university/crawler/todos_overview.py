@@ -251,7 +251,9 @@ def update_todos_overview_for_class(
 
     Returns:
         Optional[Path]: Pfad zur geschriebenen ``.todos_overview.md`` oder None,
-        wenn keine relevanten Semesterordner vorhanden sind oder das LLM fehlschlägt.
+        wenn keine relevanten Semesterordner vorhanden sind, die bestehende
+        Übersicht mindestens so neu wie ihre Summary-Quellen ist oder das LLM
+        fehlschlägt.
     """
     if not class_dir.is_dir():
         return None
@@ -267,6 +269,29 @@ def update_todos_overview_for_class(
         return None
 
     overview_path = class_dir / TODOS_OVERVIEW_FILENAME
+    summary_paths = [
+        summary_path
+        for semester_name in existing_semesters
+        for summary_path in (class_dir / semester_name).iterdir()
+        if summary_path.is_file() and summary_path.name.endswith("_summary.md")
+    ]
+    if overview_path.is_file() and summary_paths:
+        try:
+            newest_summary_mtime = max(path.stat().st_mtime for path in summary_paths)
+            if overview_path.stat().st_mtime >= newest_summary_mtime:
+                logger.info(
+                    "TODO-Übersicht ist nicht älter als die neueste Summary; überspringe Aktualisierung: %s",
+                    overview_path,
+                )
+                return None
+        except OSError as exc:
+            logger.warning(
+                "Zeitstempel für TODO-Aktualitätsprüfung konnten nicht gelesen werden; "
+                "Übersicht wird vorsichtshalber aktualisiert: %s (%s)",
+                overview_path,
+                exc,
+            )
+
     header_lines = [
         f"# Offene Aufgaben: {class_dir.name}",
         "",

@@ -3705,6 +3705,12 @@ class EmailClassApp:
 
 def main() -> None:
     """Startet die NiceGUI-Applikation mit CLI-Parametern."""
+    # Bei einem direkten Skriptstart enthält ``sys.path`` nur ``scripts/``.
+    # Das Standard-Dashboard wird jedoch bewusst als ``scripts``-Modul geladen.
+    project_root = str(Path(__file__).resolve().parents[1])
+    if project_root not in sys.path:
+        sys.path.insert(0, project_root)
+
     log_path = configure_gui_logging()
     install_gui_exception_logging()
     parser = argparse.ArgumentParser(description="NiceGUI E-Mail & Termin-Zentrale")
@@ -3739,8 +3745,10 @@ def main() -> None:
         app_instance = AcademicMemoryDashboard()
     if args.legacy:
         app_instance.build_ui()
+        application_title = "Academic Memory — E-Mail-Suche"
     else:
         app_instance.build()
+        application_title = "Academic Memory — Arbeitszentrale"
 
     logger.info(
         "Starte NiceGUI-Interface (native=%s, port=%s, reload=%s, Log=%s).",
@@ -3752,7 +3760,7 @@ def main() -> None:
 
     try:
         ui.run(
-            title="Academic Memory — Arbeitszentrale",
+            title=application_title,
             native=args.native,
             port=args.port,
             reload=not args.no_reload,

@@ -10,26 +10,39 @@ Email Search is a fast local interface for finding exported and archived `.msg` 
 !!! warning "Deprecated"
     `email_search_gui.py`, `email_class_gui.py` and `appointment_gui.py` (Gradio) are **deprecated** and no longer maintained. Use `email_class_gui_nicegui.py` instead.
 
-Start the central Academic Memory work center:
+Start the central Academic Memory work center with its dedicated launcher:
 
 ```bash
-python scripts/email_class_gui_nicegui.py
+academic_memory_dashboard.bat
 ```
 
 The home view combines appointments and dated tasks for the next seven days, a local
-context-assisted message draft, the eight email clusters, and the most frequent tags of
-the previous six months. The workflow button counts emails below `StudentMails/Inbox`
+context-assisted message draft, exactly all email clusters defined in
+`data/cache/email_class_clusters.json`, and the ten most frequent tags of the previous six
+months. The workflow button counts emails below `StudentMails/Inbox`
 and `StudentMails/SentItems`; after the processing GUI closes, it runs
 `replenish_datasets.py` and `suggest_temp_file_cleanup.py` in sequence.
 
+The work center is launched automatically through the current user's Windows Startup
+folder. The **Open email search** button next to the workflow button starts the previous
+six-tab search in an independent process and a new browser tab. The work center therefore
+remains usable at the same time.
+
+For the **Email** channel, the generated text is additionally opened as an Outlook draft
+with its subject, To recipients, and CC recipients, provided Outlook is already running.
+If Outlook is closed, the text remains available in the work center. Drafts for
+**Discord** and **ILU** are only displayed in the enlarged text area for editing and
+copying. The **Exit** button in the header shuts down the work center cleanly.
+
 The cluster view provides separate Inbox and SentItems lists, tag filters, an
 Explorer-style tree, class-specific appointments and tasks, and a search across email
-metadata and paths. Checking a task updates its `.todos_overview.md` file directly. The
-cluster definition is loaded from `data/cache/email_class_clusters.json`; an excess ninth
-miscellaneous cluster is merged into “Divers & Unklassifiziert”.
+metadata and paths. Checking a task updates its `.todos_overview.md` file directly. Cluster
+definitions are used unchanged from `data/cache/email_class_clusters.json`; clusters are
+not merged.
 
-The previous detail interface with person, assessment, and profile features remains
-available through the legacy switch:
+The previous six-tab interface with person, assessment, and profile features continues to
+start through `email_class_nice_gui.bat`. Technically, it is also available through the
+legacy switch:
 
 ```bash
 python scripts/email_class_gui_nicegui.py --legacy

@@ -223,14 +223,13 @@ def load_class_paths(path: Optional[Path] = None) -> dict[str, Path]:
 def load_email_clusters(
     path: Optional[Path] = None,
     class_paths: Optional[dict[str, Path]] = None,
-    maximum_clusters: int = 8,
 ) -> list[dict[str, Any]]:
-    """Lädt Cluster und vereinigt überzählige Cluster mit der Divers-Gruppe.
+    """Lädt die Cluster unverändert in der Reihenfolge der Cachedatei.
 
     Args:
         path: Optionaler JSON-Pfad.
-        class_paths: Optional bekannte Klassen zum Ergänzen fehlender Einträge.
-        maximum_clusters: Gewünschte maximale Clusterzahl.
+        class_paths: Aus Kompatibilitätsgründen akzeptierte, nicht verändernde
+            Klassen-Pfad-Zuordnung.
 
     Returns:
         list[dict[str, Any]]: Normalisierte Clusterdefinitionen.
@@ -240,28 +239,19 @@ def load_email_clusters(
     payload = json.loads(source.read_text(encoding="utf-8"))
     raw_clusters = payload.get("clusters", [])
     clusters: list[dict[str, Any]] = []
-    overflow_classes: list[str] = []
     for raw_cluster in raw_clusters:
-        normalized = {
+        clusters.append(
+            {
             "name": str(raw_cluster.get("name", "Divers")),
             "description": str(raw_cluster.get("description", "")),
             "classes": list(dict.fromkeys(raw_cluster.get("classes", []))),
-        }
-        if len(clusters) < maximum_clusters:
-            clusters.append(normalized)
-        else:
-            overflow_classes.extend(normalized["classes"])
-    if not clusters:
-        clusters = [{"name": "Divers & Unklassifiziert", "description": "", "classes": []}]
-    divers_index = next(
-        (index for index, cluster in enumerate(clusters) if "divers" in cluster["name"].casefold()),
-        len(clusters) - 1,
-    )
-    assigned = {email_class for cluster in clusters for email_class in cluster["classes"]}
-    missing = set(class_paths or {}) - assigned
-    clusters[divers_index]["classes"] = sorted(
-        set(clusters[divers_index]["classes"]) | set(overflow_classes) | missing,
-        key=str.casefold,
+            }
+        )
+    logger.debug(
+        "%d E-Mail-Cluster unverändert aus %s geladen (%d konfigurierte Klassenpfade).",
+        len(clusters),
+        source,
+        len(class_paths or {}),
     )
     return clusters
 

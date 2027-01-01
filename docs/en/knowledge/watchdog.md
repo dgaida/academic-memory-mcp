@@ -77,6 +77,9 @@ each configured email class folder:
   `YYYY-MM-DD` format as well as the responsible person (`[Zuständig: <Name>]`)  
   to open tasks.  
 - Writes to `.todos_overview.md` itself do not re-trigger the Watchdog.  
+- An existing `.todos_overview.md` is regenerated only when it is older than
+  the newest included `*_summary.md`. This avoids unchanged LLM consolidation
+  runs when the Watchdog starts.
 
 ## Email tagging (suggestions & approval)
 
@@ -94,6 +97,8 @@ email classes from `config/classifier_paths.yaml`:
 4. Suggestions, equivalence mappings, and raw counts are written to  
    `<class-folder>/.tags_suggestions.md`. Writes to this file do not
    re-trigger the Watchdog.  
+   An existing file is updated again only after its modification time is more
+   than two weeks old.
 5. After reviewing and approving tags (`- [x] ...`), run the second script to  
    overwrite temporary tags in SQLite with the mapped, deduplicated final tags:
 

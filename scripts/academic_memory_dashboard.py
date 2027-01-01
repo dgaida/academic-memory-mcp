@@ -10,9 +10,11 @@ import json
 import logging
 import os
 from pathlib import Path
+import subprocess
+import sys
 from typing import Any, Optional
 
-from nicegui import run, ui
+from nicegui import app, run, ui
 
 from mcp_university.config import get_config
 from mcp_university.gui.dashboard_services import (
@@ -31,6 +33,7 @@ from mcp_university.gui.dashboard_services import (
 from mcp_university.metadata.tag_store import EmailTagStore
 from mcp_university.utils.email_tagger import default_email_tags_db_path
 from mcp_university.utils.email_search import EmailSearchEngine
+from mcp_university.utils.outlook import create_outlook_draft, is_outlook_open
 from scripts.email_class_gui_nicegui import get_class_from_title, parse_appointments
 
 logger = logging.getLogger(__name__)
@@ -69,6 +72,7 @@ class AcademicMemoryDashboard:
         self.main_container: Any = None
         self.workflow_label: Any = None
         self.workflow_button: Any = None
+        self.subject_input: Any = None
         self.draft_input: Any = None
         self.draft_output: Any = None
         self.to_select: Any = None
@@ -84,6 +88,9 @@ class AcademicMemoryDashboard:
         self.file_tree: Any = None
         self.search_input: Any = None
         self.tag_container: Any = None
+        self.class_sidebar: Any = None
+        self.cluster_content: Any = None
+        self.sidebar_visible = True
         self.workflow_running = False
 
     def build(self) -> None:
@@ -107,12 +114,59 @@ class AcademicMemoryDashboard:
                 ui.label("Termine, Aufgaben, Nachrichten, Cluster und E-Mail-Workflow").classes("text-xs text-slate-300")
             with ui.row().classes("items-center gap-3"):
                 self.workflow_label = ui.label().classes("text-sm")
+                ui.button(
+                    "E-Mail-Suche öffnen",
+                    icon="open_in_new",
+                    on_click=self.start_email_search,
+                ).props("outline color=white")
                 self.workflow_button = ui.button(
                     "E-Mail Workflow starten", icon="play_arrow", on_click=self.start_workflow
                 ).props("unelevated color=positive")
+                ui.button(
+                    "Beenden",
+                    icon="power_settings_new",
+                    on_click=self.shutdown,
+                ).props("outline color=negative")
         self.main_container = ui.column().classes("w-full p-5")
         self.show_home()
         ui.timer(5, self.refresh_workflow_count)
+
+    @staticmethod
+    def shutdown() -> None:
+        """Beendet den NiceGUI-Server kontrolliert.
+
+        Returns:
+            None.
+        """
+        logger.info("Beenden der Academic-Memory-Arbeitszentrale wurde angefordert.")
+        ui.notify("Die Arbeitszentrale wird beendet …", type="info")
+        app.shutdown()
+
+    def start_email_search(self) -> None:
+        """Startet die bisherige Sechs-Tab-E-Mail-Suche unabhängig im Browser.
+
+        Returns:
+            None.
+        """
+        command = [
+            sys.executable,
+            str(PROJECT_ROOT / "scripts" / "email_class_gui_nicegui.py"),
+            "--legacy",
+            "--no-reload",
+            "--port",
+            "8081",
+        ]
+        creation_flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+        try:
+            subprocess.Popen(
+                command,
+                cwd=PROJECT_ROOT,
+                creationflags=creation_flags,
+            )
+            ui.notify("E-Mail-Suche wird in einem unabhängigen Prozess geöffnet.", type="positive")
+        except OSError as error:
+            logger.exception("E-Mail-Suche konnte nicht gestartet werden.")
+            ui.notify(f"E-Mail-Suche konnte nicht gestartet werden: {error}", type="negative")
 
     def refresh_workflow_count(self) -> None:
         """Aktualisiert Zähler und Aktivierungszustand des Workflow-Buttons.
@@ -256,15 +310,18 @@ class AcademicMemoryDashboard:
         cluster_names = [cluster["name"] for cluster in self.clusters]
         with ui.card().classes("dashboard-card w-full p-4 gap-3"):
             ui.label("Nachricht mit lokalem Kontext ausformulieren").classes("text-lg font-bold")
+            self.subject_input = ui.input(
+                label="Betreff",
+                placeholder="Betreff für einen Outlook-Entwurf",
+            ).props("outlined").classes("w-full")
             with ui.row().classes("w-full gap-3"):
-                self.to_select = ui.select([], label="An", multiple=True, with_input=True).props(
+                address_options = [item["label"] for item in self.address_store.suggest("", limit=1000)]
+                self.to_select = ui.select(address_options, label="An", multiple=True, with_input=True).props(
                     "use-input use-chips new-value-mode=add-unique"
                 ).classes("w-1/2")
-                self.cc_select = ui.select([], label="CC", multiple=True, with_input=True).props(
+                self.cc_select = ui.select(address_options, label="CC", multiple=True, with_input=True).props(
                     "use-input use-chips new-value-mode=add-unique"
                 ).classes("w-1/2")
-            self.to_select.on("filter", lambda event: self.update_address_options(self.to_select, event))
-            self.cc_select.on("filter", lambda event: self.update_address_options(self.cc_select, event))
             self.draft_input = ui.textarea(
                 label="Inhalt / Stichpunkte", placeholder="Was soll mitgeteilt werden?"
             ).props("outlined autogrow").classes("w-full")
@@ -275,7 +332,9 @@ class AcademicMemoryDashboard:
                 ).classes("w-2/5")
                 self.message_class_select = ui.select([], label="E-Mail-Klasse (optional)", clearable=True).classes("w-2/5")
             ui.button("Entwurf erzeugen", icon="auto_awesome", on_click=self.generate_draft).classes("self-end")
-            self.draft_output = ui.textarea(label="Editierbarer Entwurf").props("outlined autogrow").classes("w-full")
+            self.draft_output = ui.textarea(label="Editierbarer Entwurf").props(
+                "outlined autogrow rows=10"
+            ).classes("w-full min-h-64")
             ui.button(
                 "In Zwischenablage kopieren",
                 icon="content_copy",
@@ -292,20 +351,6 @@ class AcademicMemoryDashboard:
             f"navigator.clipboard.writeText({json.dumps(self.draft_output.value or '')})"
         )
         ui.notify("Entwurf kopiert.", type="positive")
-
-    def update_address_options(self, select: Any, event: Any) -> None:
-        """Aktualisiert Vorschläge eines Empfängerfelds.
-
-        Args:
-            select: NiceGUI-Select-Komponente.
-            event: Filterereignis.
-
-        Returns:
-            None.
-        """
-        query = str(getattr(event, "value", "") or getattr(event, "args", "") or "")
-        select.options = [item["label"] for item in self.address_store.suggest(query)]
-        select.update()
 
     def message_cluster_changed(self, event: Any) -> None:
         """Filtert das optionale Klassen-Dropdown anhand des Clusters.
@@ -345,13 +390,48 @@ class AcademicMemoryDashboard:
                 contexts,
             )
             self.draft_output.value = draft
+            if self.channel_select.value == "E-Mail":
+                await self.create_email_draft(draft)
         except Exception as error:
             logger.exception("Nachrichtenentwurf konnte nicht erzeugt werden.")
             self.draft_output.value = ""
             ui.notify(f"Entwurf fehlgeschlagen: {error}", type="negative")
 
+    async def create_email_draft(self, draft: str) -> None:
+        """Erstellt bei laufendem Outlook einen sichtbaren E-Mail-Entwurf.
+
+        Args:
+            draft: Ausformulierter Nachrichtentext.
+
+        Returns:
+            None.
+        """
+        if not await run.io_bound(is_outlook_open):
+            ui.notify(
+                "Outlook ist nicht geöffnet. Der E-Mail-Text bleibt zum Kopieren verfügbar.",
+                type="warning",
+            )
+            return
+        subject = (self.subject_input.value or "").strip() or "Neuer E-Mail-Entwurf"
+        recipients = "; ".join(self.to_select.value or [])
+        cc_recipients = list(self.cc_select.value or [])
+        created = await run.io_bound(
+            create_outlook_draft,
+            subject,
+            draft,
+            recipients,
+            cc_recipients,
+        )
+        if created:
+            ui.notify("Der Entwurf wurde direkt in Outlook geöffnet.", type="positive")
+        else:
+            ui.notify(
+                "Der Outlook-Entwurf konnte nicht erstellt werden; der Text bleibt erhalten.",
+                type="negative",
+            )
+
     def _build_cluster_buttons(self) -> None:
-        """Baut acht Cluster- und sechs häufige Tag-Schaltflächen.
+        """Baut die definierten Cluster- und zehn häufige Tag-Schaltflächen.
 
         Returns:
             None.
@@ -367,7 +447,7 @@ class AcademicMemoryDashboard:
                     ).props("outline no-caps").classes("h-20")
             ui.separator().classes("my-4")
             ui.label("Häufigste Tags der letzten 6 Monate").classes("font-bold")
-            tags = get_top_tags(self.tag_store, limit=6)
+            tags = get_top_tags(self.tag_store, limit=10)
             with ui.row().classes("w-full gap-2"):
                 for tag, count in tags:
                     ui.button(
@@ -423,20 +503,29 @@ class AcademicMemoryDashboard:
         with self.main_container:
             with ui.row().classes("w-full items-center gap-3"):
                 ui.button("Zurück", icon="arrow_back", on_click=self.show_home).props("flat")
+                ui.button(
+                    icon="left_panel_close",
+                    on_click=self.toggle_class_sidebar,
+                ).props("flat round").tooltip("E-Mail-Klassen ein-/ausblenden")
                 self.cluster_title = ui.label(cluster_name).classes("text-2xl font-bold")
             with ui.row().classes("w-full items-start gap-4 no-wrap"):
-                with ui.card().classes("dashboard-card w-1/5 p-3"):
+                self.class_sidebar = ui.card().classes("dashboard-card w-1/5 p-3")
+                with self.class_sidebar:
                     ui.label("E-Mail-Klassen").classes("font-bold")
                     ui.button(
                         "Gesamtes Cluster", on_click=lambda: self.select_cluster_class("")
                     ).props("flat no-caps align=left").classes("w-full")
+                    ui.label("Einzelne Klassen anzeigen").classes(
+                        "text-sm font-semibold text-slate-500 mt-2"
+                    )
                     for email_class in cluster["classes"]:
-                        with ui.expansion(email_class, icon="label").classes("w-full"):
-                            ui.button(
-                                "Klasse anzeigen",
-                                on_click=lambda value=email_class: self.select_cluster_class(value),
-                            ).props("flat dense no-caps")
-                with ui.column().classes("w-4/5 gap-3"):
+                        ui.button(
+                            email_class,
+                            icon="label",
+                            on_click=lambda value=email_class: self.select_cluster_class(value),
+                        ).props("flat dense no-caps align=left").classes("w-full")
+                self.cluster_content = ui.column().classes("w-4/5 gap-3")
+                with self.cluster_content:
                     with ui.row().classes("w-full gap-2"):
                         self.search_input = ui.input(
                             label="In Mails und Ordnern suchen", placeholder="Suchbegriff"
@@ -463,6 +552,19 @@ class AcademicMemoryDashboard:
         if all_classes:
             self.selected_cluster = ""
         self.refresh_cluster_content()
+
+    def toggle_class_sidebar(self) -> None:
+        """Klappt die gesamte Klassenleiste nach links ein oder wieder aus.
+
+        Returns:
+            None.
+        """
+        self.sidebar_visible = not self.sidebar_visible
+        self.class_sidebar.set_visibility(self.sidebar_visible)
+        if self.sidebar_visible:
+            self.cluster_content.classes(remove="w-full", add="w-4/5")
+        else:
+            self.cluster_content.classes(remove="w-4/5", add="w-full")
 
     def _mail_table(self, title: str) -> Any:
         """Erstellt eine E-Mail-Tabelle einer Richtung.
@@ -555,7 +657,7 @@ class AcademicMemoryDashboard:
         self.inbox_table.update()
         self.sent_table.update()
         roots = [self.class_paths[email_class] for email_class in active_classes if email_class in self.class_paths]
-        self.file_tree.nodes = build_file_tree(roots, query=query)
+        self.file_tree._props["nodes"] = build_file_tree(roots, query=query)
         self.file_tree.update()
         self._render_cluster_schedule(active_classes)
 

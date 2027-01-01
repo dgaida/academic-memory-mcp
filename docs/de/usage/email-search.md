@@ -10,28 +10,40 @@ Die E-Mail Suche ist eine schnelle lokale Oberfläche zum Finden exportierter un
 !!! warning "Veraltet"
     `email_search_gui.py`, `email_class_gui.py` und `appointment_gui.py` (Gradio) sind **veraltet (deprecated)** und werden nicht mehr gepflegt. Bitte stattdessen `email_class_gui_nicegui.py` verwenden.
 
-Starten Sie die zentrale Academic-Memory-Arbeitsoberfläche:
+Starten Sie die zentrale Academic-Memory-Arbeitsoberfläche über den eigenen Starter:
 
 ```bash
-python scripts/email_class_gui_nicegui.py
+academic_memory_dashboard.bat
 ```
 
 Die Startansicht vereint Termine und datierte Aufgaben der kommenden sieben Tage,
-einen lokalen kontextgestützten Nachrichtenentwurf, die acht E-Mail-Cluster und die
-häufigsten Tags der vergangenen sechs Monate. Der Workflow-Button zählt E-Mails unter
+einen lokalen kontextgestützten Nachrichtenentwurf, exakt alle in
+`data/cache/email_class_clusters.json` definierten E-Mail-Cluster und die zehn häufigsten
+Tags der vergangenen sechs Monate. Der Workflow-Button zählt E-Mails unter
 `StudentMails/Inbox` und `StudentMails/SentItems` und führt nach dem Schließen der
 Verarbeitungs-GUI nacheinander `replenish_datasets.py` und
 `suggest_temp_file_cleanup.py` aus.
 
+Die Arbeitszentrale wird über einen Eintrag im benutzerbezogenen Windows-Autostart
+automatisch gestartet. Die Schaltfläche **E-Mail-Suche öffnen** startet links neben dem
+Workflow-Button die bisherige Sechs-Tab-Suche in einem unabhängigen Prozess und einem
+neuen Browser-Tab. Dadurch bleibt die Arbeitszentrale gleichzeitig bedienbar.
+
+Bei Kanal **E-Mail** wird der erzeugte Text zusätzlich mit Betreff, An- und CC-Empfängern
+als Outlook-Entwurf geöffnet, sofern Outlook bereits läuft. Ist Outlook geschlossen,
+bleibt der Text in der Arbeitszentrale erhalten. Entwürfe für **Discord** und **ILU**
+werden ausschließlich im vergrößerten Textfeld zum Bearbeiten und Kopieren angezeigt.
+Über **Beenden** in der Kopfzeile lässt sich die Arbeitszentrale kontrolliert schließen.
+
 Die Clusteransicht bietet getrennte Inbox-/SentItems-Listen, Tagfilter, eine
 Explorer-artige Baumansicht, klassenspezifische Termine und Aufgaben sowie eine Suche
 über E-Mails und Pfade. Aufgaben werden beim Abhaken direkt in der jeweiligen
-`.todos_overview.md` aktualisiert. Die Clusterdefinition stammt aus
-`data/cache/email_class_clusters.json`; ein überzähliger neunter Divers-Cluster wird in
-„Divers & Unklassifiziert“ zusammengeführt.
+`.todos_overview.md` aktualisiert. Die Clusterdefinition wird unverändert aus
+`data/cache/email_class_clusters.json` übernommen; Cluster werden nicht zusammengeführt.
 
-Die bisherige Detailoberfläche mit Personen-, Bewertungs- und Steckbrieffunktionen bleibt
-über den Legacy-Schalter verfügbar:
+Die bisherige Sechs-Tab-Oberfläche mit Personen-, Bewertungs- und Steckbrieffunktionen
+wird weiterhin mit `email_class_nice_gui.bat` gestartet. Technisch ist sie außerdem über
+den Legacy-Schalter verfügbar:
 
 ```bash
 python scripts/email_class_gui_nicegui.py --legacy
