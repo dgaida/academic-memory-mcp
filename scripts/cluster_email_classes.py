@@ -120,6 +120,59 @@ def find_parallel_summary_file(class_folder: Path) -> Optional[Path]:
     return None
 
 
+def find_memory_summary_files(class_folder: Path) -> List[Path]:
+    """Sucht alle ``.Memory_summary.md``-Dateien im E-Mail-Klassenordner.
+
+    Args:
+        class_folder: Konfigurierter Ordner der E-Mail-Klasse.
+
+    Returns:
+        List[Path]: Eindeutige, alphabetisch sortierte Memory-Summary-Dateien.
+    """
+    if not class_folder.is_dir():
+        return []
+    try:
+        candidates = [
+            path
+            for path in class_folder.rglob("*")
+            if path.is_file() and path.name.casefold() == ".memory_summary.md"
+        ]
+    except OSError as error:
+        logger.warning("Memory-Summaries konnten unter %s nicht gesucht werden: %s", class_folder, error)
+        return []
+    return sorted({path.resolve(): path for path in candidates}.values(), key=lambda path: str(path).casefold())
+
+
+def read_memory_summaries(class_folder: Path, max_chars: int = 6000) -> Tuple[str, List[str]]:
+    """Liest Memory-Summaries einer E-Mail-Klasse als zusätzlichen Clusterkontext.
+
+    Args:
+        class_folder: Konfigurierter Ordner der E-Mail-Klasse.
+        max_chars: Maximale Gesamtzeichenanzahl pro Klasse.
+
+    Returns:
+        Tuple[str, List[str]]: Zusammengeführter Inhalt und verwendete Dateipfade.
+    """
+    sections: List[str] = []
+    source_paths: List[str] = []
+    remaining_chars = max_chars
+    for memory_summary_path in find_memory_summary_files(class_folder):
+        if remaining_chars <= 0:
+            break
+        try:
+            content = memory_summary_path.read_text(encoding="utf-8", errors="replace").strip()
+        except OSError as error:
+            logger.warning("Memory-Summary konnte nicht gelesen werden: %s (%s)", memory_summary_path, error)
+            continue
+        if not content:
+            continue
+        included_content = content[:remaining_chars]
+        sections.append(included_content)
+        source_paths.append(str(memory_summary_path))
+        remaining_chars -= len(included_content)
+    return "\n\n".join(sections), source_paths
+
+
 def _extract_sections_by_keywords(
     markdown_text: str,
     keywords: Tuple[str, ...],
@@ -308,6 +361,7 @@ def prepare_class_summaries(
     file_summary_cache: Dict[Path, Tuple[str, str]] = {}
 
     for class_name, folder_path in class_paths.items():
+        memory_summary, memory_summary_files = read_memory_summaries(folder_path)
         summary_file = find_parallel_summary_file(folder_path)
         if summary_file is None:
             logger.warning(
@@ -388,6 +442,8 @@ def prepare_class_summaries(
                 "summary_file": str(summary_file),
                 "source": source_kind,
                 "overview": overview_text,
+                "memory_summary": memory_summary,
+                "memory_summary_files": memory_summary_files,
             }
         )
 
@@ -462,6 +518,8 @@ def load_class_summary_cache(
         not isinstance(entry, dict)
         or not isinstance(entry.get("class_name"), str)
         or not isinstance(entry.get("overview"), str)
+        or "memory_summary" not in entry
+        or not isinstance(entry.get("memory_summary"), str)
         for entry in summaries
     ):
         logger.warning("Klassen-Kurzbeschreibungs-Cache ist unvollständig oder ungültig.")
@@ -492,11 +550,19 @@ def save_class_summary_cache(
     Returns:
         None: Die Cache-Datei wird auf dem Dateisystem gespeichert.
     """
+    normalized_summaries = [
+        {
+            **summary,
+            "memory_summary": str(summary.get("memory_summary", "")),
+            "memory_summary_files": list(summary.get("memory_summary_files", [])),
+        }
+        for summary in class_summaries
+    ]
     cache_data = {
         "created_at": datetime.now(timezone.utc).isoformat(),
         "max_age_days": CLASS_SUMMARY_CACHE_MAX_AGE.days,
         "class_names": sorted(class_names),
-        "class_summaries": class_summaries,
+        "class_summaries": normalized_summaries,
         "missing_summary_classes": missing_summary_classes,
     }
     cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -565,9 +631,15 @@ def build_clustering_prompt(
     for index, entry in enumerate(class_summaries, start=1):
         class_name = entry["class_name"]
         overview_text = entry["overview"]
+        memory_summary = str(entry.get("memory_summary", "")).strip()
         class_names.append(class_name)
+        memory_section = (
+            f"\n   Memory-Zusammenfassung: {memory_summary}"
+            if memory_summary
+            else ""
+        )
         class_blocks.append(
-            f"{index}. Klasse: {class_name}\n   Beschreibung: {overview_text}"
+            f"{index}. Klasse: {class_name}\n   Beschreibung: {overview_text}{memory_section}"
         )
 
     classes_formatted = "\n\n".join(class_blocks)

@@ -259,6 +259,85 @@ def load_email_clusters(
     return clusters
 
 
+def load_web_sources(path: Optional[Path] = None) -> dict[str, list[dict[str, str]]]:
+    """Lädt benannte Webquellen pro E-Mail-Klasse aus der YAML-Konfiguration.
+
+    Aufeinanderfolgende Klassen ohne eigenen Wert übernehmen wie beim Web-Crawler
+    die unmittelbar nachfolgende Quelle. Zusätzlich werden Listen unterstützt,
+    damit eine Klasse mehrere Links eindeutig konfigurieren kann.
+
+    Args:
+        path: Optionaler Pfad zu ``web_sources.yaml``.
+
+    Returns:
+        dict[str, list[dict[str, str]]]: Klassenweise Links mit ``name`` und ``url``.
+    """
+    config = get_config()
+    source_path = path or config.config_dir / "web_sources.yaml"
+    if not source_path.is_file():
+        logger.warning("Webquellen-Konfiguration fehlt: %s", source_path)
+        return {}
+    try:
+        raw_sources = yaml.safe_load(source_path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError) as error:
+        logger.warning("Webquellen-Konfiguration konnte nicht gelesen werden: %s", error)
+        return {}
+    if not isinstance(raw_sources, dict):
+        logger.warning("Webquellen-Konfiguration muss ein YAML-Mapping sein: %s", source_path)
+        return {}
+
+    sources_by_class: dict[str, list[dict[str, str]]] = {}
+    pending_classes: list[str] = []
+    for raw_class_name, raw_source in raw_sources.items():
+        class_name = str(raw_class_name)
+        if raw_source is None:
+            pending_classes.append(class_name)
+            continue
+        source_items = raw_source if isinstance(raw_source, list) else [raw_source]
+        normalized_sources = []
+        for source_item in source_items:
+            if not isinstance(source_item, dict):
+                continue
+            url = str(source_item.get("url", "")).strip()
+            if not url:
+                continue
+            normalized_sources.append(
+                {
+                    "name": str(source_item.get("name", "")).strip() or url,
+                    "url": url,
+                }
+            )
+        for target_class in [*pending_classes, class_name]:
+            sources_by_class.setdefault(target_class, []).extend(normalized_sources)
+        pending_classes = []
+    return sources_by_class
+
+
+def web_sources_for_classes(
+    email_classes: Iterable[str],
+    sources_by_class: dict[str, list[dict[str, str]]],
+) -> list[dict[str, str]]:
+    """Fasst Webquellen mehrerer Klassen ohne doppelte URLs zusammen.
+
+    Args:
+        email_classes: Aktive E-Mail-Klassen eines Clusters oder einer Auswahl.
+        sources_by_class: Ergebnis von :func:`load_web_sources`.
+
+    Returns:
+        list[dict[str, str]]: In Klassenreihenfolge deduplizierte Weblinks.
+    """
+    links: list[dict[str, str]] = []
+    seen_urls: set[str] = set()
+    for email_class in email_classes:
+        for source in sources_by_class.get(email_class, []):
+            url_key = source["url"].casefold()
+            if url_key in seen_urls:
+                continue
+            seen_urls.add(url_key)
+            links.append(source)
+    return links
+
+
 def collect_dashboard_tasks(
     class_paths: dict[str, Path],
     reference_date: Optional[date] = None,

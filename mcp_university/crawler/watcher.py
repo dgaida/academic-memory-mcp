@@ -72,10 +72,11 @@ def migrate_students_to_mail_semester(
                 target_name = _semester_for_date(oldest_date)
                 target_key = _semester_sort_key(target_name)
                 current_key = _semester_sort_key(semester_dir.name)
-                if target_key is None or current_key is None or target_key <= current_key:
+                if target_key is None or current_key is None or target_key == current_key:
                     continue
                 target_semester = root / target_name
                 target_student = target_semester / student_dir.name
+                source_semester_name = semester_dir.name
                 try:
                     target_semester.mkdir(parents=True, exist_ok=True)
                     _merge_or_move_student(student_dir, target_student)
@@ -86,7 +87,12 @@ def migrate_students_to_mail_semester(
                     elif summary_path.exists():
                         summary_path.unlink()
                     moved_count += 1
-                    logger.info("Studentenordner nach %s verschoben: %s", target_name, student_dir)
+                    logger.info(
+                        "Studentenordner anhand der ältesten Mail von %s nach %s verschoben: %s",
+                        source_semester_name,
+                        target_name,
+                        student_dir,
+                    )
                 except OSError as exc:
                     logger.warning("Studentenordner konnte nicht verschoben werden: %s (%s)", student_dir, exc)
     return moved_count
@@ -1166,6 +1172,10 @@ class Watcher:
             self.okf_queue,
             self.memory_index_queue,
         )
+        initial_semester_moves = migrate_students_to_mail_semester(
+            self.watch_roots,
+            self.crawler.academic_parser,
+        )
         initial_okf_builds = self._enqueue_initial_okf_builds()
         initial_memory_files = self._enqueue_initial_memory_indexing()
         initial_empty_class_summaries = self._enqueue_initial_empty_class_summaries()
@@ -1176,6 +1186,7 @@ class Watcher:
         existing_okf_count = sum(1 for path in set(self.okf_bundles.values()) if (path / "index.md").exists())
         print(
             f"Watchdog startet: {len(all_roots)} Ordner, "
+            f"{initial_semester_moves} Personenordner nach Mailsemester verschoben, "
             f"{len(self.okf_bundles)} Memory-Ordner, {existing_okf_count} vorhandene OKF-Bundles, "
             f"{initial_memory_files} Memory-Ordner, {initial_okf_builds} OKF-Erzeugungen, "
             f"{initial_empty_class_summaries} leere Klassen-Summaries, "
@@ -1251,6 +1262,10 @@ class Watcher:
         Returns:
             None
         """
+        migrate_students_to_mail_semester(
+            self.watch_roots,
+            self.crawler.academic_parser,
+        )
         self.queue.process_due()
         self._process_pending_todos_overviews()
         self._apply_newer_tag_approvals()

@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 from scripts.cluster_email_classes import (
     build_clustering_prompt,
     extract_overview_sections,
+    find_memory_summary_files,
     find_parallel_summary_file,
     format_markdown_report,
     load_owner_profile,
@@ -148,6 +149,35 @@ def test_prepare_class_summaries_uses_llm_fallback(tmp_path: Path) -> None:
     assert mock_llm.chat.call_count == 1
 
 
+def test_prepare_class_summaries_adds_memory_summary_to_prompt(tmp_path: Path) -> None:
+    """Übergibt alle ``.Memory_summary.md``-Inhalte einer Klasse an das Cluster-LLM."""
+    class_folder = tmp_path / "Lehre" / "EMailArchiv"
+    memory_folder = class_folder / "Memory"
+    nested_memory_folder = class_folder / "Semester" / "Memory"
+    memory_folder.mkdir(parents=True)
+    nested_memory_folder.mkdir(parents=True)
+    (class_folder.parent / ".emailarchiv_summary.md").write_text(
+        "# Gesamtübersicht\nLehrkommunikation.",
+        encoding="utf-8",
+    )
+    first_memory = memory_folder / ".Memory_summary.md"
+    second_memory = nested_memory_folder / ".Memory_summary.md"
+    first_memory.write_text("Prüfungsregeln und Fristen.", encoding="utf-8")
+    second_memory.write_text("Modulziele und Lehrinhalte.", encoding="utf-8")
+
+    prepared, missing = prepare_class_summaries({"Lehre": class_folder}, llm=None)
+    prompt = build_clustering_prompt(prepared, num_clusters=1)
+
+    assert missing == []
+    assert set(find_memory_summary_files(class_folder)) == {
+        first_memory.resolve(),
+        second_memory.resolve(),
+    }
+    assert "Prüfungsregeln und Fristen." in prompt
+    assert "Modulziele und Lehrinhalte." in prompt
+    assert "Memory-Zusammenfassung" in prompt
+
+
 def test_build_parse_and_validate_clustering() -> None:
     """Prüft Prompt-Bau, JSON-Parsing aus Code-Fence und Validierung inklusive Divers-Fallback."""
     summaries = [
@@ -209,7 +239,14 @@ def test_build_parse_and_validate_clustering() -> None:
 def test_class_summary_cache_is_reused_before_two_months(tmp_path: Path) -> None:
     """Verwendet einen vollständigen, weniger als 60 Tage alten Cache unverändert."""
     cache_path = tmp_path / "email_class_descriptions.json"
-    summaries = [{"class_name": "Lehre", "overview": "Lehrveranstaltungen."}]
+    summaries = [
+        {
+            "class_name": "Lehre",
+            "overview": "Lehrveranstaltungen.",
+            "memory_summary": "",
+            "memory_summary_files": [],
+        }
+    ]
     save_class_summary_cache(cache_path, ["Lehre"], summaries, [])
 
     loaded = load_class_summary_cache(cache_path, ["Lehre"])

@@ -28,8 +28,10 @@ from mcp_university.gui.dashboard_services import (
     get_top_tags,
     load_class_paths,
     load_email_clusters,
+    load_web_sources,
     run_email_workflow,
     set_task_completed,
+    web_sources_for_classes,
 )
 from mcp_university.metadata.tag_store import EmailTagStore
 from mcp_university.utils.email_tagger import (
@@ -75,6 +77,7 @@ class AcademicMemoryDashboard:
         self.student_mails_root = self.config.student_mails_dir
         self.class_paths = load_class_paths()
         self.clusters = load_email_clusters(class_paths=self.class_paths)
+        self.web_sources = load_web_sources()
         self.cluster_by_name = {cluster["name"]: cluster for cluster in self.clusters}
         self.class_to_cluster = {
             email_class: cluster["name"]
@@ -110,6 +113,8 @@ class AcademicMemoryDashboard:
         self.task_container: Any = None
         self.appointment_container: Any = None
         self.file_tree: Any = None
+        self.open_folder_button: Any = None
+        self.web_links_container: Any = None
         self.folder_summary_title: Any = None
         self.folder_summary_markdown: Any = None
         self.selected_tree_path = ""
@@ -811,6 +816,14 @@ class AcademicMemoryDashboard:
                                         """,
                                     )
                                     self.file_tree.on("dblclick", self.open_tree_item)
+                                    self.open_folder_button = ui.button(
+                                        "Ordner in Windows-Explorer öffnen",
+                                        icon="folder_open",
+                                        on_click=self.open_selected_folder,
+                                    ).props("no-caps").classes("w-full")
+                                    self.open_folder_button.disable()
+                                    ui.separator().classes("my-2")
+                                    self.web_links_container = ui.column().classes("w-full gap-1")
                                 with ui.card().classes(
                                     "w-1/2 min-h-[520px] max-h-[70vh] overflow-auto p-4"
                                 ):
@@ -1134,7 +1147,32 @@ class AcademicMemoryDashboard:
         roots = [self.class_paths[email_class] for email_class in active_classes if email_class in self.class_paths]
         self.file_tree._props["nodes"] = build_file_tree(roots, query=query)
         self.file_tree.update()
+        self._render_web_links(active_classes)
         self._render_cluster_schedule(active_classes)
+
+    def _render_web_links(self, active_classes: set[str]) -> None:
+        """Zeigt konfigurierte Webseiten des aktiven Clusters oder der Klasse.
+
+        Args:
+            active_classes: Klassen, deren Links unter dem Dateibaum erscheinen.
+
+        Returns:
+            None.
+        """
+        if self.web_links_container is None:
+            return
+        self.web_links_container.clear()
+        links = web_sources_for_classes(sorted(active_classes), self.web_sources)
+        with self.web_links_container:
+            ui.label("Webseiten").classes("font-bold")
+            if not links:
+                ui.label("Keine Webseiten für diese Auswahl konfiguriert.").classes(
+                    "text-sm text-slate-500"
+                )
+            for link in links:
+                ui.link(link["name"], link["url"], new_tab=True).classes(
+                    "text-sm text-blue-700 underline"
+                )
 
     def toggle_tag(self, tag: str, selected: bool) -> None:
         """Ändert einen Tagfilter.
@@ -1223,6 +1261,8 @@ class AcademicMemoryDashboard:
         selected_node = self._find_tree_node(self.selected_tree_path)
         selected_path = Path(self.selected_tree_path) if self.selected_tree_path else None
         if selected_node and selected_path and selected_path.is_dir():
+            if self.open_folder_button is not None:
+                self.open_folder_button.enable()
             self.folder_summary_title.set_text(f"Ordnerinformationen: {selected_path.name}")
             summary = str(selected_node.get("summary", "")).strip()
             if summary:
@@ -1232,10 +1272,26 @@ class AcademicMemoryDashboard:
                     "*Für diesen Ordner ist keine `*_summary.md`-Zusammenfassung vorhanden.*"
                 )
         elif selected_path:
+            if self.open_folder_button is not None:
+                self.open_folder_button.disable()
             self.folder_summary_title.set_text(f"Datei: {selected_path.name}")
             self.folder_summary_markdown.set_content(
                 "*Wählen Sie einen Ordner aus, um dessen Zusammenfassung anzuzeigen.*"
             )
+        elif self.open_folder_button is not None:
+            self.open_folder_button.disable()
+
+    def open_selected_folder(self) -> None:
+        """Öffnet den aktuell ausgewählten Ordner im Windows-Explorer.
+
+        Returns:
+            None.
+        """
+        selected_path = Path(self.selected_tree_path) if self.selected_tree_path else None
+        if selected_path is None or not selected_path.is_dir():
+            ui.notify("Bitte wählen Sie zunächst einen Ordner aus.", type="warning")
+            return
+        self.open_path(str(selected_path))
 
     def _find_tree_node(self, node_id: str) -> Optional[dict[str, Any]]:
         """Sucht einen Knoten in den aktuell angezeigten Baumdaten.

@@ -56,7 +56,10 @@ Checkboxen freigebbar; Änderungen werden sofort in derselben Datei gespeichert.
 zeigt der Tab die zehn häufigsten Klassen-Tags samt Herkunftsklasse.
 Ein Klick auf einen häufigen Tag öffnet den Cluster, in dem dieser Tag am häufigsten
 vorkommt. Dateien und Ordner in der Baumansicht lassen sich per Doppelklick mit dem unter
-Windows registrierten Standardprogramm öffnen.
+Windows registrierten Standardprogramm öffnen. Ist ein Ordner ausgewählt, ist zusätzlich
+die Schaltfläche **Ordner in Windows-Explorer öffnen** aktiv. Unter dem Baum zeigt die
+Arbeitszentrale die in `config/web_sources.yaml` für die aktive Klasse oder alle Klassen
+des Clusters hinterlegten Webseiten; ein Klick öffnet die Quelle in einem neuen Browser-Tab.
 
 Die bisherige Legacy-Oberfläche mit Personen-, Bewertungs- und Steckbrieffunktionen
 wird weiterhin mit `email_class_nice_gui.bat` gestartet. Technisch ist sie außerdem über
@@ -88,9 +91,10 @@ Checkboxen und dienen ausschließlich als Eingabe für die Cluster-Konsolidierun
 
 Bei einer Neuerzeugung von `data/cache/email_class_clusters.json` liest
 `scripts/cluster_email_classes.py` zusätzlich den Steckbrief des Tool-Owners aus dem
-konfigurierten `profiles_dir`. Darin dokumentierte Funktionen wie Prüfungsausschussvorsitz oder
-Dekan fließen als Rollenkontext in das lokale Clustering ein und begünstigen passende fachliche
-Cluster, ohne Klassen automatisch zusammenzuführen.
+konfigurierten `profiles_dir` und alle `.Memory_summary.md`-Dateien innerhalb des jeweiligen
+E-Mail-Klassenordners. Darin dokumentierte Funktionen wie Prüfungsausschussvorsitz oder Dekan
+fließen als Rollenkontext ein; die Memory-Zusammenfassungen ergänzen den fachlichen Inhalt der
+Klasse. Beides begünstigt passende Cluster, ohne Klassen automatisch zusammenzuführen.
 
 Die dabei verwendeten Kurzbeschreibungen der einzelnen E-Mail-Klassen werden separat in
 `data/cache/email_class_descriptions.json` gespeichert. Das Skript verwendet diesen Cache für

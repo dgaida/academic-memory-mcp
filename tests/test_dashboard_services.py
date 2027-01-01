@@ -13,8 +13,10 @@ from mcp_university.gui.dashboard_services import (
     collect_dashboard_tasks,
     count_student_mails,
     load_email_clusters,
+    load_web_sources,
     run_email_workflow,
     set_task_completed,
+    web_sources_for_classes,
 )
 
 
@@ -70,6 +72,39 @@ def test_cluster_loader_preserves_all_defined_clusters(tmp_path: Path) -> None:
     divers = next(cluster for cluster in clusters if cluster["name"] == "Divers & Unklassifiziert")
     assert divers["classes"] == ["Divers"]
     assert clusters[-1] == {"name": "Divers", "description": "", "classes": ["Overflow"]}
+
+
+def test_web_sources_support_shared_and_multiple_links(tmp_path: Path) -> None:
+    """Lädt geteilte Quellen sowie mehrere Links einer Klasse für die Arbeitszentrale.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None.
+    """
+    source = tmp_path / "web_sources.yaml"
+    source.write_text(
+        "ClassA:\n"
+        "ClassB:\n"
+        "  - url: https://example.org/shared\n"
+        "    name: Gemeinsame Quelle\n"
+        "  - url: https://example.org/second\n"
+        "    name: Zweite Quelle\n"
+        "ClassC:\n"
+        "  url: https://example.org/shared\n"
+        "  name: Duplikat\n",
+        encoding="utf-8",
+    )
+
+    sources = load_web_sources(source)
+    links = web_sources_for_classes(["ClassA", "ClassB", "ClassC"], sources)
+
+    assert sources["ClassA"] == sources["ClassB"]
+    assert links == [
+        {"name": "Gemeinsame Quelle", "url": "https://example.org/shared"},
+        {"name": "Zweite Quelle", "url": "https://example.org/second"},
+    ]
 
 
 def test_tasks_are_filtered_and_can_be_completed(tmp_path: Path) -> None:

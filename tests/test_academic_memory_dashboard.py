@@ -117,6 +117,17 @@ def test_tree_double_click_opens_selected_path() -> None:
     dashboard.open_path.assert_called_once_with("D:/Dokumente/Test.pdf")
 
 
+def test_selected_folder_opens_in_explorer(tmp_path: Path) -> None:
+    """Öffnet über den neuen Button ausschließlich einen ausgewählten Ordner."""
+    dashboard = AcademicMemoryDashboard.__new__(AcademicMemoryDashboard)
+    dashboard.selected_tree_path = str(tmp_path)
+    dashboard.open_path = MagicMock()
+
+    dashboard.open_selected_folder()
+
+    dashboard.open_path.assert_called_once_with(str(tmp_path))
+
+
 def test_context_hint_describes_selected_class_and_mail_search() -> None:
     """Prüft den transparenten Kontexthinweis nach Auswahl einer Klasse.
 

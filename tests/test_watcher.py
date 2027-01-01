@@ -22,6 +22,7 @@ from mcp_university.crawler.watcher import (
     Watcher,
     enforce_primary_ollama_config,
     install_windows_startup_task,
+    migrate_students_to_mail_semester,
 )
 
 
@@ -83,6 +84,43 @@ def test_classifier_path_loader_loads_existing_unique_paths(tmp_path):
     loaded_paths = ClassifierPathLoader(config).load()
 
     assert loaded_paths == sorted([first_root.resolve(), second_root.resolve()], key=lambda item: str(item).lower())
+
+
+def test_student_folder_moves_to_semester_of_oldest_sent_mail(tmp_path):
+    """Verschiebt eine Person auch ohne Inbox in das Semester der ältesten SentItems-Mail."""
+    archive_root = tmp_path / "archive"
+    student_dir = archive_root / "2025_SoSe" / "Valentin"
+    sent_dir = student_dir / "SentItems"
+    sent_dir.mkdir(parents=True)
+    mail_path = sent_dir / "20261115_120000 - Nachricht.msg"
+    mail_path.write_bytes(b"mail")
+    (student_dir.parent / ".Valentin_summary.md").write_text("Zusammenfassung", encoding="utf-8")
+    parser = MagicMock()
+    parser.mail_parser.get_email_details.return_value = {"date": "2026-11-15 12:00:00"}
+
+    moved_count = migrate_students_to_mail_semester([archive_root], parser)
+
+    target_student = archive_root / "2026_27_WS" / "Valentin"
+    assert moved_count == 1
+    assert (target_student / "SentItems" / mail_path.name).exists()
+    assert not student_dir.exists()
+    assert (target_student.parent / ".Valentin_summary.md").exists()
+
+
+def test_student_folder_moves_back_to_older_semester(tmp_path):
+    """Korrigiert auch einen Personenordner, dessen älteste Mail in einem früheren Semester liegt."""
+    archive_root = tmp_path / "archive"
+    inbox_dir = archive_root / "2026_27_WS" / "Valentin" / "Inbox"
+    inbox_dir.mkdir(parents=True)
+    mail_path = inbox_dir / "20250515_120000 - Nachricht.eml"
+    mail_path.write_text("mail", encoding="utf-8")
+    parser = MagicMock()
+    parser.mail_parser.get_email_details.return_value = {"date": "2025-05-15"}
+
+    moved_count = migrate_students_to_mail_semester([archive_root], parser)
+
+    assert moved_count == 1
+    assert (archive_root / "2025_SoSe" / "Valentin" / "Inbox" / mail_path.name).exists()
 
 
 def test_memory_okf_path_loader_maps_memory_and_existing_okf_paths(tmp_path):

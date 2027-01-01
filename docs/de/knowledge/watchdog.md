@@ -36,12 +36,16 @@ Aufgaben gleichzeitig anzeigen.
 
 ## Studentenordner und Semester
 
-Bei einer fälligen Aktualisierung prüft der Watchdog alle `Inbox`- und
-`SentItems`-Ordner der konfigurierten E-Mailklassen. Für jeden Studenten wird
-die älteste Mail bestimmt. Liegt sie in einem neueren Semester als der aktuelle
-Semesterordner, verschiebt der Watchdog den gesamten Studentenordner und seine
-`.Student_summary.md` in das passende Semester. Dadurch können anschließend
-leere ältere Semesterordner durch `suggest_temp_file_cleanup` erkannt werden.
+Beim Start und vor jedem Verarbeitungslauf prüft der Watchdog alle `Inbox`- und
+`SentItems`-Ordner der konfigurierten E-Mailklassen. Für jede Person wird über
+beide Richtungen hinweg die älteste Mail bestimmt; ein fehlender `Inbox`- oder
+`SentItems`-Ordner ist dabei zulässig. Das Semester dieser ältesten Mail bestimmt
+den Speicherort des gesamten Personenordners. Weicht der aktuelle Semesterordner
+ab, verschiebt der Watchdog den Personenordner und seine `.Person_summary.md` in
+das richtige Semester – sowohl vorwärts als auch rückwärts. So wird beispielsweise
+`2025_SoSe/Valentin/SentItems` bei einer ältesten Mail vom November 2026 nach
+`2026_27_WS/Valentin/SentItems` korrigiert. Leere alte Semesterordner können
+anschließend durch `suggest_temp_file_cleanup` erkannt werden.
 
 Die `.emails_summary.md`, `.Inbox_summary.md` und `.SentItems_summary.md`
 berücksichtigen neben den Mails im Archiv auch passende Mails aus den

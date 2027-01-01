@@ -54,7 +54,10 @@ be approved through checkboxes, and every change is written immediately to the s
 The tab also shows the ten most frequent class tags together with their source classes.
 Clicking a frequent tag opens the cluster in which that tag occurs most often. Files and
 folders in the tree view can be opened with the Windows-registered default application by
-double-clicking them.
+double-clicking them. When a folder is selected, the additional **Open folder in Windows
+Explorer** button is enabled. Below the tree, the work center displays websites configured
+in `config/web_sources.yaml` for the active class or all classes in the cluster. Clicking a
+link opens it in a new browser tab.
 
 The previous legacy interface with person, assessment, and profile features continues to
 start through `email_class_nice_gui.bat`. Technically, it is also available through the
@@ -86,9 +89,10 @@ input for cluster consolidation.
 
 When `data/cache/email_class_clusters.json` is regenerated,
 `scripts/cluster_email_classes.py` additionally reads the tool owner's profile from the
-configured `profiles_dir`. Documented functions such as examination-board chair or dean are
-included as role context for local clustering and favor suitable subject clusters without
-automatically merging classes.
+configured `profiles_dir` and every `.Memory_summary.md` file within each email class folder.
+Documented functions such as examination-board chair or dean provide role context, while
+Memory summaries add the class's domain content. Both favor suitable subject clusters
+without automatically merging classes.
 
 The short descriptions of the individual email classes used for this process are stored
 separately in `data/cache/email_class_descriptions.json`. Subsequent clustering runs reuse this
