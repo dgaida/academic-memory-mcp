@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -20,6 +21,7 @@ from mcp_university.utils.llm_client_wrapper import LLMClientWrapper
 logger = logging.getLogger(__name__)
 
 TAGS_SUGGESTIONS_FILENAME = ".tags_suggestions.md"
+CLUSTER_TAGS_SUFFIX = ".tags_suggestions.md"
 DEFAULT_EMAIL_TAGS_DB_NAME = "email_tags.db"
 DEFAULT_MONTHS_BACK = 6
 DEFAULT_TARGET_TAG_COUNT = 20
@@ -27,6 +29,11 @@ DEFAULT_MIN_KEEP_COUNT = 30
 DEFAULT_TAGS_PER_EMAIL = 3
 TAG_SUGGESTIONS_MAX_AGE = timedelta(weeks=2)
 SUPPORTED_MAIL_EXTENSIONS = {".eml", ".msg"}
+TAG_WORD_SEPARATOR_INSTRUCTION = (
+    "Wenn ein Tag aus zwei Wörtern besteht, trenne die Wörter immer durch ein "
+    "Leerzeichen oder, wenn es sprachlich passt, durch einen Bindestrich oder einen "
+    "Schrägstrich. Schreibe niemals zwei Wörter direkt hintereinander ohne Trennzeichen."
+)
 
 _CODE_FENCE_PATTERN = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
 _APPROVED_TAG_PATTERN = re.compile(r"^\s*-\s*\[[xX]\]\s*(?P<tag>.+?)\s*$")
@@ -43,6 +50,42 @@ def default_email_tags_db_path() -> Path:
         Path: Pfad unter ``data/metadata/email_tags.db``.
     """
     return get_config().data_dir / "metadata" / DEFAULT_EMAIL_TAGS_DB_NAME
+
+
+def cluster_tags_cache_dir() -> Path:
+    """Gibt den Cache-Ordner für Cluster-Tag-Vorschläge zurück.
+
+    Returns:
+        Pfad ``data/cache``.
+    """
+    return get_config().data_dir / "cache"
+
+
+def cluster_composition_hash(email_classes: Iterable[str]) -> str:
+    """Berechnet einen stabilen Hash der Cluster-Zusammensetzung.
+
+    Args:
+        email_classes: Namen aller Klassen des Clusters.
+
+    Returns:
+        SHA-256-Hexdigest der sortierten Klassenliste.
+    """
+    payload = "\n".join(sorted(set(email_classes), key=str.casefold))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def cluster_tags_suggestions_path(cluster_name: str, cache_dir: Optional[Path] = None) -> Path:
+    """Ermittelt den sicheren Cache-Pfad einer Cluster-Vorschlagsdatei.
+
+    Args:
+        cluster_name: Anzeigename des Clusters.
+        cache_dir: Optionaler abweichender Cache-Ordner.
+
+    Returns:
+        Pfad ``<slug>.tags_suggestions.md`` unter dem Cache-Ordner.
+    """
+    slug = re.sub(r"[^a-z0-9]+", "-", cluster_name.casefold()).strip("-") or "cluster"
+    return (cache_dir or cluster_tags_cache_dir()) / f"{slug}{CLUSTER_TAGS_SUFFIX}"
 
 
 def clean_tag_display(raw_tag: str) -> str:
@@ -261,10 +304,12 @@ def suggest_tags_for_email(
     system_prompt = (
         "Du bist ein präziser Assistent zur Verschlagwortung akademischer E-Mails "
         "auf Deutsch. Antworte ausschließlich mit einem gültigen JSON-Array aus "
-        f"genau {max_tags} kurzen, aussagekräftigen deutschen Tags (1 bis 3 Wörter)."
+        f"genau {max_tags} kurzen, aussagekräftigen deutschen Tags (1 bis 3 Wörter). "
+        f"{TAG_WORD_SEPARATOR_INSTRUCTION}"
     )
     user_prompt = (
         f"Schlage genau {max_tags} deutsche Schlagwörter (Tags) für diese E-Mail vor.\n"
+        f"{TAG_WORD_SEPARATOR_INSTRUCTION}\n"
         f"Gib ausschließlich ein JSON-Array zurück, z. B. [\"Tag 1\", \"Tag 2\", \"Tag 3\"].\n\n"
         f"Betreff: {subject}\n"
         f"Inhalt:\n{body}"
@@ -396,11 +441,13 @@ def consolidate_tags_with_llm(
     system_prompt = (
         "Du bist ein Experte für Taxonomien und E-Mail-Kategorisierung an einer "
         "deutschen Hochschule. Antworte ausschließlich auf Deutsch und gib "
-        "ausschließlich ein gültiges JSON-Objekt ohne zusätzlichen Fließtext zurück."
+        "ausschließlich ein gültiges JSON-Objekt ohne zusätzlichen Fließtext zurück. "
+        f"{TAG_WORD_SEPARATOR_INSTRUCTION}"
     )
     user_prompt = (
         f"Fasse die folgenden temporären Tags der E-Mailklasse '{email_class}' zu genau "
         f"{target_tag_count} finalen, etwas allgemeineren deutschen Tags zusammen.\n"
+        f"{TAG_WORD_SEPARATOR_INSTRUCTION}\n"
         f"{pinned_instruction}\n"
         "Die folgende Liste enthält bereits vorhandene finale Tags aus der bisherigen "
         "Vorschlagsdatei. Tags mit [x] sind vom Nutzer bestätigt und MÜSSEN mit exakt "
@@ -538,6 +585,7 @@ def write_tags_suggestions_markdown(
     min_keep_count: int = DEFAULT_MIN_KEEP_COUNT,
     reference_date: Optional[datetime] = None,
     locked_tags: Optional[list[str]] = None,
+    reviewable: bool = True,
 ) -> Path:
     """Schreibt die Tag-Vorschläge und Äquivalenzliste nach ``.tags_suggestions.md``.
 
@@ -552,6 +600,7 @@ def write_tags_suggestions_markdown(
         min_keep_count: Schwellwert für Pflicht-Tags.
         reference_date: Optionales Referenzdatum für den Zeitstempel.
         locked_tags: Bereits bestätigte Tags, die weiterhin mit ``[x]`` erscheinen.
+        reviewable: Ob Nutzer-Checkboxen ausgegeben werden sollen.
 
     Returns:
         Path: Pfad zur geschriebenen ``.tags_suggestions.md``.
@@ -577,10 +626,11 @@ def write_tags_suggestions_markdown(
         f"Analysierte E-Mails: {mail_count}",
         f"Eindeutige temporäre Tags: {len(tag_counts)}",
         "",
-        "> Prüfe die vorgeschlagenen Tags. Markiere alle freigegebenen Tags mit `[x]`",
-        "> (optional kannst du den Tag-Namen direkt anpassen) und führe anschließend",
-        "> `python scripts/apply_email_tags.py` aus, um die temporären Tags in der",
-        "> Datenbank durch die finalen Tags zu überschreiben.",
+        (
+            "> Prüfe die vorgeschlagenen Tags und markiere freigegebene Tags mit `[x]`."
+            if reviewable
+            else "> Diese Klassen-Vorschläge dienen als Eingabe für die Cluster-Tags und werden nicht direkt freigegeben."
+        ),
         "",
         "## Vorgeschlagene finale Tags",
         "",
@@ -592,12 +642,13 @@ def write_tags_suggestions_markdown(
         for tag in ordered_tags:
             raw_count = count_by_key.get(normalize_tag_key(tag), 0)
             checkbox = "x" if normalize_tag_key(tag) in locked_keys else " "
+            prefix = f"- [{checkbox}]" if reviewable else "-"
             if raw_count >= min_keep_count:
-                lines.append(f"- [{checkbox}] {tag} ({raw_count}x, Pflicht-Tag)")
+                lines.append(f"{prefix} {tag} ({raw_count}x, Pflicht-Tag)")
             elif raw_count > 0:
-                lines.append(f"- [{checkbox}] {tag} ({raw_count}x direkt)")
+                lines.append(f"{prefix} {tag} ({raw_count}x direkt)")
             else:
-                lines.append(f"- [{checkbox}] {tag}")
+                lines.append(f"{prefix} {tag}")
 
     lines.extend(["", "## Äquivalenzliste (Neues Tag -> Alte Tags)", ""])
     if not equivalence_map:
@@ -666,6 +717,356 @@ def parse_tags_suggestions_state(
                     clean_tag_display(part) for part in old_raw.split(",") if clean_tag_display(part)
                 ]
     return all_tags, locked_tags, equivalence_map
+
+
+def parse_class_tag_suggestions(
+    suggestions_path: Path,
+) -> tuple[list[str], dict[str, list[str]], list[tuple[str, int]]]:
+    """Liest nicht abhakbare Klassen-Tags, Äquivalenzen und Häufigkeiten.
+
+    Args:
+        suggestions_path: Vorschlagsdatei einer E-Mail-Klasse.
+
+    Returns:
+        Tupel aus Klassen-Tags, Äquivalenzliste und ursprünglichen Häufigkeiten.
+    """
+    if not suggestions_path.is_file():
+        return [], {}, []
+    tags: list[str] = []
+    equivalence: dict[str, list[str]] = {}
+    counts: list[tuple[str, int]] = []
+    section = ""
+    table_pattern = re.compile(r"^\|\s*(.*?)\s*\|\s*(\d+)\s*\|\s*$")
+    for line in suggestions_path.read_text(encoding="utf-8").splitlines():
+        heading = _HEADING_PATTERN.match(line)
+        if heading:
+            title = heading.group("title").casefold()
+            section = (
+                "tags" if "vorgeschlagene finale tags" in title
+                else "equivalence" if "äquivalenzliste" in title
+                else "counts" if "häufigkeit der ursprünglichen" in title
+                else ""
+            )
+            continue
+        if section == "tags" and line.lstrip().startswith("-"):
+            raw_tag = re.sub(r"^\s*-\s*(?:\[[ xX]\]\s*)?", "", line)
+            tag = clean_tag_display(_ANNOTATION_SUFFIX_PATTERN.sub("", raw_tag))
+            if tag:
+                tags.append(tag)
+        elif section == "equivalence":
+            match = _EQUIVALENCE_LINE_PATTERN.match(line)
+            if match:
+                new_tag = clean_tag_display(match.group("new_tag"))
+                equivalence[new_tag] = [
+                    clean_tag_display(item)
+                    for item in match.group("old_tags").split(",")
+                    if clean_tag_display(item) != "-"
+                ]
+        elif section == "counts":
+            match = table_pattern.match(line)
+            if match and match.group(1).casefold() != "tag":
+                counts.append((clean_tag_display(match.group(1)), int(match.group(2))))
+    return tags, equivalence, counts
+
+
+def remove_class_tag_checkboxes(suggestions_path: Path) -> bool:
+    """Entfernt alte Freigabe-Checkboxen aus einer Klassen-Vorschlagsdatei.
+
+    Args:
+        suggestions_path: Vorhandene ``.tags_suggestions.md`` einer Klasse.
+
+    Returns:
+        ``True``, wenn die Datei migriert wurde.
+    """
+    if not suggestions_path.is_file():
+        return False
+    lines = suggestions_path.read_text(encoding="utf-8").splitlines()
+    in_tags_section = False
+    changed = False
+    migrated_lines: list[str] = []
+    for line in lines:
+        heading = _HEADING_PATTERN.match(line)
+        if heading:
+            in_tags_section = "vorgeschlagene finale tags" in heading.group("title").casefold()
+        if in_tags_section:
+            migrated_line = re.sub(r"^(\s*-\s*)\[[ xX]\]\s*", r"\1", line)
+            changed = changed or migrated_line != line
+            line = migrated_line
+        migrated_lines.append(line)
+    if changed:
+        suggestions_path.write_text("\n".join(migrated_lines) + "\n", encoding="utf-8")
+    return changed
+
+
+def generate_cluster_tag_suggestions(
+    cluster_name: str,
+    email_classes: list[str],
+    class_paths: dict[str, Path],
+    llm_client: LLMClientWrapper,
+    tag_store: EmailTagStore,
+    cache_dir: Optional[Path] = None,
+    target_tag_count: int = DEFAULT_TARGET_TAG_COUNT,
+) -> dict[str, Any]:
+    """Erzeugt Cluster-Tags aus allen Tag-Vorschlägen der enthaltenen Klassen.
+
+    Bestätigte Cluster-Tags bleiben unverändert. Bei unveränderter Taxonomie darf
+    das LLM höchstens einen bisher nicht vorhandenen Tag ergänzen.
+
+    Args:
+        cluster_name: Anzeigename des Clusters.
+        email_classes: Aktuelle Klassen des Clusters.
+        class_paths: Zuordnung der Klassen zu ihren Archivordnern.
+        llm_client: Lokaler LLM-Client.
+        tag_store: Persistenter Tag-Speicher.
+        cache_dir: Optionaler Cache-Ordner.
+        target_tag_count: Zielanzahl der Cluster-Tags.
+
+    Returns:
+        Metadaten der erzeugten Vorschlagsdatei.
+    """
+    suggestions_path = cluster_tags_suggestions_path(cluster_name, cache_dir)
+    composition_hash = cluster_composition_hash(email_classes)
+    previous_run = tag_store.get_cluster_suggestion_run(cluster_name)
+    newest_class_suggestion = 0.0
+    for email_class in email_classes:
+        class_dir = class_paths.get(email_class)
+        class_suggestions = class_dir / TAGS_SUGGESTIONS_FILENAME if class_dir else None
+        if class_suggestions and class_suggestions.is_file():
+            try:
+                newest_class_suggestion = max(
+                    newest_class_suggestion,
+                    class_suggestions.stat().st_mtime,
+                )
+            except OSError:
+                logger.warning(
+                    "Zeitstempel der Klassen-Tag-Vorschläge konnte nicht gelesen werden: %s",
+                    class_suggestions,
+                    exc_info=True,
+                )
+    if (
+        suggestions_path.is_file()
+        and previous_run
+        and previous_run.get("composition_hash") == composition_hash
+        and float(previous_run.get("updated_at", 0.0)) >= newest_class_suggestion
+    ):
+        return {
+            "cluster_name": cluster_name,
+            "status": "skipped_unchanged",
+            "suggestions_path": str(suggestions_path),
+        }
+    existing_tags, locked_tags, locked_equivalence_raw = parse_tags_suggestions_state(
+        suggestions_path
+    )
+    if previous_run and previous_run.get("composition_hash") != composition_hash:
+        existing_tags = []
+        locked_tags = []
+        locked_equivalence_raw = {}
+    source_counts: Counter[tuple[str, str]] = Counter()
+    display_by_source: dict[tuple[str, str], str] = {}
+    for email_class in email_classes:
+        class_dir = class_paths.get(email_class)
+        if class_dir is None:
+            continue
+        class_tags, class_equivalence, raw_counts = parse_class_tag_suggestions(
+            class_dir / TAGS_SUGGESTIONS_FILENAME
+        )
+        raw_count_by_key = {normalize_tag_key(tag): count for tag, count in raw_counts}
+        for class_tag in class_tags:
+            source_key = (email_class, normalize_tag_key(class_tag))
+            old_tags = class_equivalence.get(class_tag, [])
+            source_counts[source_key] = max(
+                1,
+                sum(raw_count_by_key.get(normalize_tag_key(tag), 0) for tag in old_tags),
+            )
+            display_by_source[source_key] = class_tag
+    if not source_counts:
+        return {"cluster_name": cluster_name, "status": "skipped_no_class_tags"}
+
+    source_labels = {
+        f"{email_class} :: {display_by_source[key]}": count
+        for key, count in source_counts.items()
+        for email_class in [key[0]]
+    }
+    formatted_counts = "\n".join(
+        f"- {label} ({count}x)"
+        for label, count in sorted(source_labels.items(), key=lambda item: (-item[1], item[0].casefold()))
+    )
+    locked_equivalence = {
+        tag: locked_equivalence_raw.get(tag, []) for tag in locked_tags
+    }
+    prompt = (
+        f"Erstelle genau {target_tag_count} allgemeine deutsche Tags für den gesamten "
+        f"E-Mail-Cluster '{cluster_name}'. Alle Klassen-Tags mit ihrer Häufigkeit stehen unten. "
+        f"{TAG_WORD_SEPARATOR_INSTRUCTION} "
+        "Ordne jedes Klassen-Tag genau einem Cluster-Tag zu. Quellen müssen exakt im Format "
+        "'Klasse :: Klassen-Tag' zurückgegeben werden. Bereits bestätigte Tags sind in Name, "
+        "Bedeutung und Zuordnung unveränderlich. Nicht bestätigte bisherige Vorschläge dürfen "
+        "geändert werden. Falls sich nur die Eingangsdaten, nicht aber die Cluster-Zusammensetzung "
+        "geändert haben, darf höchstens ein wirklich notwendiger neuer Tag ergänzt werden. "
+        "Antworte ausschließlich als JSON mit final_tags und equivalence.\n"
+        f"Bisherige Tags: {existing_tags or '(keine)'}\n"
+        f"Unveränderlich bestätigt: {locked_tags or '(keine)'}\n"
+        f"Unveränderliche Zuordnungen: {locked_equivalence}\n"
+        f"Klassen-Tags:\n{formatted_counts}"
+    )
+    response = llm_client.chat(
+        messages=[{"role": "user", "content": prompt}],
+        system_prompt=(
+            "Du erstellst eine deutsche Cluster-Taxonomie. Antworte nur mit gültigem JSON. "
+            f"{TAG_WORD_SEPARATOR_INSTRUCTION}"
+        ),
+    )
+    parsed = _extract_json_payload(str((response.get("message") or {}).get("content") or ""))
+    llm_tags = [clean_tag_display(tag) for tag in parsed.get("final_tags", [])] if isinstance(parsed, dict) else []
+    raw_mapping = parsed.get("equivalence", {}) if isinstance(parsed, dict) else {}
+    final_tags: list[str] = []
+    existing_keys = {normalize_tag_key(tag) for tag in existing_tags}
+    new_tag_added = False
+    allowed_llm_tags: list[str] = []
+    for tag in llm_tags:
+        is_new = normalize_tag_key(tag) not in existing_keys
+        if existing_tags and is_new and new_tag_added:
+            continue
+        allowed_llm_tags.append(tag)
+        new_tag_added = new_tag_added or is_new
+    for tag in [*locked_tags, *allowed_llm_tags, *existing_tags]:
+        if tag and normalize_tag_key(tag) not in {normalize_tag_key(item) for item in final_tags}:
+            final_tags.append(tag)
+        if len(final_tags) >= max(target_tag_count, len(locked_tags)):
+            break
+    mapping: dict[str, list[tuple[str, str]]] = {tag: [] for tag in final_tags}
+    assigned: set[tuple[str, str]] = set()
+    locked_keys = {normalize_tag_key(tag) for tag in locked_tags}
+    for target_tag, labels in raw_mapping.items() if isinstance(raw_mapping, dict) else []:
+        canonical = next((tag for tag in final_tags if normalize_tag_key(tag) == normalize_tag_key(target_tag)), None)
+        if canonical is None or not isinstance(labels, list):
+            continue
+        for label in labels:
+            if "::" not in str(label):
+                continue
+            email_class, class_tag = (part.strip() for part in str(label).split("::", 1))
+            key = (email_class, normalize_tag_key(class_tag))
+            if key in source_counts and key not in assigned:
+                mapping[canonical].append((email_class, display_by_source[key]))
+                assigned.add(key)
+    for locked_tag, labels in locked_equivalence.items():
+        for label in labels:
+            if "::" not in label:
+                continue
+            email_class, class_tag = (part.strip() for part in label.split("::", 1))
+            key = (email_class, normalize_tag_key(class_tag))
+            if key in source_counts:
+                for candidate in mapping:
+                    if key in {(item[0], normalize_tag_key(item[1])) for item in mapping[candidate]}:
+                        mapping[candidate] = [item for item in mapping[candidate] if (item[0], normalize_tag_key(item[1])) != key]
+                mapping.setdefault(locked_tag, []).append((email_class, display_by_source[key]))
+                assigned.add(key)
+    fallback_tag = next(iter(final_tags), "Sonstiges")
+    for key in source_counts:
+        if key not in assigned:
+            mapping.setdefault(fallback_tag, []).append((key[0], display_by_source[key]))
+
+    suggestions_path.parent.mkdir(parents=True, exist_ok=True)
+    now = datetime.now()
+    lines = [
+        f"# Cluster-Tag-Vorschläge: {cluster_name}",
+        "",
+        f"Stand: {now.strftime('%Y-%m-%d %H:%M')}",
+        f"Cluster-Zusammensetzung: {', '.join(email_classes)}",
+        f"Zusammensetzungs-Hash: {composition_hash}",
+        "",
+        "> Nur diese Cluster-Tags werden vom Nutzer freigegeben und auf E-Mails angewendet.",
+        "",
+        "## Vorgeschlagene finale Tags",
+        "",
+    ]
+    for tag in final_tags:
+        marker = "x" if normalize_tag_key(tag) in locked_keys else " "
+        lines.append(f"- [{marker}] {tag}")
+    lines.extend(["", "## Äquivalenzliste (Cluster-Tag -> Klassen-Tags)", ""])
+    for tag in final_tags:
+        labels = [f"{email_class} :: {class_tag}" for email_class, class_tag in mapping.get(tag, [])]
+        lines.append(f"- **{tag}**: {', '.join(labels) if labels else '-'}")
+    lines.extend(
+        [
+            "",
+            "## Häufigkeit der Klassen-Tags",
+            "",
+            "| Klasse | Tag | Häufigkeit |",
+            "| --- | --- | ---: |",
+        ]
+    )
+    for key, count in sorted(source_counts.items(), key=lambda item: (-item[1], item[0])):
+        lines.append(f"| {key[0]} | {display_by_source[key]} | {count} |")
+    suggestions_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    tag_store.save_cluster_tag_equivalence(cluster_name, mapping)
+    tag_store.record_cluster_suggestion_run(
+        cluster_name,
+        composition_hash,
+        str(suggestions_path),
+    )
+    return {"cluster_name": cluster_name, "status": "suggested", "suggestions_path": str(suggestions_path)}
+
+
+def apply_approved_tags_for_cluster(
+    cluster_name: str,
+    email_classes: list[str],
+    suggestions_path: Path,
+    tag_store: EmailTagStore,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Wendet bestätigte Cluster-Tags auf alle E-Mails des Clusters an.
+
+    Args:
+        cluster_name: Anzeigename des Clusters.
+        email_classes: Aktuelle Klassen des Clusters.
+        suggestions_path: Cluster-Vorschlagsdatei unter ``data/cache``.
+        tag_store: Persistenter Tag-Speicher.
+        dry_run: Verhindert Schreibzugriffe, wenn ``True``.
+
+    Returns:
+        Status und Anzahl aktualisierter E-Mails.
+    """
+    approved_tags, _ = parse_tags_suggestions_markdown(suggestions_path)
+    if not approved_tags:
+        return {
+            "cluster_name": cluster_name,
+            "status": "skipped_no_approvals",
+            "emails_updated": 0,
+        }
+    approved_by_key = {normalize_tag_key(tag): tag for tag in approved_tags}
+    cluster_mapping = tag_store.get_cluster_tag_equivalence_inverted(cluster_name)
+    updated_count = 0
+    for email_class in email_classes:
+        class_mapping = tag_store.get_tag_equivalence_inverted(email_class)
+        for email_item in tag_store.get_emails_with_temporary_tags(email_class):
+            final_tags: list[str] = []
+            for temporary_tag in email_item.get("tags", []):
+                class_tag = class_mapping.get(normalize_tag_key(temporary_tag), temporary_tag)
+                cluster_tag = cluster_mapping.get(
+                    (email_class, normalize_tag_key(class_tag)), class_tag
+                )
+                approved_tag = approved_by_key.get(normalize_tag_key(cluster_tag))
+                if approved_tag and normalize_tag_key(approved_tag) not in {
+                    normalize_tag_key(tag) for tag in final_tags
+                }:
+                    final_tags.append(approved_tag)
+            if not dry_run:
+                tag_store.replace_with_final_tags(email_item["email_id"], final_tags)
+            updated_count += 1
+    if not dry_run:
+        run = tag_store.get_cluster_suggestion_run(cluster_name)
+        tag_store.record_cluster_suggestion_run(
+            cluster_name,
+            str(run.get("composition_hash", "")) if run else "",
+            str(suggestions_path),
+            status="applied",
+        )
+    return {
+        "cluster_name": cluster_name,
+        "status": "applied",
+        "emails_updated": updated_count,
+    }
 
 
 def parse_tags_suggestions_markdown(
@@ -767,7 +1168,10 @@ def generate_tag_suggestions_for_class(
     """
     now = reference_date or datetime.now()
     suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
-    existing_tags, locked_tags, locked_equivalence = parse_tags_suggestions_state(suggestions_path)
+    remove_class_tag_checkboxes(suggestions_path)
+    existing_tags: list[str] = []
+    locked_tags: list[str] = []
+    locked_equivalence: dict[str, list[str]] = {}
     if suggestions_path.is_file():
         try:
             suggestions_modified_at = datetime.fromtimestamp(
@@ -868,6 +1272,7 @@ def generate_tag_suggestions_for_class(
             min_keep_count=min_keep_count,
             reference_date=reference_date,
             locked_tags=locked_tags,
+            reviewable=False,
         )
         tag_store.record_suggestion_run(
             email_class=email_class,

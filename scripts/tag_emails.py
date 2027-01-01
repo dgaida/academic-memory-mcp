@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from pathlib import Path
 from typing import Optional
@@ -17,6 +18,7 @@ from mcp_university.utils.email_tagger import (
     DEFAULT_TAGS_PER_EMAIL,
     DEFAULT_TARGET_TAG_COUNT,
     default_email_tags_db_path,
+    generate_cluster_tag_suggestions,
     generate_tag_suggestions_for_class,
     load_class_paths,
 )
@@ -92,6 +94,16 @@ def build_argument_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Simuliert den Durchlauf ohne Änderungen in Datenbank oder Dateien.",
     )
+    parser.add_argument(
+        "--skip-clusters",
+        action="store_true",
+        help="Erzeugt nur Klassen-Vorschläge und überspringt Cluster-Tags.",
+    )
+    parser.add_argument(
+        "--clusters-only",
+        action="store_true",
+        help="Erzeugt nur Cluster-Tags aus vorhandenen Klassen-Vorschlägen.",
+    )
     return parser
 
 
@@ -104,6 +116,8 @@ def run_tag_suggestions(
     db_path: Optional[Path] = None,
     paths_config: Optional[Path] = None,
     dry_run: bool = False,
+    skip_clusters: bool = False,
+    clusters_only: bool = False,
 ) -> list[dict]:
     """Führt die Tag-Vorschlagserstellung für alle ausgewählten E-Mailklassen aus.
 
@@ -116,19 +130,22 @@ def run_tag_suggestions(
         db_path: Optionaler Datenbankpfad.
         paths_config: Optionaler Pfad zu ``classifier_paths.yaml``.
         dry_run: Wenn ``True``, keine Schreibzugriffe.
+        skip_clusters: Überspringt die Cluster-Konsolidierung.
+        clusters_only: Überspringt die Erzeugung der Klassen-Vorschläge.
 
     Returns:
         Liste der Ergebnis-Dictionaries je verarbeiteter E-Mailklasse.
     """
     config = get_config()
     class_paths = load_class_paths(paths_config)
+    requested: set[str] = set()
     if email_classes:
         requested = {name.strip() for name in email_classes if name.strip()}
-        class_paths = {
-            name: path for name, path in class_paths.items() if name in requested
-        }
+    selected_class_paths = {
+        name: path for name, path in class_paths.items() if not requested or name in requested
+    }
 
-    if not class_paths:
+    if not selected_class_paths and not clusters_only:
         logger.warning("Keine passenden E-Mailklassen gefunden.")
         return []
 
@@ -142,7 +159,7 @@ def run_tag_suggestions(
     )
 
     results: list[dict] = []
-    for email_class, class_dir in class_paths.items():
+    for email_class, class_dir in selected_class_paths.items() if not clusters_only else []:
         if not class_dir.is_dir():
             logger.warning("Ordner für Klasse '%s' existiert nicht: %s", email_class, class_dir)
             continue
@@ -161,6 +178,29 @@ def run_tag_suggestions(
         )
         results.append(result)
 
+    if not skip_clusters and not dry_run:
+        clusters_path = config.data_dir / "cache" / "email_class_clusters.json"
+        if clusters_path.is_file():
+            cluster_payload = json.loads(clusters_path.read_text(encoding="utf-8"))
+            for cluster in cluster_payload.get("clusters", []):
+                cluster_name = str(cluster.get("name", "")).strip()
+                cluster_classes = [str(item) for item in cluster.get("classes", [])]
+                if not cluster_name or (requested and not requested.intersection(cluster_classes)):
+                    continue
+                results.append(
+                    generate_cluster_tag_suggestions(
+                        cluster_name=cluster_name,
+                        email_classes=cluster_classes,
+                        class_paths=class_paths,
+                        llm_client=llm_client,
+                        tag_store=tag_store,
+                        cache_dir=config.data_dir / "cache",
+                        target_tag_count=target_tags,
+                    )
+                )
+        else:
+            logger.warning("Clusterdefinition nicht gefunden: %s", clusters_path)
+
     return results
 
 
@@ -176,6 +216,8 @@ def main() -> None:
         db_path=args.db_path,
         paths_config=args.paths_config,
         dry_run=args.dry_run,
+        skip_clusters=args.skip_clusters,
+        clusters_only=args.clusters_only,
     )
     logger.info("Tag-Vorschlags-Lauf abgeschlossen (%d Klassen verarbeitet).", len(results))
 

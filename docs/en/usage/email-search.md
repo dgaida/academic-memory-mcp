@@ -48,10 +48,10 @@ Explorer-style tree, class-specific appointments and tasks, and a search across 
 metadata and paths. Checking a task updates its `.todos_overview.md` file directly. Cluster
 definitions are used unchanged from `data/cache/email_class_clusters.json`; clusters are
 not merged.
-The **Persist tags** tab provides a class dropdown for the current cluster. Final tags from
-`.tags_suggestions.md` are displayed as checkboxes, and every change is written immediately
-to that same file. The tab also shows the ten most frequent original temporary tags from the
-suggestion file. The dropdown stays synchronized with the class list on the left.
+Without a class dropdown, the **Persist tags** tab displays the 20 suggestions for the
+complete cluster from `data/cache/<cluster-slug>.tags_suggestions.md`. These cluster tags can
+be approved through checkboxes, and every change is written immediately to the same file.
+The tab also shows the ten most frequent class tags together with their source classes.
 Clicking a frequent tag opens the cluster in which that tag occurs most often. Files and
 folders in the tree view can be opened with the Windows-registered default application by
 double-clicking them.
@@ -79,15 +79,23 @@ The separate legacy application combines five visible work areas:
 The **Weekly appointments & profile** view remains fully functional, but it is opened through an
 appointment in the work center rather than displayed as a dedicated legacy tab.
 
-The watchdog automatically transfers tags approved by the user with `[x]` in
-`.tags_suggestions.md` to the tag database as soon as the Markdown file is newer than the last
-stored processing state for that class.
+The watchdog automatically transfers tags approved by the user with `[x]` in the cluster
+`.tags_suggestions.md` to the tag database as soon as the cache file is newer than the last
+stored processing state for that cluster. Class files contain no checkboxes and only serve as
+input for cluster consolidation.
 
 When `data/cache/email_class_clusters.json` is regenerated,
 `scripts/cluster_email_classes.py` additionally reads the tool owner's profile from the
 configured `profiles_dir`. Documented functions such as examination-board chair or dean are
 included as role context for local clustering and favor suitable subject clusters without
 automatically merging classes.
+
+The short descriptions of the individual email classes used for this process are stored
+separately in `data/cache/email_class_descriptions.json`. Subsequent clustering runs reuse this
+cache unchanged. The script rebuilds it only when it is at least 60 days old or when the set of
+classes configured in `config/classifier_paths.yaml` has changed. The local
+`cluster_email_classes.bat` file starts clustering directly with the configured Ollama LLM. Use
+the `--summary-cache` option if a different cache path is required.
 
 The NiceGUI interface therefore covers the former quick and class search features while adding person, appointment, research, and grading functions.
 

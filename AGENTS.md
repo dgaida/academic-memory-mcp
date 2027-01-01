@@ -70,6 +70,7 @@ MCP University is an offline-first system for managing academic data (students, 
   - **Mocking Outlook:** Use 1-based indexing for collections.  
   - **Mocking extract_msg:** Use `side_effect` for sequential calls to `openMsg`.  
 - **File Handling:** Files opened with context managers MUST be closed before they are moved, renamed, or deleted (Windows `[WinError 32]`).  
+- **Markdown-Aufzählungen:** In Markdown-Dateien (`*.md`) müssen alle Zeilen einer Aufzählung mit genau zwei Leerzeichen enden. Diese Markdown-Zeilenumbrüche sind beizubehalten und dürfen bei automatischen oder manuellen Änderungen nicht entfernt werden.  
 
 ### Documentation Skill  
 - **MANDATORY:** Always use the [MkDocs Documentation Ecosystem Skill](https://github.com/dgaida/auto-version-action/blob/main/skills/SKILL_docs.md) when updating documentation, `README.md`, or MkDocs configurations.  
@@ -196,6 +197,7 @@ The script `scripts/crawl_th_koeln_persons.py` is used to fetch personnel data.
 - Neuere Nutzerfreigaben (`[x]`) in `.tags_suggestions.md` werden vom Watchdog vor einer möglichen Vorschlagsneuerzeugung zeitstempelbasiert in `email_tags.db` übernommen.  
 - Bei der Neugenerierung von `.tags_suggestions.md` werden vorhandene `[x]`-Tags samt Namen und Äquivalenzzuordnungen unverändert an das LLM übergeben und anschließend geschützt wieder geschrieben. Nicht angehakte Tags sind veränderbar; alle temporären Tags werden mit Häufigkeit übergeben. Neue Tags dürfen nur bei einem wirklich wichtigen neu erkannten Thema ergänzt werden.  
 - Das Klassen-Clustering berücksichtigt den lokalen Steckbrief des Tool-Owners aus `profiles_dir` als Rollenkontext. Die Termin-/Steckbriefansicht wird ohne redundante Wochenliste aus der Arbeitszentrale geöffnet; ihr bisheriger Legacy-Tab bleibt ausgeblendet.  
+- `scripts/cluster_email_classes.py` cached die Kurzbeschreibungen aller E-Mail-Klassen in `data/cache/email_class_descriptions.json`. Der Cache wird nach 60 Tagen oder bei einer hinzugekommenen beziehungsweise entfernten Klasse vollständig neu erstellt.  
 
 ### Honorific Determination (Du/Sie)
 The preferred honorific (Du/Sie) is determined by analyzing:  

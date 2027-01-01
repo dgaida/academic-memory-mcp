@@ -26,7 +26,8 @@ from mcp_university.retrieval.memory_indexer import MemoryIndexer
 from mcp_university.metadata.tag_store import EmailTagStore
 from mcp_university.utils.email_tagger import (
     TAGS_SUGGESTIONS_FILENAME,
-    apply_approved_tags_for_class,
+    apply_approved_tags_for_cluster,
+    cluster_tags_suggestions_path,
     default_email_tags_db_path,
     load_class_paths,
 )
@@ -1412,7 +1413,13 @@ class Watcher:
             try:
                 self.runtime_state.begin_task(task)
                 subprocess.run(
-                    [sys.executable, str(self._tag_script_path), "--class", class_name],
+                    [
+                        sys.executable,
+                        str(self._tag_script_path),
+                        "--class",
+                        class_name,
+                        "--skip-clusters",
+                    ],
                     check=True,
                 )
             except (subprocess.CalledProcessError, OSError) as exc:
@@ -1427,26 +1434,37 @@ class Watcher:
                 self.runtime_state.finish_task(task)
         with self._tag_lock:
             self._pending_tag_classes = remaining_classes
+        if not remaining_classes:
+            try:
+                subprocess.run(
+                    [sys.executable, str(self._tag_script_path), "--clusters-only"],
+                    check=True,
+                )
+            except (subprocess.CalledProcessError, OSError) as exc:
+                logger.exception("Cluster-Tag-Vorschläge konnten nicht aktualisiert werden: %s", exc)
 
     def _apply_newer_tag_approvals(self) -> None:
-        """Übernimmt manuell freigegebene Tags aus neueren Vorschlagsdateien.
+        """Übernimmt manuell freigegebene Tags aus Cluster-Vorschlagsdateien.
 
         Eine Datei wird nur angewendet, wenn ihr Änderungszeitpunkt neuer als
-        der letzte Vorschlags- oder Anwendungslauf der Klasse in SQLite ist.
+        der letzte Vorschlags- oder Anwendungslauf des Clusters in SQLite ist.
         Damit verarbeitet der Watchdog Nutzeränderungen genau einmal und
         überschreibt keine unveränderten finalen Tags erneut.
 
         Returns:
             None.
         """
-        class_paths = load_class_paths(
-            self.crawler.config.config_dir / "classifier_paths.yaml"
-        )
-        for class_name, class_dir in class_paths.items():
-            suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
+        clusters_path = self.crawler.config.data_dir / "cache" / "email_class_clusters.json"
+        if not clusters_path.is_file():
+            return
+        cluster_payload = json.loads(clusters_path.read_text(encoding="utf-8"))
+        for cluster in cluster_payload.get("clusters", []):
+            cluster_name = str(cluster.get("name", "Divers"))
+            cluster_classes = [str(item) for item in cluster.get("classes", [])]
+            suggestions_path = cluster_tags_suggestions_path(cluster_name, clusters_path.parent)
             if not suggestions_path.is_file():
                 continue
-            suggestion_run = self._tag_store.get_suggestion_run(class_name)
+            suggestion_run = self._tag_store.get_cluster_suggestion_run(cluster_name)
             last_database_update = float(
                 suggestion_run.get("updated_at", 0.0) if suggestion_run else 0.0
             )
@@ -1464,21 +1482,20 @@ class Watcher:
             task = WatchdogTask(
                 task_type="email_tags_apply",
                 path=str(suggestions_path),
-                label=f"Freigegebene Tags übernehmen ({class_name})",
+                label=f"Freigegebene Cluster-Tags übernehmen ({cluster_name})",
                 enqueued_at=time.time(),
             )
             try:
                 self.runtime_state.begin_task(task)
-                result = apply_approved_tags_for_class(
-                    class_name,
-                    class_dir,
+                result = apply_approved_tags_for_cluster(
+                    cluster_name,
+                    cluster_classes,
+                    suggestions_path,
                     self._tag_store,
                 )
-                if result.get("status") == "skipped_no_approvals":
-                    self._tag_store.mark_class_reviewed(class_name)
                 logger.info(
-                    "Watchdog-Übernahme der Tags für '%s': %s",
-                    class_name,
+                    "Watchdog-Übernahme der Cluster-Tags für '%s': %s",
+                    cluster_name,
                     result.get("status"),
                 )
             except (OSError, ValueError, sqlite3.Error) as exc:

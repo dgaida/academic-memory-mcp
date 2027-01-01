@@ -32,8 +32,11 @@ from mcp_university.gui.dashboard_services import (
     set_task_completed,
 )
 from mcp_university.metadata.tag_store import EmailTagStore
-from mcp_university.utils.email_tagger import default_email_tags_db_path
-from mcp_university.utils.email_tagger import clean_tag_display
+from mcp_university.utils.email_tagger import (
+    clean_tag_display,
+    cluster_tags_suggestions_path,
+    default_email_tags_db_path,
+)
 from mcp_university.utils.email_search import EmailSearchEngine
 from mcp_university.utils.outlook import create_outlook_draft, is_outlook_open
 try:
@@ -124,7 +127,6 @@ class AcademicMemoryDashboard:
         self.email_search_process: Optional[subprocess.Popen[Any]] = None
         self.mails_tab: Any = None
         self.persist_tags_tab: Any = None
-        self.persist_class_select: Any = None
         self.persist_tags_container: Any = None
         self.persist_temp_tags_container: Any = None
 
@@ -824,7 +826,7 @@ class AcademicMemoryDashboard:
                                 self.appointment_container = ui.column().classes("w-1/2")
                                 self.task_container = ui.column().classes("w-1/2")
                         with ui.tab_panel(self.persist_tags_tab):
-                            self._build_persist_tags_tab(cluster["classes"], initial_class)
+                            self._build_persist_tags_tab(cluster_name)
                         if self.grading_tab is not None:
                             with ui.tab_panel(self.grading_tab):
                                 self.grading_app = EmailClassApp()
@@ -883,10 +885,6 @@ class AcademicMemoryDashboard:
         """
         self.selected_class = email_class
         self.selected_tags.clear()
-        if self.persist_class_select is not None:
-            self.persist_class_select.value = email_class or None
-            self.persist_class_select.update()
-            self._render_persist_tags(email_class)
         if self.grading_tab is not None:
             thesis_classes = set(get_thesis_class_paths(self.class_paths))
             self.grading_tab.set_visibility(not email_class or email_class in thesis_classes)
@@ -908,51 +906,32 @@ class AcademicMemoryDashboard:
                 )
         self.refresh_cluster_content()
 
-    def _build_persist_tags_tab(self, email_classes: list[str], initial_class: str) -> None:
-        """Baut die Ansicht zum direkten Persistieren vorgeschlagener Tags.
+    def _build_persist_tags_tab(self, cluster_name: str) -> None:
+        """Baut die Ansicht zum Freigeben der Tags des gesamten Clusters.
 
         Args:
-            email_classes: E-Mail-Klassen des aktuell geöffneten Clusters.
-            initial_class: Beim Öffnen bereits ausgewählte E-Mail-Klasse.
+            cluster_name: Name des aktuell geöffneten Clusters.
 
         Returns:
             None.
         """
         with ui.column().classes("w-full gap-4"):
-            self.persist_class_select = ui.select(
-                email_classes,
-                value=initial_class or None,
-                label="E-Mail-Klasse",
-                clearable=True,
-                on_change=self._persist_class_changed,
-            ).props("outlined dense").classes("w-full max-w-xl")
+            ui.label(f"Cluster-Tags: {cluster_name}").classes("text-lg font-bold")
             with ui.row().classes("w-full items-start gap-6 no-wrap"):
                 self.persist_tags_container = ui.column().classes("w-1/2 gap-1")
                 self.persist_temp_tags_container = ui.column().classes("w-1/2 gap-1")
-        self._render_persist_tags(initial_class)
+        self._render_persist_tags(cluster_name)
 
-    def _persist_class_changed(self, event: Any) -> None:
-        """Lädt die Tag-Vorschläge der im Dropdown gewählten Klasse.
-
-        Args:
-            event: NiceGUI-Auswahlereignis.
-
-        Returns:
-            None.
-        """
-        selected_class = str(event.value or "")
-        self._render_persist_tags(selected_class)
-
-    def _tag_suggestions_path(self, email_class: str) -> Path:
-        """Ermittelt die Vorschlagsdatei einer E-Mail-Klasse.
+    def _tag_suggestions_path(self, cluster_name: str) -> Path:
+        """Ermittelt die Vorschlagsdatei eines E-Mail-Clusters.
 
         Args:
-            email_class: Name der E-Mail-Klasse.
+            cluster_name: Name des E-Mail-Clusters.
 
         Returns:
             Path: Pfad zur ``.tags_suggestions.md``.
         """
-        return Path(self.class_paths[email_class]) / ".tags_suggestions.md"
+        return cluster_tags_suggestions_path(cluster_name, self.config.data_dir / "cache")
 
     @staticmethod
     def _read_persistable_tags(suggestions_path: Path) -> tuple[list[tuple[str, bool]], list[tuple[str, int]]]:
@@ -970,7 +949,7 @@ class AcademicMemoryDashboard:
         temporary_tags: list[tuple[str, int]] = []
         section = ""
         checkbox_pattern = re.compile(r"^\s*- \[([ xX])\]\s+(.+?)\s*$")
-        table_pattern = re.compile(r"^\|\s*(.*?)\s*\|\s*(\d+)\s*\|\s*$")
+        table_pattern = re.compile(r"^\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(\d+)\s*\|\s*$")
         try:
             lines = suggestions_path.read_text(encoding="utf-8").splitlines()
         except OSError:
@@ -980,7 +959,7 @@ class AcademicMemoryDashboard:
             if line.startswith("## "):
                 heading = line[3:].casefold()
                 section = "final" if "vorgeschlagene finale tags" in heading else (
-                    "temporary" if "häufigkeit der ursprünglichen temporären tags" in heading else ""
+                    "temporary" if "häufigkeit der klassen-tags" in heading else ""
                 )
                 continue
             if section == "final":
@@ -992,14 +971,17 @@ class AcademicMemoryDashboard:
             elif section == "temporary":
                 match = table_pattern.match(line)
                 if match and match.group(1).casefold() != "tag":
-                    temporary_tags.append((match.group(1), int(match.group(2))))
+                    if match.group(1).casefold() not in {"klasse", "---"}:
+                        temporary_tags.append(
+                            (f"{match.group(1)} :: {match.group(2)}", int(match.group(3)))
+                        )
         return final_tags, sorted(temporary_tags, key=lambda item: (-item[1], item[0].casefold()))[:10]
 
-    def _render_persist_tags(self, email_class: str) -> None:
+    def _render_persist_tags(self, cluster_name: str) -> None:
         """Zeigt finale Tags und die zehn häufigsten temporären Tags an.
 
         Args:
-            email_class: Ausgewählte E-Mail-Klasse.
+            cluster_name: Ausgewählter E-Mail-Cluster.
 
         Returns:
             None.
@@ -1008,11 +990,11 @@ class AcademicMemoryDashboard:
             return
         self.persist_tags_container.clear()
         self.persist_temp_tags_container.clear()
-        if not email_class or email_class not in self.class_paths:
+        if not cluster_name:
             with self.persist_tags_container:
-                ui.label("Bitte eine E-Mail-Klasse auswählen.").classes("text-slate-500")
+                ui.label("Kein E-Mail-Cluster ausgewählt.").classes("text-slate-500")
             return
-        final_tags, temporary_tags = self._read_persistable_tags(self._tag_suggestions_path(email_class))
+        final_tags, temporary_tags = self._read_persistable_tags(self._tag_suggestions_path(cluster_name))
         with self.persist_tags_container:
             ui.label("Vorgeschlagene finale Tags").classes("font-bold")
             if final_tags:
@@ -1020,32 +1002,32 @@ class AcademicMemoryDashboard:
                     ui.checkbox(
                         tag,
                         value=checked,
-                        on_change=lambda event, selected_tag=tag, selected_class=email_class: self._persist_tag(
-                            selected_class, selected_tag, bool(event.value)
+                        on_change=lambda event, selected_tag=tag, selected_cluster=cluster_name: self._persist_tag(
+                            selected_cluster, selected_tag, bool(event.value)
                         ),
                     )
             else:
                 ui.label("Keine Vorschlagsdatei oder keine finalen Tags gefunden.").classes("text-slate-500")
         with self.persist_temp_tags_container:
-            ui.label("Top 10 der ursprünglichen temporären Tags").classes("font-bold")
+            ui.label("Top 10 der Klassen-Tags").classes("font-bold")
             if temporary_tags:
                 for tag, count in temporary_tags:
                     ui.label(f"{tag} ({count}×)").classes("text-sm")
             else:
                 ui.label("Keine temporären Tags gefunden.").classes("text-slate-500")
 
-    def _persist_tag(self, email_class: str, tag: str, selected: bool) -> None:
+    def _persist_tag(self, cluster_name: str, tag: str, selected: bool) -> None:
         """Speichert den Checkbox-Status direkt in der Vorschlagsdatei.
 
         Args:
-            email_class: Betroffene E-Mail-Klasse.
+            cluster_name: Betroffener E-Mail-Cluster.
             tag: Zu persistierendes Tag.
             selected: Neuer Checkbox-Status.
 
         Returns:
             None.
         """
-        suggestions_path = self._tag_suggestions_path(email_class)
+        suggestions_path = self._tag_suggestions_path(cluster_name)
         try:
             lines = suggestions_path.read_text(encoding="utf-8").splitlines(keepends=True)
             section = ""
@@ -1061,12 +1043,12 @@ class AcademicMemoryDashboard:
                 marker = "x" if selected else " "
                 lines[index] = f"{match.group(1)}{marker}{match.group(3)}{match.group(4)}{match.group(5) or ''}"
                 suggestions_path.write_text("".join(lines), encoding="utf-8")
-                logger.info("Tag '%s' für Klasse '%s' direkt in %s gespeichert.", tag, email_class, suggestions_path)
+                logger.info("Tag '%s' für Cluster '%s' direkt in %s gespeichert.", tag, cluster_name, suggestions_path)
                 ui.notify(f"Tag „{tag}“ wurde {'freigegeben' if selected else 'zurückgenommen'}.", type="positive")
                 return
             raise ValueError(f"Tag nicht in Vorschlagsdatei gefunden: {tag}")
         except (OSError, ValueError) as error:
-            logger.exception("Tag '%s' für Klasse '%s' konnte nicht gespeichert werden.", tag, email_class)
+            logger.exception("Tag '%s' für Cluster '%s' konnte nicht gespeichert werden.", tag, cluster_name)
             ui.notify(f"Tag konnte nicht gespeichert werden: {error}", type="negative")
             return
 

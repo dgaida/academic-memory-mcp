@@ -91,20 +91,23 @@ email classes from `config/classifier_paths.yaml`:
 2. For each email, the local LLM proposes three German tags that are stored  
    **temporarily** in `data/metadata/email_tags.db`.  
 3. After processing a class, duplicates are merged and counted. The local LLM  
-   then consolidates the list into 20 more general final tags (tags occurring
-   at least 30 times are always preserved) and returns an equivalence list
-   `New Tag -> [old tags]`.  
-4. Suggestions, equivalence mappings, and raw counts are written to  
-   `<class-folder>/.tags_suggestions.md`. Writes to this file do not
-   re-trigger the Watchdog.  
-   An existing file is updated again only after its modification time is more
-   than two weeks old. Tags already approved with `[x]` are never overwritten
-   or renamed during regeneration. The LLM receives the complete existing tag
-   set, the locked approved tags, and every current temporary tag with its
-   frequency. Unchecked tags may be changed; a new tag may only be added when
-   a genuinely important newly detected topic requires it.  
-5. After reviewing and approving tags (`- [x] ...`), run the second script to  
-   overwrite temporary tags in SQLite with the mapped, deduplicated final tags:
+   consolidates the list into class tags and returns an equivalence list
+   `Class tag -> [temporary tags]`.  
+4. Class suggestions, equivalence mappings, and raw counts are written without  
+   checkboxes to `<class-folder>/.tags_suggestions.md`. Users do not approve
+   these files directly. If a file is older than two weeks, the LLM may freely
+   change all class tags when regenerating it.  
+5. The LLM then combines every class tag in a cluster, including its frequency,  
+   into 20 tags suitable for the complete cluster. The reviewable file is
+   `<cluster-slug>.tags_suggestions.md` under `data/cache/` and contains the
+   mapping `Cluster tag -> Class :: Class tag`.  
+6. Changing a class file refreshes its cluster. If cluster membership changes,  
+   the cluster taxonomy is rebuilt completely. Otherwise, cluster tags approved
+   with `[x]` and their mappings remain unchanged; unchecked suggestions may be
+   changed, and the LLM may add at most one genuinely necessary new tag.  
+7. After reviewing and approving the cluster tags, the second script replaces  
+   temporary SQLite tags through both mapping levels with deduplicated final
+   cluster tags:
 
 ```bash
 python scripts/apply_email_tags.py

@@ -96,22 +96,24 @@ konfigurierten E-Mailklassen aus `config/classifier_paths.yaml` auf:
 2. Für jede Mail schlägt das lokale LLM drei deutsche Schlagwörter vor, die  
    **temporär** in `data/metadata/email_tags.db` gespeichert werden.  
 3. Nach Durchlauf einer Klasse werden Duplikate zusammengeführt und gezählt.  
-   Das lokale LLM konsolidiert die Liste anschließend auf 20 allgemeinere
-   finale Tags (Tags mit mindestens 30 Nennungen bleiben zwingend erhalten)
-   und liefert eine Äquivalenzliste `Neues Tag -> [alte Tags]`.  
-4. Vorschläge, Äquivalenzliste und Rohhäufigkeiten werden in  
-   `<Klassenordner>/.tags_suggestions.md` gespeichert. Änderungen an dieser
-   Datei lösen keinen erneuten Watchdog-Lauf aus.  
-   Eine vorhandene Datei wird erst wieder aktualisiert, wenn ihr
-   Änderungszeitpunkt mehr als zwei Wochen zurückliegt. Bereits mit `[x]`
-   bestätigte Tags werden bei einer Neugenerierung jedoch niemals überschrieben
-   oder umbenannt. Das LLM erhält den vollständigen bisherigen Tag-Bestand, die
-   gesperrten Tags und alle aktuellen temporären Tags samt Häufigkeit. Nicht
-   angehakte Tags dürfen angepasst werden; ein neues Tag darf nur bei einem
-   wirklich wichtigen, neu erkannten Thema ergänzt werden.  
-5. Nach Prüfung und Freigabe (`- [x] ...`) durch den Nutzer überschreibt das  
-   zweite Skript die temporären Tags in SQLite mit den gemappten,
-   deduplizierten finalen Tags:
+   Das lokale LLM konsolidiert die Liste auf Klassen-Tags und liefert eine
+   Äquivalenzliste `Klassen-Tag -> [temporäre Tags]`.  
+4. Klassen-Vorschläge, Äquivalenzliste und Rohhäufigkeiten werden ohne  
+   Checkboxen in `<Klassenordner>/.tags_suggestions.md` gespeichert. Sie sind
+   nicht direkt durch Nutzer freigebbar. Ist die Datei älter als zwei Wochen,
+   darf das LLM bei ihrer Neuerzeugung alle Klassen-Tags frei verändern.  
+5. Anschließend führt das LLM alle Klassen-Tags eines Clusters samt Häufigkeit  
+   zu 20 clusterweit passenden Tags zusammen. Die freigebbare Datei liegt als
+   `<cluster-slug>.tags_suggestions.md` unter `data/cache/` und enthält das
+   Mapping `Cluster-Tag -> Klasse :: Klassen-Tag`.  
+6. Ändert sich eine Klassen-Datei, wird das zugehörige Cluster aktualisiert.  
+   Bei geänderter Cluster-Zusammensetzung wird die Cluster-Taxonomie vollständig
+   erneuert. Sonst bleiben mit `[x]` bestätigte Cluster-Tags samt Zuordnung
+   unverändert; nicht bestätigte Vorschläge dürfen geändert werden und das LLM
+   darf höchstens einen wirklich notwendigen neuen Tag ergänzen.  
+7. Nach Prüfung und Freigabe der Cluster-Tags überschreibt das zweite Skript  
+   die temporären Tags in SQLite über beide Mapping-Ebenen mit den
+   deduplizierten finalen Cluster-Tags:
 
 ```bash
 python scripts/apply_email_tags.py

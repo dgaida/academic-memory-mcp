@@ -50,11 +50,10 @@ Explorer-artige Baumansicht, klassenspezifische Termine und Aufgaben sowie eine 
 über E-Mails und Pfade. Aufgaben werden beim Abhaken direkt in der jeweiligen
 `.todos_overview.md` aktualisiert. Die Clusterdefinition wird unverändert aus
 `data/cache/email_class_clusters.json` übernommen; Cluster werden nicht zusammengeführt.
-Der Tab **Tags persistieren** bietet pro Cluster ein Dropdown für die E-Mail-Klasse. Die
-finalen Tags aus `.tags_suggestions.md` werden als Checkboxen angezeigt; Änderungen werden
-sofort in derselben Datei gespeichert. Zusätzlich zeigt der Tab die zehn häufigsten
-ursprünglichen temporären Tags aus der Vorschlagsdatei. Die Auswahl der Klasse bleibt mit
-der Klassenleiste links synchron.
+Der Tab **Tags persistieren** zeigt ohne Klassen-Dropdown die 20 Vorschläge des gesamten
+Clusters aus `data/cache/<cluster-slug>.tags_suggestions.md`. Diese Cluster-Tags sind als
+Checkboxen freigebbar; Änderungen werden sofort in derselben Datei gespeichert. Zusätzlich
+zeigt der Tab die zehn häufigsten Klassen-Tags samt Herkunftsklasse.
 Ein Klick auf einen häufigen Tag öffnet den Cluster, in dem dieser Tag am häufigsten
 vorkommt. Dateien und Ordner in der Baumansicht lassen sich per Doppelklick mit dem unter
 Windows registrierten Standardprogramm öffnen.
@@ -82,15 +81,24 @@ Die separate Legacy-Anwendung bündelt fünf sichtbare Arbeitsbereiche:
 Die Ansicht **Wochen-Termine & Steckbrief** bleibt funktional erhalten, wird jedoch über einen
 Termin in der Arbeitszentrale geöffnet und nicht mehr als eigener Legacy-Tab angezeigt.
 
-Vom Nutzer in `.tags_suggestions.md` mit `[x]` freigegebene Tags übernimmt der Watchdog
-automatisch in die Tag-Datenbank, sobald die Markdown-Datei neuer als der letzte gespeicherte
-Bearbeitungsstand dieser Klasse ist.
+Vom Nutzer in der Cluster-`.tags_suggestions.md` mit `[x]` freigegebene Tags übernimmt der
+Watchdog automatisch in die Tag-Datenbank, sobald die Cache-Datei neuer als der letzte
+gespeicherte Bearbeitungsstand dieses Clusters ist. Klassen-Dateien enthalten keine
+Checkboxen und dienen ausschließlich als Eingabe für die Cluster-Konsolidierung.
 
 Bei einer Neuerzeugung von `data/cache/email_class_clusters.json` liest
 `scripts/cluster_email_classes.py` zusätzlich den Steckbrief des Tool-Owners aus dem
 konfigurierten `profiles_dir`. Darin dokumentierte Funktionen wie Prüfungsausschussvorsitz oder
 Dekan fließen als Rollenkontext in das lokale Clustering ein und begünstigen passende fachliche
 Cluster, ohne Klassen automatisch zusammenzuführen.
+
+Die dabei verwendeten Kurzbeschreibungen der einzelnen E-Mail-Klassen werden separat in
+`data/cache/email_class_descriptions.json` gespeichert. Das Skript verwendet diesen Cache für
+weitere Clusterläufe unverändert. Es erstellt ihn erst neu, wenn er mindestens 60 Tage alt ist
+oder sich die in `config/classifier_paths.yaml` konfigurierte Klassenmenge geändert hat. Mit der
+lokalen Datei `cluster_email_classes.bat` lässt sich die Clusterbildung durch das konfigurierte
+Ollama-LLM direkt starten. Die Option `--summary-cache` erlaubt bei Bedarf einen abweichenden
+Cache-Pfad.
 
 Damit deckt die NiceGUI-Oberfläche die frühere Schnell- und Klassensuche ab und ergänzt sie um Personen-, Termin-, Recherche- und Bewertungsfunktionen.
 

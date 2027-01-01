@@ -118,6 +118,31 @@ class EmailTagStore:
                 """
             )
             cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS cluster_tag_equivalence (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    cluster_name TEXT NOT NULL,
+                    email_class TEXT NOT NULL,
+                    class_tag TEXT NOT NULL,
+                    class_tag_normalized TEXT NOT NULL,
+                    cluster_tag TEXT NOT NULL,
+                    updated_at REAL NOT NULL,
+                    UNIQUE(cluster_name, email_class, class_tag_normalized)
+                )
+                """
+            )
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS cluster_tag_suggestion_runs (
+                    cluster_name TEXT PRIMARY KEY,
+                    composition_hash TEXT NOT NULL,
+                    suggestions_path TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'suggested',
+                    updated_at REAL NOT NULL
+                )
+                """
+            )
+            cursor.execute(
                 "CREATE INDEX IF NOT EXISTS idx_tagged_emails_class_status ON tagged_emails(email_class, tag_status)"
             )
             cursor.execute(
@@ -125,6 +150,9 @@ class EmailTagStore:
             )
             cursor.execute(
                 "CREATE INDEX IF NOT EXISTS idx_tag_equivalence_class ON tag_equivalence(email_class)"
+            )
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_cluster_tag_equivalence ON cluster_tag_equivalence(cluster_name, email_class)"
             )
             connection.commit()
 
@@ -409,6 +437,122 @@ class EmailTagStore:
                 (email_class,),
             ).fetchall()
             return {row["old_tag_normalized"]: row["new_tag"] for row in rows}
+
+    def save_cluster_tag_equivalence(
+        self,
+        cluster_name: str,
+        equivalence_map: dict[str, list[tuple[str, str]]],
+    ) -> None:
+        """Speichert das Mapping von Klassen-Tags auf Tags eines Clusters.
+
+        Args:
+            cluster_name: Anzeigename des Clusters.
+            equivalence_map: Zuordnung ``cluster_tag -> [(klasse, klassen_tag)]``.
+
+        Returns:
+            None.
+        """
+        now = time.time()
+        with self._get_connection() as connection:
+            connection.execute(
+                "DELETE FROM cluster_tag_equivalence WHERE cluster_name = ?",
+                (cluster_name,),
+            )
+            for cluster_tag, class_tags in equivalence_map.items():
+                for email_class, class_tag in class_tags:
+                    connection.execute(
+                        """
+                        INSERT INTO cluster_tag_equivalence (
+                            cluster_name, email_class, class_tag, class_tag_normalized,
+                            cluster_tag, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            cluster_name,
+                            email_class,
+                            class_tag,
+                            normalize_tag_key(class_tag),
+                            cluster_tag,
+                            now,
+                        ),
+                    )
+            connection.commit()
+
+    def get_cluster_tag_equivalence_inverted(
+        self,
+        cluster_name: str,
+    ) -> dict[tuple[str, str], str]:
+        """Liest das Klassen-Tag-Mapping eines Clusters invertiert.
+
+        Args:
+            cluster_name: Anzeigename des Clusters.
+
+        Returns:
+            Zuordnung ``(klasse, normalisiertes_klassen_tag) -> cluster_tag``.
+        """
+        with self._get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT email_class, class_tag_normalized, cluster_tag
+                FROM cluster_tag_equivalence
+                WHERE cluster_name = ?
+                """,
+                (cluster_name,),
+            ).fetchall()
+            return {
+                (row["email_class"], row["class_tag_normalized"]): row["cluster_tag"]
+                for row in rows
+            }
+
+    def record_cluster_suggestion_run(
+        self,
+        cluster_name: str,
+        composition_hash: str,
+        suggestions_path: str,
+        status: str = "suggested",
+    ) -> None:
+        """Speichert Zustand und Zusammensetzung eines Cluster-Tag-Laufs.
+
+        Args:
+            cluster_name: Anzeigename des Clusters.
+            composition_hash: Stabiler Hash der sortierten Klassenliste.
+            suggestions_path: Pfad zur Cluster-Vorschlagsdatei.
+            status: Aktueller Laufstatus.
+
+        Returns:
+            None.
+        """
+        with self._get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO cluster_tag_suggestion_runs (
+                    cluster_name, composition_hash, suggestions_path, status, updated_at
+                ) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(cluster_name) DO UPDATE SET
+                    composition_hash = excluded.composition_hash,
+                    suggestions_path = excluded.suggestions_path,
+                    status = excluded.status,
+                    updated_at = excluded.updated_at
+                """,
+                (cluster_name, composition_hash, suggestions_path, status, time.time()),
+            )
+            connection.commit()
+
+    def get_cluster_suggestion_run(self, cluster_name: str) -> Optional[dict[str, Any]]:
+        """Liest den letzten Vorschlagslauf eines Clusters.
+
+        Args:
+            cluster_name: Anzeigename des Clusters.
+
+        Returns:
+            Laufdaten oder ``None``.
+        """
+        with self._get_connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM cluster_tag_suggestion_runs WHERE cluster_name = ?",
+                (cluster_name,),
+            ).fetchone()
+            return dict(row) if row is not None else None
 
     def record_suggestion_run(
         self,

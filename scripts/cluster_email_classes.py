@@ -5,12 +5,15 @@ parallel zum Klassenordner liegende ``*_summary.md``-Datei ein, extrahiert darau
 Abschnitt ``Gesamtübersicht`` (oder lässt den Inhalt bei Fehlen in 1–2 Sätzen durch
 das lokale LLM zusammenfassen) und übergibt alle Kurzfassungen an das lokale LLM, um
 sie genau der gewünschten Anzahl an Clustern (Standard: 8) zuzuordnen.
+Die Kurzfassungen werden bis zu 60 Tage in ``data/cache`` wiederverwendet, solange
+sich die konfigurierte Menge der E-Mail-Klassen nicht ändert.
 """
 
 import argparse
 import json
 import logging
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -38,6 +41,7 @@ FALLBACK_OVERVIEW_KEYWORDS = (
 HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 BOLD_HEADER_PATTERN = re.compile(r"^\*\*\s*([^*\n]+?)\s*:?\s*\*\*\s*:?\s*$")
 HORIZONTAL_RULE_PATTERN = re.compile(r"^\s*(?:\*{3,}|-{3,}|_{3,})\s*$")
+CLASS_SUMMARY_CACHE_MAX_AGE = timedelta(days=60)
 
 
 def load_class_paths(config_path: Path) -> Dict[str, Path]:
@@ -388,6 +392,157 @@ def prepare_class_summaries(
         )
 
     return prepared_entries, missing_summary_classes
+
+
+def load_class_summary_cache(
+    cache_path: Path,
+    expected_classes: List[str],
+    now: Optional[datetime] = None,
+    max_age: timedelta = CLASS_SUMMARY_CACHE_MAX_AGE,
+) -> Optional[Tuple[List[Dict[str, str]], List[str]]]:
+    """Lädt einen aktuellen Kurzbeschreibungs-Cache für dieselbe Klassenmenge.
+
+    Args:
+        cache_path (Path): Pfad zur JSON-Cache-Datei.
+        expected_classes (List[str]): Aktuell konfigurierte E-Mail-Klassen.
+        now (Optional[datetime]): Prüfzeitpunkt in UTC, vor allem für Tests.
+        max_age (timedelta): Maximales Cache-Alter. Standardmäßig 60 Tage.
+
+    Returns:
+        Optional[Tuple[List[Dict[str, str]], List[str]]]: Gecachte Beschreibungen
+            und Klassen ohne Summary-Datei oder ``None`` bei ungültigem Cache.
+    """
+    if not cache_path.is_file():
+        logger.info("Noch kein Klassen-Kurzbeschreibungs-Cache vorhanden: %s", cache_path)
+        return None
+
+    current_time = now or datetime.now(timezone.utc)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=timezone.utc)
+    try:
+        cache_modified_at = datetime.fromtimestamp(
+            cache_path.stat().st_mtime,
+            tz=timezone.utc,
+        )
+        cache_age = current_time.astimezone(timezone.utc) - cache_modified_at
+        if cache_age >= max_age:
+            logger.info(
+                "Klassen-Kurzbeschreibungs-Cache ist %d Tage alt und wird neu erstellt.",
+                cache_age.days,
+            )
+            return None
+        cache_data = json.loads(cache_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, TypeError, ValueError) as error:
+        logger.warning(
+            "Klassen-Kurzbeschreibungs-Cache %s konnte nicht geladen werden: %s",
+            cache_path,
+            error,
+        )
+        return None
+
+    cached_classes = cache_data.get("class_names")
+    if not isinstance(cached_classes, list) or set(cached_classes) != set(expected_classes):
+        logger.info(
+            "Konfigurierte E-Mail-Klassen haben sich geändert; Kurzbeschreibungen "
+            "werden neu erstellt."
+        )
+        return None
+
+    summaries = cache_data.get("class_summaries")
+    missing_classes = cache_data.get("missing_summary_classes", [])
+    if not isinstance(summaries, list) or not isinstance(missing_classes, list):
+        logger.warning("Klassen-Kurzbeschreibungs-Cache hat ein ungültiges Format.")
+        return None
+
+    summary_classes = {
+        entry.get("class_name") for entry in summaries if isinstance(entry, dict)
+    }
+    cached_class_coverage = summary_classes | set(missing_classes)
+    if cached_class_coverage != set(expected_classes) or any(
+        not isinstance(entry, dict)
+        or not isinstance(entry.get("class_name"), str)
+        or not isinstance(entry.get("overview"), str)
+        for entry in summaries
+    ):
+        logger.warning("Klassen-Kurzbeschreibungs-Cache ist unvollständig oder ungültig.")
+        return None
+
+    logger.info(
+        "Verwende %d Klassen-Kurzbeschreibungen aus dem Cache %s.",
+        len(summaries),
+        cache_path,
+    )
+    return summaries, [str(class_name) for class_name in missing_classes]
+
+
+def save_class_summary_cache(
+    cache_path: Path,
+    class_names: List[str],
+    class_summaries: List[Dict[str, str]],
+    missing_summary_classes: List[str],
+) -> None:
+    """Speichert die Kurzbeschreibungen der E-Mail-Klassen als JSON-Cache.
+
+    Args:
+        cache_path (Path): Zielpfad unter ``data/cache``.
+        class_names (List[str]): Vollständige konfigurierte Klassenmenge.
+        class_summaries (List[Dict[str, str]]): Erzeugte Klassenbeschreibungen.
+        missing_summary_classes (List[str]): Klassen ohne Summary-Datei.
+
+    Returns:
+        None: Die Cache-Datei wird auf dem Dateisystem gespeichert.
+    """
+    cache_data = {
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "max_age_days": CLASS_SUMMARY_CACHE_MAX_AGE.days,
+        "class_names": sorted(class_names),
+        "class_summaries": class_summaries,
+        "missing_summary_classes": missing_summary_classes,
+    }
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_path.write_text(
+        json.dumps(cache_data, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    logger.info("Klassen-Kurzbeschreibungs-Cache gespeichert unter: %s", cache_path)
+
+
+def prepare_cached_class_summaries(
+    class_paths: Dict[str, Path],
+    llm: Optional[LLMClientWrapper],
+    cache_path: Path,
+    max_overview_chars: int = 1500,
+) -> Tuple[List[Dict[str, str]], List[str]]:
+    """Lädt aktuelle Klassenbeschreibungen oder erstellt und speichert sie neu.
+
+    Args:
+        class_paths (Dict[str, Path]): Zuordnung von Klassenname zu Ordnerpfad.
+        llm (Optional[LLMClientWrapper]): Lokales LLM für fehlende Übersichtsabschnitte.
+        cache_path (Path): Persistenter JSON-Cache unter ``data/cache``.
+        max_overview_chars (int): Maximale Zeichenanzahl je Klassenbeschreibung.
+
+    Returns:
+        Tuple[List[Dict[str, str]], List[str]]: Klassenbeschreibungen und Klassen
+            ohne verfügbare Summary-Datei.
+    """
+    class_names = list(class_paths)
+    cached_result = load_class_summary_cache(cache_path, class_names)
+    if cached_result is not None:
+        return cached_result
+
+    prepared_summaries, missing_summary_classes = prepare_class_summaries(
+        class_paths=class_paths,
+        llm=llm,
+        max_overview_chars=max_overview_chars,
+        dry_run=False,
+    )
+    save_class_summary_cache(
+        cache_path=cache_path,
+        class_names=class_names,
+        class_summaries=prepared_summaries,
+        missing_summary_classes=missing_summary_classes,
+    )
+    return prepared_summaries, missing_summary_classes
 
 
 def build_clustering_prompt(
@@ -756,6 +911,15 @@ def parse_args() -> argparse.Namespace:
         help="Maximale Zeichenanzahl pro Klassenübersicht im Clustering-Prompt (Standard: 1500).",
     )
     parser.add_argument(
+        "--summary-cache",
+        type=Path,
+        default=Path("data/cache/email_class_descriptions.json"),
+        help=(
+            "Cache für Klassen-Kurzbeschreibungen "
+            "(Standard: data/cache/email_class_descriptions.json)."
+        ),
+    )
+    parser.add_argument(
         "--output-json",
         type=Path,
         default=Path("data/cache/email_class_clusters.json"),
@@ -806,12 +970,20 @@ def main() -> None:
             base_url=base_url,
         )
 
-    prepared_summaries, missing_summary_classes = prepare_class_summaries(
-        class_paths=class_paths,
-        llm=llm_client,
-        max_overview_chars=args.max_overview_chars,
-        dry_run=args.dry_run,
-    )
+    if args.dry_run:
+        prepared_summaries, missing_summary_classes = prepare_class_summaries(
+            class_paths=class_paths,
+            llm=llm_client,
+            max_overview_chars=args.max_overview_chars,
+            dry_run=True,
+        )
+    else:
+        prepared_summaries, missing_summary_classes = prepare_cached_class_summaries(
+            class_paths=class_paths,
+            llm=llm_client,
+            cache_path=args.summary_cache,
+            max_overview_chars=args.max_overview_chars,
+        )
 
     if not prepared_summaries:
         logger.error("Keine Summary-Dateien gefunden. Clustering abgebrochen.")

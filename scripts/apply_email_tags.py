@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from pathlib import Path
 from typing import Optional
 
+from mcp_university.config import get_config
 from mcp_university.metadata.tag_store import EmailTagStore
 from mcp_university.utils.email_tagger import (
-    apply_approved_tags_for_class,
+    apply_approved_tags_for_cluster,
+    cluster_tags_suggestions_path,
     default_email_tags_db_path,
     load_class_paths,
 )
@@ -29,9 +32,8 @@ def build_argument_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         description=(
-            "Liest die vom Nutzer in .tags_suggestions.md freigegebenen Tags ([x]) "
-            "und überschreibt die temporären Tags der E-Mails in der SQLite-Datenbank "
-            "anhand der Äquivalenzliste mit den finalen Tags."
+            "Liest die vom Nutzer in den Cluster-.tags_suggestions.md freigegebenen "
+            "Tags ([x]) und ersetzt damit die temporären E-Mail-Tags."
         )
     )
     parser.add_argument(
@@ -78,27 +80,30 @@ def run_apply_approved_tags(
         Liste der Ergebnis-Dictionaries je E-Mailklasse.
     """
     class_paths = load_class_paths(paths_config)
-    if email_classes:
-        requested = {name.strip() for name in email_classes if name.strip()}
-        class_paths = {
-            name: path for name, path in class_paths.items() if name in requested
-        }
-
-    if not class_paths:
-        logger.warning("Keine passenden E-Mailklassen gefunden.")
-        return []
 
     resolved_db_path = db_path or default_email_tags_db_path()
     tag_store = EmailTagStore(resolved_db_path)
 
+    clusters_path = get_config().data_dir / "cache" / "email_class_clusters.json"
+    if not clusters_path.is_file():
+        logger.warning("Clusterdefinition nicht gefunden: %s", clusters_path)
+        return []
+    requested = {name.strip() for name in email_classes or [] if name.strip()}
+    clusters = json.loads(clusters_path.read_text(encoding="utf-8")).get("clusters", [])
     results: list[dict] = []
-    for email_class, class_dir in class_paths.items():
-        if not class_dir.is_dir():
-            logger.warning("Ordner für Klasse '%s' existiert nicht: %s", email_class, class_dir)
+    for cluster in clusters:
+        cluster_name = str(cluster.get("name", "Divers"))
+        cluster_classes = [name for name in cluster.get("classes", []) if name in class_paths]
+        if requested and not requested.intersection(cluster_classes):
             continue
-        result = apply_approved_tags_for_class(
-            email_class=email_class,
-            class_dir=class_dir,
+        suggestions_path = cluster_tags_suggestions_path(
+            cluster_name,
+            clusters_path.parent,
+        )
+        result = apply_approved_tags_for_cluster(
+            cluster_name=cluster_name,
+            email_classes=cluster_classes,
+            suggestions_path=suggestions_path,
             tag_store=tag_store,
             dry_run=dry_run,
         )

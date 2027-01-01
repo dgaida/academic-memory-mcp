@@ -1,6 +1,8 @@
 """Unit-Tests für das E-Mail-Klassen-Clustering-Skript."""
 
 import json
+import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -11,8 +13,11 @@ from scripts.cluster_email_classes import (
     format_markdown_report,
     load_owner_profile,
     load_class_paths,
+    load_class_summary_cache,
     parse_clustering_response,
+    prepare_cached_class_summaries,
     prepare_class_summaries,
+    save_class_summary_cache,
     validate_clustering,
 )
 
@@ -199,3 +204,60 @@ def test_build_parse_and_validate_clustering() -> None:
     )
     assert "# Clustering der E-Mail-Klassen" in markdown
     assert "- Booking" in markdown
+
+
+def test_class_summary_cache_is_reused_before_two_months(tmp_path: Path) -> None:
+    """Verwendet einen vollständigen, weniger als 60 Tage alten Cache unverändert."""
+    cache_path = tmp_path / "email_class_descriptions.json"
+    summaries = [{"class_name": "Lehre", "overview": "Lehrveranstaltungen."}]
+    save_class_summary_cache(cache_path, ["Lehre"], summaries, [])
+
+    loaded = load_class_summary_cache(cache_path, ["Lehre"])
+
+    assert loaded == (summaries, [])
+
+
+def test_class_summary_cache_expires_after_two_months(tmp_path: Path) -> None:
+    """Verwirft den Cache nach 60 Tagen."""
+    cache_path = tmp_path / "email_class_descriptions.json"
+    save_class_summary_cache(cache_path, ["Lehre"], [], ["Lehre"])
+    now = datetime.now(timezone.utc)
+    old_timestamp = (now - timedelta(days=60)).timestamp()
+    os.utime(cache_path, (old_timestamp, old_timestamp))
+
+    assert load_class_summary_cache(cache_path, ["Lehre"], now=now) is None
+
+
+def test_class_summary_cache_is_invalidated_for_changed_classes(tmp_path: Path) -> None:
+    """Verwirft den Cache, sobald eine konfigurierte Klasse hinzukommt oder wegfällt."""
+    cache_path = tmp_path / "email_class_descriptions.json"
+    save_class_summary_cache(cache_path, ["Lehre"], [], ["Lehre"])
+
+    assert load_class_summary_cache(cache_path, ["Lehre", "Forschung"]) is None
+
+
+def test_prepare_cached_class_summaries_avoids_repeated_llm_call(
+    tmp_path: Path,
+) -> None:
+    """Erstellt eine LLM-Kurzbeschreibung nur beim ersten Cache-Aufbau."""
+    class_folder = tmp_path / "Lehre" / "EMailArchiv"
+    class_folder.mkdir(parents=True)
+    (class_folder.parent / ".emailarchiv_summary.md").write_text(
+        "# Details\nKorrespondenz zu einer Lehrveranstaltung.",
+        encoding="utf-8",
+    )
+    cache_path = tmp_path / "cache" / "email_class_descriptions.json"
+    mock_llm = MagicMock()
+    mock_llm.chat.return_value = {
+        "message": {"content": "Korrespondenz zu einer Lehrveranstaltung."}
+    }
+
+    first_result = prepare_cached_class_summaries(
+        {"Lehre": class_folder}, mock_llm, cache_path
+    )
+    second_result = prepare_cached_class_summaries(
+        {"Lehre": class_folder}, mock_llm, cache_path
+    )
+
+    assert first_result == second_result
+    assert mock_llm.chat.call_count == 1

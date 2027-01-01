@@ -1,5 +1,6 @@
 """Tests für Interaktionen der Academic-Memory-Arbeitszentrale."""
 
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -164,3 +165,14 @@ def test_free_recipient_validation_accepts_email_but_rejects_plain_text() -> Non
     assert AcademicMemoryDashboard.validate_recipient_values(["keine Adresse"]) == (
         "Ungültige E-Mail-Adresse: keine Adresse"
     )
+
+
+def test_dashboard_uses_cluster_tag_file_from_cache(tmp_path: Path) -> None:
+    """Ermittelt die Cluster-Vorschlagsdatei ohne Klassen-Dropdown im Cache."""
+    dashboard = AcademicMemoryDashboard.__new__(AcademicMemoryDashboard)
+    dashboard.config = MagicMock(data_dir=tmp_path)
+
+    suggestions_path = dashboard._tag_suggestions_path("Lehre & Curriculum")
+
+    assert suggestions_path.parent == tmp_path / "cache"
+    assert suggestions_path.name.endswith(".tags_suggestions.md")

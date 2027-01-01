@@ -14,11 +14,18 @@ from mcp_university.metadata.tag_store import EmailTagStore
 from mcp_university.utils.email_tagger import (
     TAGS_SUGGESTIONS_FILENAME,
     apply_approved_tags_for_class,
+    apply_approved_tags_for_cluster,
+    cluster_composition_hash,
+    cluster_tags_suggestions_path,
     consolidate_tags_with_llm,
     count_and_deduplicate_tags,
     generate_tag_suggestions_for_class,
+    generate_cluster_tag_suggestions,
+    parse_class_tag_suggestions,
     parse_tags_suggestions_markdown,
     parse_tags_suggestions_state,
+    remove_class_tag_checkboxes,
+    suggest_tags_for_email,
     write_tags_suggestions_markdown,
 )
 
@@ -157,6 +164,139 @@ def test_suggestions_state_preserves_checked_tags_and_equivalence(tmp_path: Path
     assert equivalence_map["Bestätigt"] == ["Alt bestätigt"]
 
 
+def test_class_suggestions_are_not_reviewable(tmp_path: Path) -> None:
+    """Schreibt Klassen-Vorschläge ohne Nutzer-Checkboxen und liest sie wieder ein."""
+    suggestions_path = write_tags_suggestions_markdown(
+        class_dir=tmp_path,
+        email_class="BA_CPS",
+        final_tags=["Prüfung"],
+        equivalence_map={"Prüfung": ["Klausur"]},
+        tag_counts=[("Klausur", 4)],
+        mail_count=2,
+        reviewable=False,
+    )
+
+    class_tags, equivalence, counts = parse_class_tag_suggestions(suggestions_path)
+
+    assert "- [ ]" not in suggestions_path.read_text(encoding="utf-8")
+    assert class_tags == ["Prüfung"]
+    assert equivalence == {"Prüfung": ["Klausur"]}
+    assert counts == [("Klausur", 4)]
+
+
+def test_existing_class_suggestion_checkboxes_are_migrated(tmp_path: Path) -> None:
+    """Entfernt Checkboxen aus bestehenden Klassen-Dateien, nicht aus anderen Abschnitten."""
+    suggestions_path = tmp_path / TAGS_SUGGESTIONS_FILENAME
+    suggestions_path.write_text(
+        "## Vorgeschlagene finale Tags\n\n- [x] Prüfung\n- [ ] Termin\n\n"
+        "## Andere Liste\n\n- [x] Beibehalten\n",
+        encoding="utf-8",
+    )
+
+    changed = remove_class_tag_checkboxes(suggestions_path)
+
+    content = suggestions_path.read_text(encoding="utf-8")
+    assert changed is True
+    assert "- Prüfung" in content
+    assert "- Termin" in content
+    assert "- [x] Beibehalten" in content
+
+
+def test_cluster_suggestions_map_class_tags_and_reset_on_composition_change(tmp_path: Path) -> None:
+    """Erzeugt Cluster-Mapping und verwirft Sperren bei geänderter Zusammensetzung."""
+    class_a = tmp_path / "A"
+    class_b = tmp_path / "B"
+    write_tags_suggestions_markdown(
+        class_a,
+        "A",
+        ["Prüfung"],
+        {"Prüfung": ["Klausur"]},
+        [("Klausur", 5)],
+        2,
+        reviewable=False,
+    )
+    write_tags_suggestions_markdown(
+        class_b,
+        "B",
+        ["Termin"],
+        {"Termin": ["Sprechstunde"]},
+        [("Sprechstunde", 3)],
+        2,
+        reviewable=False,
+    )
+    store = EmailTagStore(tmp_path / "tags.db")
+    first_llm = _DummyLLM([
+        json.dumps(
+            {
+                "final_tags": ["Studienorganisation"],
+                "equivalence": {"Studienorganisation": ["A :: Prüfung"]},
+            }
+        )
+    ])
+
+    result = generate_cluster_tag_suggestions(
+        "Lehre",
+        ["A"],
+        {"A": class_a, "B": class_b},
+        first_llm,  # type: ignore[arg-type]
+        store,
+        cache_dir=tmp_path / "cache",
+    )
+    path = Path(result["suggestions_path"])
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "- [ ] Studienorganisation", "- [x] Studienorganisation"
+        ),
+        encoding="utf-8",
+    )
+    second_llm = _DummyLLM([
+        json.dumps(
+            {
+                "final_tags": ["Kommunikation"],
+                "equivalence": {
+                    "Kommunikation": ["A :: Prüfung", "B :: Termin"],
+                },
+            }
+        )
+    ])
+
+    generate_cluster_tag_suggestions(
+        "Lehre",
+        ["A", "B"],
+        {"A": class_a, "B": class_b},
+        second_llm,  # type: ignore[arg-type]
+        store,
+        cache_dir=tmp_path / "cache",
+    )
+
+    content = path.read_text(encoding="utf-8")
+    assert "- [ ] Kommunikation" in content
+    assert "- [x] Studienorganisation" not in content
+    assert "A :: Prüfung" in content
+    assert "B :: Termin" in content
+    assert store.get_cluster_suggestion_run("Lehre")["composition_hash"] == cluster_composition_hash(["A", "B"])
+
+
+def test_apply_cluster_tags_replaces_temporary_tags(tmp_path: Path) -> None:
+    """Wendet bestätigte Cluster-Tags über beide Mapping-Ebenen an."""
+    store = EmailTagStore(tmp_path / "tags.db")
+    store.save_temporary_tags("mail", "mail.eml", "A", ["Klausur"])
+    store.save_tag_equivalence("A", {"Prüfung": ["Klausur"]})
+    store.save_cluster_tag_equivalence("Lehre", {"Studium": [("A", "Prüfung")]})
+    suggestions_path = cluster_tags_suggestions_path("Lehre", tmp_path)
+    suggestions_path.write_text(
+        "# Cluster-Tags\n\n## Vorgeschlagene finale Tags\n\n- [x] Studium\n",
+        encoding="utf-8",
+    )
+
+    result = apply_approved_tags_for_cluster(
+        "Lehre", ["A"], suggestions_path, store
+    )
+
+    assert result["emails_updated"] == 1
+    assert store.get_email_tags("mail")["tags"] == ["Studium"]
+
+
 def test_consolidate_prompt_contains_existing_and_temporary_tag_state() -> None:
     """Übermittelt dem LLM Bestand, Sperren und alle temporären Häufigkeiten."""
     llm = _DummyLLM([json.dumps({"final_tags": ["Bestätigt"], "equivalence": {}})])
@@ -174,6 +314,21 @@ def test_consolidate_prompt_contains_existing_and_temporary_tag_state() -> None:
     assert "Unveränderlich bestätigte Tags" in prompt
     assert "Neue Mail (7x)" in prompt
     assert "Anderes Thema (2x)" in prompt
+    assert "niemals zwei Wörter direkt hintereinander" in prompt
+
+
+def test_email_tag_prompt_requires_separators_for_two_words() -> None:
+    """Übermittelt die Trennzeichenregel an das LLM für Mail-Tags."""
+    llm = _DummyLLM([json.dumps(["Studien-Organisation"])])
+
+    suggest_tags_for_email(
+        subject="Test",
+        body="Inhalt",
+        llm_client=llm,  # type: ignore[arg-type]
+    )
+
+    assert "Leerzeichen" in llm.calls[0]["system_prompt"]
+    assert "Schrägstrich" in llm.calls[0]["system_prompt"]
 
 
 def test_end_to_end_generate_and_apply_overwrites_temp_tags_with_dedup(tmp_path: Path) -> None:
@@ -239,11 +394,8 @@ def test_end_to_end_generate_and_apply_overwrites_temp_tags_with_dedup(tmp_path:
     suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
     assert suggestions_path.exists()
 
-    # Nutzer gibt beide vorgeschlagenen finalen Tags frei
     suggestions_text = suggestions_path.read_text(encoding="utf-8")
-    suggestions_text = suggestions_text.replace("- [ ] Abwesenheit", "- [x] Abwesenheit")
-    suggestions_text = suggestions_text.replace("- [ ] Prüfung", "- [x] Prüfung")
-    suggestions_path.write_text(suggestions_text, encoding="utf-8")
+    assert "- [ ]" not in suggestions_text
 
     apply_result = apply_approved_tags_for_class(
         email_class="PAV_Divers",
@@ -251,14 +403,8 @@ def test_end_to_end_generate_and_apply_overwrites_temp_tags_with_dedup(tmp_path:
         tag_store=store,
     )
 
-    assert apply_result["status"] == "applied"
-    assert apply_result["emails_updated"] == 1
-    assert store.get_emails_with_temporary_tags("PAV_Divers") == []
-
-    final_entries = store.get_emails_for_class("PAV_Divers", only_final=True)
-    assert len(final_entries) == 1
-    # "Attest" und "Krankmeldung" wurden beide auf "Abwesenheit" gemappt -> nur 2 Tags!
-    assert final_entries[0]["tags"] == ["Abwesenheit", "Prüfung"]
+    assert apply_result["status"] == "skipped_no_approvals"
+    assert store.get_emails_with_temporary_tags("PAV_Divers")
 
 
 def test_generate_tag_suggestions_skips_file_not_older_than_two_weeks(tmp_path: Path) -> None:
@@ -346,45 +492,55 @@ def test_watcher_invokes_tag_emails_script(tmp_path: Path) -> None:
     with patch("mcp_university.crawler.watcher.subprocess.run") as mock_run:
         watcher._process_pending_tag_suggestions()
 
-    mock_run.assert_called_once()
-    called_args = mock_run.call_args.args[0]
+    assert mock_run.call_count == 2
+    called_args = mock_run.call_args_list[0].args[0]
     assert str(fake_script) in called_args
     assert "--class" in called_args
     assert "BA_CPS" in called_args
+    assert "--skip-clusters" in called_args
+    assert "--clusters-only" in mock_run.call_args_list[1].args[0]
 
 
 def test_watcher_applies_approved_tags_only_for_newer_markdown(tmp_path: Path) -> None:
-    """Übernimmt Freigaben nur, wenn Markdown neuer als der Datenbanklauf ist."""
-    class_dir = tmp_path / "BA_CPS"
-    class_dir.mkdir()
-    suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
-    suggestions_path.write_text("- [x] Prüfung\n", encoding="utf-8")
+    """Übernimmt Cluster-Freigaben nur bei einer neueren Markdown-Datei."""
     config_dir = tmp_path / "config"
     config_dir.mkdir()
-    (config_dir / "classifier_paths.yaml").write_text(
-        f'class_paths:\n  BA_CPS: "{class_dir.as_posix()}"\n',
+    cache_dir = tmp_path / "data" / "cache"
+    cache_dir.mkdir(parents=True)
+    clusters_path = cache_dir / "email_class_clusters.json"
+    clusters_path.write_text(
+        json.dumps({"clusters": [{"name": "Lehre", "classes": ["BA_CPS"]}]}),
         encoding="utf-8",
     )
-    crawler = SimpleNamespace(config=SimpleNamespace(config_dir=config_dir))
+    suggestions_path = cluster_tags_suggestions_path("Lehre", cache_dir)
+    suggestions_path.write_text(
+        "## Vorgeschlagene finale Tags\n\n- [x] Prüfung\n",
+        encoding="utf-8",
+    )
+    crawler = SimpleNamespace(
+        config=SimpleNamespace(config_dir=config_dir, data_dir=tmp_path / "data")
+    )
     watcher = Watcher.__new__(Watcher)
     watcher.crawler = crawler
     watcher._tag_store = MagicMock()
-    watcher._tag_store.get_suggestion_run.return_value = {
+    watcher._tag_store.get_cluster_suggestion_run.return_value = {
         "updated_at": suggestions_path.stat().st_mtime - 1,
     }
     watcher.runtime_state = MagicMock()
 
     with patch(
-        "mcp_university.crawler.watcher.apply_approved_tags_for_class",
+        "mcp_university.crawler.watcher.apply_approved_tags_for_cluster",
         return_value={"status": "applied"},
     ) as apply_tags:
         watcher._apply_newer_tag_approvals()
-        watcher._tag_store.get_suggestion_run.return_value = {
+        watcher._tag_store.get_cluster_suggestion_run.return_value = {
             "updated_at": suggestions_path.stat().st_mtime + 1,
         }
         watcher._apply_newer_tag_approvals()
 
-    apply_tags.assert_called_once_with("BA_CPS", class_dir, watcher._tag_store)
+    apply_tags.assert_called_once_with(
+        "Lehre", ["BA_CPS"], suggestions_path, watcher._tag_store
+    )
 
 
 def test_crawler_skips_tags_suggestions_file(tmp_path: Path) -> None:
