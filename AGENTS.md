@@ -186,11 +186,15 @@ The script `scripts/crawl_th_koeln_persons.py` is used to fetch personnel data.
 - Die globale Dokumentensuche unter `data/indexes/qdrant` ist eine optionale CLI-/MCP-Funktion und keine Wissensquelle des primären E-Mail-Antwortworkflows.  
 - Fällige rekursive Zusammenfassungen und Memory-Indexierungen laufen in zwei getrennten Watchdog-Workern parallel; die OKF-Neuerzeugung beginnt erst anschließend. Die GUI muss alle gleichzeitig aktiven Aufgaben anzeigen.  
 
-## Academic-Memory-Arbeitszentrale (Update 2027-01)  
-- `scripts/email_class_gui_nicegui.py` startet standardmäßig die zentrale Arbeitsoberfläche für Termine, datierte TODOs, lokale Nachrichtenentwürfe, Cluster, Tags, Dateien und den E-Mail-Workflow; `--legacy` öffnet die bisherige Detailansicht.  
-- Die acht sichtbaren Cluster stammen aus `data/cache/email_class_clusters.json`; überzählige sowie fehlende Klassen werden unter „Divers & Unklassifiziert“ zusammengeführt.  
-- Empfängeradressen werden lokal in `data/cache/email_addresses.db` gespeichert und beim inkrementellen E-Mail-Indexieren aus Absendern, To und CC ergänzt.  
-- Der Workflow verarbeitet zuerst `StudentMails`, startet anschließend `replenish_datasets.py` und zuletzt `suggest_temp_file_cleanup.py`.  
+## Academic-Memory-Arbeitszentrale (Update 2027-01)
+- `scripts/email_class_gui_nicegui.py` startet standardmäßig die zentrale Arbeitsoberfläche für Termine, datierte TODOs, lokale Nachrichtenentwürfe, Cluster, Tags, Dateien und den E-Mail-Workflow; `--legacy` öffnet die bisherige Detailansicht.
+- Die Arbeitszentrale zeigt immer exakt alle in `data/cache/email_class_clusters.json` definierten Cluster; Cluster oder fehlende Klassen werden nicht automatisch zusammengeführt.
+- Empfängeradressen werden lokal in `data/cache/email_addresses.db` gespeichert und beim inkrementellen E-Mail-Indexieren aus Absendern, To und CC ergänzt.
+- Der Workflow verarbeitet zuerst `StudentMails`, startet anschließend `replenish_datasets.py` und zuletzt `suggest_temp_file_cleanup.py`.
+- `.todos_overview.md` wird nur aktualisiert, wenn sie älter als die neueste berücksichtigte `*_summary.md` ist; `.tags_suggestions.md` wird frühestens nach mehr als zwei Wochen aktualisiert.
+- Frei eingegebene gültige Empfängeradressen gelten nur für den aktuellen Entwurf und werden nicht in `email_addresses.db` persistiert. Die Entwurfsansicht weist den Suchkontext vorab aus und zeigt anschließend die konkret verwendeten Summary- und E-Mail-Quellen.
+- Neuere Nutzerfreigaben (`[x]`) in `.tags_suggestions.md` werden vom Watchdog vor einer möglichen Vorschlagsneuerzeugung zeitstempelbasiert in `email_tags.db` übernommen.
+- Das Klassen-Clustering berücksichtigt den lokalen Steckbrief des Tool-Owners aus `profiles_dir` als Rollenkontext. Die Termin-/Steckbriefansicht wird ohne redundante Wochenliste aus der Arbeitszentrale geöffnet; ihr bisheriger Legacy-Tab bleibt ausgeblendet.
 
 ### Honorific Determination (Du/Sie)
 The preferred honorific (Du/Sie) is determined by analyzing:  

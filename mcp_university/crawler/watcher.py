@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import re
+import sqlite3
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
@@ -22,7 +23,13 @@ from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
 from mcp_university.retrieval.memory_indexer import MemoryIndexer
-from mcp_university.utils.email_tagger import TAGS_SUGGESTIONS_FILENAME, load_class_paths
+from mcp_university.metadata.tag_store import EmailTagStore
+from mcp_university.utils.email_tagger import (
+    TAGS_SUGGESTIONS_FILENAME,
+    apply_approved_tags_for_class,
+    default_email_tags_db_path,
+    load_class_paths,
+)
 from mcp_university.utils.memory import normalize_memory_class_paths, resolve_memory_index_names
 from mcp_university.utils.semester import get_semester
 
@@ -1148,6 +1155,7 @@ class Watcher:
         self._pending_tag_classes: list[tuple[str, Path]] = []
         self._tag_lock = Lock()
         self._tag_script_path = Path(__file__).resolve().parents[2] / "scripts" / "tag_emails.py"
+        self._tag_store = EmailTagStore(default_email_tags_db_path())
 
     def start(self) -> None:
         """Startet die rekursive Überwachung und Queue-Verarbeitung."""
@@ -1244,6 +1252,7 @@ class Watcher:
         """
         self.queue.process_due()
         self._process_pending_todos_overviews()
+        self._apply_newer_tag_approvals()
         self._process_pending_tag_suggestions()
 
     def _enqueue_initial_empty_class_summaries(self) -> int:
@@ -1418,6 +1427,68 @@ class Watcher:
                 self.runtime_state.finish_task(task)
         with self._tag_lock:
             self._pending_tag_classes = remaining_classes
+
+    def _apply_newer_tag_approvals(self) -> None:
+        """Übernimmt manuell freigegebene Tags aus neueren Vorschlagsdateien.
+
+        Eine Datei wird nur angewendet, wenn ihr Änderungszeitpunkt neuer als
+        der letzte Vorschlags- oder Anwendungslauf der Klasse in SQLite ist.
+        Damit verarbeitet der Watchdog Nutzeränderungen genau einmal und
+        überschreibt keine unveränderten finalen Tags erneut.
+
+        Returns:
+            None.
+        """
+        class_paths = load_class_paths(
+            self.crawler.config.config_dir / "classifier_paths.yaml"
+        )
+        for class_name, class_dir in class_paths.items():
+            suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
+            if not suggestions_path.is_file():
+                continue
+            suggestion_run = self._tag_store.get_suggestion_run(class_name)
+            last_database_update = float(
+                suggestion_run.get("updated_at", 0.0) if suggestion_run else 0.0
+            )
+            try:
+                suggestions_modified_at = suggestions_path.stat().st_mtime
+            except OSError as exc:
+                logger.warning(
+                    "Änderungszeit von %s konnte nicht gelesen werden: %s",
+                    suggestions_path,
+                    exc,
+                )
+                continue
+            if suggestions_modified_at <= last_database_update:
+                continue
+            task = WatchdogTask(
+                task_type="email_tags_apply",
+                path=str(suggestions_path),
+                label=f"Freigegebene Tags übernehmen ({class_name})",
+                enqueued_at=time.time(),
+            )
+            try:
+                self.runtime_state.begin_task(task)
+                result = apply_approved_tags_for_class(
+                    class_name,
+                    class_dir,
+                    self._tag_store,
+                )
+                if result.get("status") == "skipped_no_approvals":
+                    self._tag_store.mark_class_reviewed(class_name)
+                logger.info(
+                    "Watchdog-Übernahme der Tags für '%s': %s",
+                    class_name,
+                    result.get("status"),
+                )
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                logger.exception(
+                    "Freigegebene Tags aus %s konnten nicht übernommen werden: %s",
+                    suggestions_path,
+                    exc,
+                )
+            finally:
+                self.runtime_state.finish_task(task)
 
     def status_snapshot(self) -> dict[str, Any]:
         """Liefert den vollständigen flüchtigen Zustand für die GUI.

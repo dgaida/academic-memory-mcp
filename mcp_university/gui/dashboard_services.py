@@ -21,12 +21,14 @@ from mcp_university.config import get_config
 from mcp_university.crawler.todos_overview import parse_leading_date
 from mcp_university.metadata.tag_store import EmailTagStore
 from mcp_university.utils.llm_client_wrapper import LLMClientWrapper
+from mcp_university.crawler.web_crawler import WebCrawlerManager
 
 logger = logging.getLogger(__name__)
 
 EMAIL_PATTERN = re.compile(r"(?<![\w.+-])[\w.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 LIST_ITEM_PATTERN = re.compile(r"^(?P<prefix>\s*[-*+]\s+)(?P<checkbox>\[[ xX]\]\s*)?(?P<text>.+?)\s*$")
 SUMMARY_SUFFIXES = ("_summary.md", ".summary.md")
+EMAIL_SUMMARY_NAMES = {".emails_summary.md", ".inbox_summary.md", ".sentitems_summary.md"}
 
 
 @dataclass(frozen=True)
@@ -44,12 +46,13 @@ class DashboardTask:
 
 @dataclass(frozen=True)
 class SummaryHit:
-    """Ein relevanter Ausschnitt aus einer lokalen Summary-Datei."""
+    """Ein relevanter Ausschnitt aus einer lokalen Summary oder E-Mail."""
 
     path: Path
     email_class: str
     score: float
     content: str
+    source_kind: str = "Zusammenfassung"
 
 
 class EmailAddressStore:
@@ -390,6 +393,7 @@ class SummaryContextRetriever:
         """
         self.class_paths = class_paths
         self.llm = llm or LLMClientWrapper(provider="ollama")
+        self.web_crawler = WebCrawlerManager()
 
     @staticmethod
     def _tokens(text: str) -> list[str]:
@@ -426,45 +430,170 @@ class SummaryContextRetriever:
             generated = []
         return [request] + [query for query in generated if query][:4]
 
-    def search(self, request: str, email_classes: Iterable[str], top_k: int = 5) -> list[SummaryHit]:
-        """Sucht die besten Summary-Kontexte mittels BM25.
+    def search(
+        self,
+        request: str,
+        email_classes: Iterable[str],
+        top_k: int = 5,
+        email_items: Optional[Iterable[dict[str, Any]]] = None,
+        recipients: Optional[Iterable[str]] = None,
+    ) -> list[SummaryHit]:
+        """Sucht die besten Summary- und E-Mail-Kontexte mittels BM25.
 
         Args:
             request: Nachrichtenskizze.
             email_classes: Zu durchsuchende Klassen.
             top_k: Anzahl zurückzugebender Kontexte.
+            email_items: Optionaler lokaler E-Mail-Index mit Metadaten.
+            recipients: Adressaten und CC-Empfänger; schränkt Gesprächs-Summaries
+                auf deren Ordner ein.
 
         Returns:
             list[SummaryHit]: Absteigend sortierte Treffer.
         """
-        documents: list[tuple[str, Path, str]] = []
+        selected_classes = set(email_classes)
+        indexed_items = list(email_items or [])
+        recipient_addresses = {
+            match.group(0).casefold()
+            for value in recipients or []
+            for match in EMAIL_PATTERN.finditer(str(value))
+        }
+        documents: list[tuple[str, Path, str, str]] = []
         seen_paths: set[str] = set()
         for email_class in email_classes:
             class_path = self.class_paths.get(email_class)
             if not class_path or not class_path.exists():
                 continue
+            recipient_roots: set[Path] = set()
+            if recipient_addresses:
+                for item in indexed_items:
+                    item_addresses = {str(item.get("from", "")).casefold()}
+                    for field in ("to", "cc"):
+                        item_addresses.update(
+                            match.group(0).casefold()
+                            for value in item.get(field, []) or []
+                            for match in EMAIL_PATTERN.finditer(str(value))
+                        )
+                    if recipient_addresses.intersection(item_addresses):
+                        item_path = Path(str(item.get("path", "")))
+                        if item_path.exists() and class_path in item_path.parents:
+                            recipient_roots.update(
+                                parent for parent in item_path.parents if parent != class_path and class_path in parent.parents
+                            )
             for summary_path in class_path.rglob("*.md"):
                 if not summary_path.name.endswith(SUMMARY_SUFFIXES):
                     continue
+                summary_name = summary_path.name.casefold()
+                if summary_name in EMAIL_SUMMARY_NAMES:
+                    if recipient_addresses and not any(root in summary_path.parents for root in recipient_roots):
+                        continue
+                elif recipient_addresses:
+                    # Other folder summaries are only allowed for the current semester.
+                    semester_parent = next(
+                        (parent for parent in summary_path.parents if "semester" in parent.name.casefold()),
+                        None,
+                    )
+                    if semester_parent is None or semester_parent.parent != class_path:
+                        continue
                 path_key = str(summary_path.resolve()).casefold()
                 if path_key in seen_paths:
                     continue
                 seen_paths.add(path_key)
                 content = summary_path.read_text(encoding="utf-8", errors="replace").strip()
                 if content:
-                    documents.append((email_class, summary_path, content[:12000]))
+                    documents.append(
+                        (email_class, summary_path, content[:12000], "Zusammenfassung")
+                    )
+            if recipient_addresses:
+                config = get_config()
+                for recipient in recipient_addresses:
+                    profile_path = config.profiles_dir / f"{recipient}.md"
+                    if profile_path.exists():
+                        content = profile_path.read_text(encoding="utf-8", errors="replace").strip()
+                        if content:
+                            documents.append((email_class, profile_path, content[:12000], "Steckbrief"))
+            for context_directory, source_kind in (
+                (class_path / "Memory", "Memory"),
+                (class_path / "okf", "OKF"),
+            ):
+                if not context_directory.is_dir():
+                    continue
+                for context_path in context_directory.rglob("*.md"):
+                    content = context_path.read_text(encoding="utf-8", errors="replace").strip()
+                    if content:
+                        documents.append((email_class, context_path, content[:12000], source_kind))
+            try:
+                web_content = self.web_crawler.get_relevant_context(
+                    email_class,
+                    request,
+                    queries=[request],
+                )
+            except (OSError, ValueError, KeyError):
+                logger.warning("Web-Kontext für %s konnte nicht geladen werden.", email_class, exc_info=True)
+                web_content = ""
+            if web_content:
+                documents.append((email_class, class_path / ".web_context.md", web_content[:12000], "Webseite"))
+        for email_item in indexed_items:
+            email_class = str(email_item.get("email_class", ""))
+            if email_class not in selected_classes:
+                continue
+            if recipient_addresses:
+                item_addresses = {str(email_item.get("from", "")).casefold()}
+                for field in ("to", "cc"):
+                    item_addresses.update(
+                        match.group(0).casefold()
+                        for value in email_item.get(field, []) or []
+                        for match in EMAIL_PATTERN.finditer(str(value))
+                    )
+                if not recipient_addresses.intersection(item_addresses):
+                    continue
+            raw_path = str(email_item.get("path", ""))
+            if not raw_path:
+                continue
+            email_path = Path(raw_path)
+            path_key = str(email_path.absolute()).casefold()
+            if path_key in seen_paths:
+                continue
+            seen_paths.add(path_key)
+            searchable_content = (
+                f"Datum: {email_item.get('date', '')}\n"
+                f"Betreff: {email_item.get('subject', '')}\n"
+                f"Von: {email_item.get('from_name', '')} "
+                f"<{email_item.get('from', '')}>\n"
+                f"An: {email_item.get('to', [])}\n"
+                f"Datei: {email_path.name}"
+            )
+            documents.append((email_class, email_path, searchable_content, "E-Mail"))
         if not documents:
             return []
-        corpus = [self._tokens(content) for _, _, content in documents]
+        corpus = [self._tokens(content) for _, _, content, _ in documents]
         bm25 = BM25Okapi(corpus)
         queries = self.suggest_queries(request)
         scores = [0.0] * len(documents)
         for query in queries:
-            query_scores = bm25.get_scores(self._tokens(query))
-            scores = [current + float(addition) for current, addition in zip(scores, query_scores)]
+            query_tokens = self._tokens(query)
+            query_scores = bm25.get_scores(query_tokens)
+            query_token_set = set(query_tokens)
+            for index, document_tokens in enumerate(corpus):
+                bm25_score = float(query_scores[index]) if index < len(query_scores) else 0.0
+                lexical_score = float(
+                    sum(
+                        1
+                        for token in query_token_set
+                        for document_token in document_tokens
+                        if token in document_token
+                    )
+                )
+                scores[index] += bm25_score + lexical_score
         ranked_indices = sorted(range(len(documents)), key=lambda index: scores[index], reverse=True)[:top_k]
         return [
-            SummaryHit(documents[index][1], documents[index][0], scores[index], documents[index][2])
+            SummaryHit(
+                documents[index][1],
+                documents[index][0],
+                scores[index],
+                documents[index][2],
+                documents[index][3],
+            )
             for index in ranked_indices
             if scores[index] > 0
         ]
@@ -487,16 +616,19 @@ class SummaryContextRetriever:
             contexts: Relevante lokale Summary-Treffer.
 
         Returns:
-            str: Ausformulierter Entwurf.
+            str: Ausformulierter Entwurf, optional mit Betreff im Format
+                ``Betreff: ...`` in der ersten Zeile.
         """
         context_text = "\n\n".join(
-            f"Quelle {index} ({hit.email_class}, {hit.path.name}):\n{hit.content[:4000]}"
+            f"Quelle {index} ({hit.source_kind}, {hit.email_class}, {hit.path.name}):\n"
+            f"{hit.content[:4000]}"
             for index, hit in enumerate(contexts, start=1)
         )
         prompt = (
             f"Formuliere eine professionelle {channel}-Nachricht auf Deutsch im Namen von Daniel Gaida. "
             "Nutze relevante Fakten aus dem lokalen Kontext, erwähne aber weder Kontextsuche noch Quellen. "
-            "Erfinde keine Angaben. Gib nur den fertigen, editierbaren Nachrichtentext aus.\n\n"
+            "Erfinde keine Angaben. Gib zuerst eine Zeile 'Betreff: <kurzer Betreff>' und danach "
+            "den fertigen, editierbaren Nachrichtentext aus.\n\n"
             f"An: {recipients_to or 'nicht angegeben'}\nCC: {recipients_cc or '—'}\n"
             f"Skizze:\n{request}\n\nLokaler Kontext:\n{context_text or 'Kein passender Kontext gefunden.'}"
         )

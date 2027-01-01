@@ -26,7 +26,7 @@ Verarbeitungs-GUI nacheinander `replenish_datasets.py` und
 
 Die Arbeitszentrale wird über einen Eintrag im benutzerbezogenen Windows-Autostart
 automatisch gestartet. Die Schaltfläche **E-Mail-Suche öffnen** startet links neben dem
-Workflow-Button die bisherige Sechs-Tab-Suche in einem unabhängigen Prozess und einem
+Workflow-Button die bisherige Legacy-Suche in einem unabhängigen Prozess und einem
 neuen Browser-Tab. Dadurch bleibt die Arbeitszentrale gleichzeitig bedienbar.
 
 Bei Kanal **E-Mail** wird der erzeugte Text zusätzlich mit Betreff, An- und CC-Empfängern
@@ -34,14 +34,32 @@ als Outlook-Entwurf geöffnet, sofern Outlook bereits läuft. Ist Outlook geschl
 bleibt der Text in der Arbeitszentrale erhalten. Entwürfe für **Discord** und **ILU**
 werden ausschließlich im vergrößerten Textfeld zum Bearbeiten und Kopieren angezeigt.
 Über **Beenden** in der Kopfzeile lässt sich die Arbeitszentrale kontrolliert schließen.
+Die Empfängerfelder akzeptieren neben Vorschlägen aus der lokalen Adressdatenbank auch frei
+eingegebene E-Mail-Adressen. Solche unbekannten Adressen gelten nur für den aktuellen Entwurf
+und werden nicht in `email_addresses.db` gespeichert. Nach der Cluster- oder Klassenwahl zeigt
+die Oberfläche den vorgesehenen Suchkontext an. Unter dem fertigen Entwurf listet sie die
+konkret verwendeten lokalen Quelldateien auf.
+
+Ein Klick auf einen Termin der Startseite öffnet die bisherige Termin-/Steckbriefansicht mit
+Teilnehmer-E-Mails, Personen- und Klassenordnern, Steckbrief sowie Ordner-Zusammenfassung. Die
+redundante Liste „Termine dieser Woche“ entfällt in dieser Detailansicht; **Zurück** führt zur
+Startseite. Der entsprechende Tab ist in der separaten Legacy-GUI ausgeblendet.
 
 Die Clusteransicht bietet getrennte Inbox-/SentItems-Listen, Tagfilter, eine
 Explorer-artige Baumansicht, klassenspezifische Termine und Aufgaben sowie eine Suche
 über E-Mails und Pfade. Aufgaben werden beim Abhaken direkt in der jeweiligen
 `.todos_overview.md` aktualisiert. Die Clusterdefinition wird unverändert aus
 `data/cache/email_class_clusters.json` übernommen; Cluster werden nicht zusammengeführt.
+Der Tab **Tags persistieren** bietet pro Cluster ein Dropdown für die E-Mail-Klasse. Die
+finalen Tags aus `.tags_suggestions.md` werden als Checkboxen angezeigt; Änderungen werden
+sofort in derselben Datei gespeichert. Zusätzlich zeigt der Tab die zehn häufigsten
+ursprünglichen temporären Tags aus der Vorschlagsdatei. Die Auswahl der Klasse bleibt mit
+der Klassenleiste links synchron.
+Ein Klick auf einen häufigen Tag öffnet den Cluster, in dem dieser Tag am häufigsten
+vorkommt. Dateien und Ordner in der Baumansicht lassen sich per Doppelklick mit dem unter
+Windows registrierten Standardprogramm öffnen.
 
-Die bisherige Sechs-Tab-Oberfläche mit Personen-, Bewertungs- und Steckbrieffunktionen
+Die bisherige Legacy-Oberfläche mit Personen-, Bewertungs- und Steckbrieffunktionen
 wird weiterhin mit `email_class_nice_gui.bat` gestartet. Technisch ist sie außerdem über
 den Legacy-Schalter verfügbar:
 
@@ -53,14 +71,26 @@ python scripts/email_class_gui_nicegui.py --legacy
 
 `email_class_gui_nicegui.py` ist die zentrale Oberfläche für die Arbeit mit den exportierten E-Mails. Ein Wechsel zwischen mehreren Suchprogrammen ist nicht mehr erforderlich. Die ausgewählte E-Mail-Klasse gilt dabei als gemeinsamer Kontext für die verschiedenen Ansichten.
 
-Die Anwendung bündelt sechs Arbeitsbereiche:
+Die separate Legacy-Anwendung bündelt fünf sichtbare Arbeitsbereiche:
 
 1. **Letzte Mails der Klasse:** Zeigt für die ausgewählte Klasse jeweils die 50 neuesten Nachrichten aus `Inbox` und `SentItems`. So erhalten Sie sofort einen Überblick über die aktuelle Kommunikation.  
 2. **Nach E-Mail-Adresse & Steckbrief:** Gruppiert Nachrichten nach Kontakt, trennt empfangene und gesendete E-Mails und zeigt einen vorhandenen Personen-Steckbrief an. Fehlt der Steckbrief, kann er direkt erzeugt werden.  
 3. **E-Mail-Schnellsuche:** Sucht klassenübergreifend nach Namen, Adressen, Betreffzeilen, Dateinamen und Pfaden. Treffer lassen sich in der Oberfläche lesen oder als lokale Datei beziehungsweise Ordner öffnen.  
 4. **Archiv-Themensuche:** Recherchiert ein frei formuliertes Thema innerhalb des ausgewählten E-Mail-Archivs. Dafür werden zunächst Zusammenfassungen ausgewertet und anschließend relevante Originalmails geprüft.  
-5. **Wochen-Termine & Steckbrief:** Verknüpft exportierte Kalendertermine mit Teilnehmenden, E-Mail-Verläufen, Personenordnern und Steckbriefen. Diese Sicht dient insbesondere der Vorbereitung von Gesprächen.  
-6. **Projekt- und Abschlussarbeiten bewerten:** Findet passende Studierendenordner, zeigt eingereichte Dokumente und Bewertungskonfigurationen und startet die integrierte Erstellung der Bewertungsunterlagen.  
+5. **Projekt- und Abschlussarbeiten bewerten:** Findet passende Studierendenordner, zeigt eingereichte Dokumente und Bewertungskonfigurationen und startet die integrierte Erstellung der Bewertungsunterlagen.
+
+Die Ansicht **Wochen-Termine & Steckbrief** bleibt funktional erhalten, wird jedoch über einen
+Termin in der Arbeitszentrale geöffnet und nicht mehr als eigener Legacy-Tab angezeigt.
+
+Vom Nutzer in `.tags_suggestions.md` mit `[x]` freigegebene Tags übernimmt der Watchdog
+automatisch in die Tag-Datenbank, sobald die Markdown-Datei neuer als der letzte gespeicherte
+Bearbeitungsstand dieser Klasse ist.
+
+Bei einer Neuerzeugung von `data/cache/email_class_clusters.json` liest
+`scripts/cluster_email_classes.py` zusätzlich den Steckbrief des Tool-Owners aus dem
+konfigurierten `profiles_dir`. Darin dokumentierte Funktionen wie Prüfungsausschussvorsitz oder
+Dekan fließen als Rollenkontext in das lokale Clustering ein und begünstigen passende fachliche
+Cluster, ohne Klassen automatisch zusammenzuführen.
 
 Damit deckt die NiceGUI-Oberfläche die frühere Schnell- und Klassensuche ab und ergänzt sie um Personen-, Termin-, Recherche- und Bewertungsfunktionen.
 

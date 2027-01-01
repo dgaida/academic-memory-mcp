@@ -6,6 +6,7 @@ from pathlib import Path
 
 from mcp_university.gui.dashboard_services import (
     EmailAddressStore,
+    SummaryContextRetriever,
     build_file_tree,
     collect_dashboard_tasks,
     count_student_mails,
@@ -129,3 +130,43 @@ def test_file_tree_filter_keeps_matching_ancestors(tmp_path: Path) -> None:
 
     assert tree[0]["children"][0]["children"][0]["label"] == "Pruefungsordnung.pdf"
     assert len(tree[0]["children"][0]["children"]) == 1
+
+
+def test_context_retriever_includes_summary_and_email_sources(tmp_path: Path) -> None:
+    """Durchsucht lokale Zusammenfassungen und relevante E-Mail-Metadaten gemeinsam.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None.
+    """
+    summary_path = tmp_path / ".emails_summary.md"
+    summary_path.write_text(
+        "Prüfung Prüfung Prüfung und Terminplanung",
+        encoding="utf-8",
+    )
+    retriever = SummaryContextRetriever(
+        {"PAV": tmp_path},
+        llm=type(
+            "FakeLlm",
+            (),
+            {"chat": lambda self, messages: {"message": {"content": "Prüfung"}}},
+        )(),
+    )
+    email_path = tmp_path / "20270101 - Prüfungstermin.msg"
+    email_items = [
+        {
+            "email_class": "PAV",
+            "path": str(email_path),
+            "subject": "Prüfungstermin abstimmen",
+            "date": "2027-01-01",
+            "from": "student@example.org",
+            "to": [],
+        }
+    ]
+
+    hits = retriever.search("Prüfung", ["PAV"], top_k=5, email_items=email_items)
+
+    assert {hit.source_kind for hit in hits} == {"Zusammenfassung", "E-Mail"}
+    assert {hit.path for hit in hits} == {summary_path, email_path}

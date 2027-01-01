@@ -9,11 +9,37 @@ from scripts.cluster_email_classes import (
     extract_overview_sections,
     find_parallel_summary_file,
     format_markdown_report,
+    load_owner_profile,
     load_class_paths,
     parse_clustering_response,
     prepare_class_summaries,
     validate_clustering,
 )
+
+
+def test_build_clustering_prompt_uses_owner_roles() -> None:
+    """Prüft, dass Funktionen des Tool-Owners die Clusterbildung leiten."""
+    prompt = build_clustering_prompt(
+        [{"class_name": "PAV_Divers", "overview": "Prüfungsangelegenheiten"}],
+        num_clusters=1,
+        owner_profile="Rolle: Vorsitz des Prüfungsausschusses",
+    )
+
+    assert "ROLLENKONTEXT DES TOOL-OWNERS" in prompt
+    assert "Vorsitz des Prüfungsausschusses" in prompt
+    assert "passende fachliche Cluster begünstigen" in prompt
+
+
+def test_load_owner_profile_uses_configured_profiles_dir(tmp_path: Path) -> None:
+    """Lädt den Owner-Steckbrief ausschließlich aus dem konfigurierten Pfad."""
+    profile_path = tmp_path / "owner@example.org.md"
+    profile_path.write_text("Rolle: Dekan", encoding="utf-8")
+    config = MagicMock()
+    config.profiles_dir = tmp_path
+    config.user.email = "owner@example.org"
+    config.user.emails = ["owner@example.org"]
+
+    assert load_owner_profile(config) == "Rolle: Dekan"
 
 
 def test_load_class_paths(tmp_path: Path) -> None:

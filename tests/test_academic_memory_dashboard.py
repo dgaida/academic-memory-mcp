@@ -76,3 +76,91 @@ def test_shutdown_stops_nicegui_application() -> None:
         AcademicMemoryDashboard.shutdown()
 
     shutdown.assert_called_once_with()
+
+
+def test_tag_opens_cluster_with_most_occurrences() -> None:
+    """Prüft die Clusterwahl anhand der tatsächlichen Tag-Häufigkeit.
+
+    Returns:
+        None.
+    """
+    dashboard = AcademicMemoryDashboard.__new__(AcademicMemoryDashboard)
+    dashboard.class_paths = {"Klasse A": MagicMock(), "Klasse B": MagicMock()}
+    dashboard.class_to_cluster = {"Klasse A": "Cluster A", "Klasse B": "Cluster B"}
+    dashboard.clusters = [{"name": "Cluster A"}, {"name": "Cluster B"}]
+    dashboard.tag_store = MagicMock()
+    dashboard.tag_store.get_emails_for_class.side_effect = lambda email_class: {
+        "Klasse A": [{"tags": ["Prüfung"]}],
+        "Klasse B": [{"tags": ["Prüfung"]}, {"tags": ["Prüfung"]}],
+    }[email_class]
+    dashboard.open_cluster_view = MagicMock()
+
+    dashboard.open_tag_view("Prüfung")
+
+    assert dashboard.selected_tags == {"Prüfung"}
+    dashboard.open_cluster_view.assert_called_once_with("Cluster B")
+
+
+def test_tree_double_click_opens_selected_path() -> None:
+    """Prüft das Öffnen des zuvor ausgewählten Baumknotens per Doppelklick.
+
+    Returns:
+        None.
+    """
+    dashboard = AcademicMemoryDashboard.__new__(AcademicMemoryDashboard)
+    dashboard.selected_tree_path = "D:/Dokumente/Test.pdf"
+    dashboard.open_path = MagicMock()
+
+    dashboard.open_tree_item(MagicMock(value=None, sender=MagicMock(selected=None)))
+
+    dashboard.open_path.assert_called_once_with("D:/Dokumente/Test.pdf")
+
+
+def test_context_hint_describes_selected_class_and_mail_search() -> None:
+    """Prüft den transparenten Kontexthinweis nach Auswahl einer Klasse.
+
+    Returns:
+        None.
+    """
+    dashboard = AcademicMemoryDashboard.__new__(AcademicMemoryDashboard)
+    dashboard.cluster_select = MagicMock(value="Prüfungen")
+    dashboard.message_class_select = MagicMock(value="PAV_Divers")
+    dashboard.context_info_label = MagicMock()
+    dashboard.cluster_by_name = {"Prüfungen": {"classes": ["PAV_Divers"]}}
+
+    dashboard.update_context_info()
+
+    dashboard.context_info_label.set_text.assert_called_once_with(
+        "Kontext: lokale Zusammenfassungen aus Klasse „PAV_Divers“; "
+        "zusätzlich wird nach den relevantesten E-Mails gesucht."
+    )
+
+
+def test_appointment_opens_reused_detail_view() -> None:
+    """Prüft die Einbettung der bestehenden Termin-/Steckbriefansicht.
+
+    Returns:
+        None.
+    """
+    dashboard = AcademicMemoryDashboard.__new__(AcademicMemoryDashboard)
+    dashboard.main_container = MagicMock()
+    dashboard.show_home = MagicMock()
+    appointment = {"subject": "Kolloquium", "participant": "Person <p@example.org>"}
+
+    with patch("scripts.academic_memory_dashboard.EmailClassApp") as app_class:
+        dashboard.open_appointment_view(appointment)
+
+    app_class.return_value.build_appointment_detail_view.assert_called_once_with(
+        appointment,
+        dashboard.show_home,
+    )
+
+
+def test_free_recipient_validation_accepts_email_but_rejects_plain_text() -> None:
+    """Akzeptiert freie gültige Adressen, ohne beliebigen Text zuzulassen."""
+    assert AcademicMemoryDashboard.validate_recipient_values(
+        ["bekannt@example.org", "Name <frei@example.net>"]
+    ) is None
+    assert AcademicMemoryDashboard.validate_recipient_values(["keine Adresse"]) == (
+        "Ungültige E-Mail-Adresse: keine Adresse"
+    )

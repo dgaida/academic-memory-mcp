@@ -10,6 +10,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from typing import Any, Optional
@@ -32,12 +33,30 @@ from mcp_university.gui.dashboard_services import (
 )
 from mcp_university.metadata.tag_store import EmailTagStore
 from mcp_university.utils.email_tagger import default_email_tags_db_path
+from mcp_university.utils.email_tagger import clean_tag_display
 from mcp_university.utils.email_search import EmailSearchEngine
 from mcp_university.utils.outlook import create_outlook_draft, is_outlook_open
-from scripts.email_class_gui_nicegui import get_class_from_title, parse_appointments
+try:
+    from scripts.email_class_gui_nicegui import (
+        EmailClassApp,
+        get_class_from_title,
+        get_thesis_class_paths,
+        parse_appointments,
+    )
+except ModuleNotFoundError:
+    # Beim direkten Aufruf liegt der Skriptordner selbst auf ``sys.path``.
+    from email_class_gui_nicegui import (
+        EmailClassApp,
+        get_class_from_title,
+        get_thesis_class_paths,
+        parse_appointments,
+    )
 
 logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+EMAIL_ADDRESS_PATTERN = re.compile(
+    r"(?<![\w.+-])[\w.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+)
 
 
 class AcademicMemoryDashboard:
@@ -80,18 +99,32 @@ class AcademicMemoryDashboard:
         self.channel_select: Any = None
         self.cluster_select: Any = None
         self.message_class_select: Any = None
+        self.context_info_label: Any = None
+        self.draft_sources_label: Any = None
         self.cluster_title: Any = None
         self.inbox_table: Any = None
         self.sent_table: Any = None
         self.task_container: Any = None
         self.appointment_container: Any = None
         self.file_tree: Any = None
+        self.selected_tree_path = ""
         self.search_input: Any = None
         self.tag_container: Any = None
         self.class_sidebar: Any = None
         self.cluster_content: Any = None
         self.sidebar_visible = True
         self.workflow_running = False
+        self.draft_button: Any = None
+        self.draft_generation_running = False
+        self.cluster_tabs: Any = None
+        self.grading_tab: Any = None
+        self.grading_app: Any = None
+        self.email_search_process: Optional[subprocess.Popen[Any]] = None
+        self.mails_tab: Any = None
+        self.persist_tags_tab: Any = None
+        self.persist_class_select: Any = None
+        self.persist_tags_container: Any = None
+        self.persist_temp_tags_container: Any = None
 
     def build(self) -> None:
         """Baut Kopfzeile und dynamischen Hauptbereich.
@@ -105,6 +138,8 @@ class AcademicMemoryDashboard:
             <style>
               body { background: #f8fafc; }
               .dashboard-card { border: 1px solid #e2e8f0; box-shadow: 0 5px 18px rgba(15,23,42,.06); }
+              .draft-output .q-field__control { min-height: 20rem !important; }
+              .draft-output textarea { min-height: 18rem !important; resize: vertical !important; }
             </style>
             """
         )
@@ -113,12 +148,12 @@ class AcademicMemoryDashboard:
                 ui.label("Academic Memory — Arbeitszentrale").classes("text-xl font-bold")
                 ui.label("Termine, Aufgaben, Nachrichten, Cluster und E-Mail-Workflow").classes("text-xs text-slate-300")
             with ui.row().classes("items-center gap-3"):
-                self.workflow_label = ui.label().classes("text-sm")
                 ui.button(
                     "E-Mail-Suche öffnen",
                     icon="open_in_new",
                     on_click=self.start_email_search,
                 ).props("outline color=white")
+                self.workflow_label = ui.label().classes("text-sm")
                 self.workflow_button = ui.button(
                     "E-Mail Workflow starten", icon="play_arrow", on_click=self.start_workflow
                 ).props("unelevated color=positive")
@@ -131,16 +166,39 @@ class AcademicMemoryDashboard:
         self.show_home()
         ui.timer(5, self.refresh_workflow_count)
 
-    @staticmethod
-    def shutdown() -> None:
+    def shutdown(self=None) -> None:
         """Beendet den NiceGUI-Server kontrolliert.
 
         Returns:
             None.
         """
+        if self is not None:
+            self._stop_email_search()
         logger.info("Beenden der Academic-Memory-Arbeitszentrale wurde angefordert.")
         ui.notify("Die Arbeitszentrale wird beendet …", type="info")
         app.shutdown()
+
+    def _stop_email_search(self) -> None:
+        """Beendet den von der Arbeitszentrale gestarteten E-Mail-Suchprozess.
+
+        Returns:
+            None.
+        """
+        process = self.email_search_process
+        if process is None or process.poll() is not None:
+            self.email_search_process = None
+            return
+        try:
+            process.terminate()
+            process.wait(timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            logger.warning("E-Mail-Suchprozess reagiert nicht; beende ihn erzwungen.", exc_info=True)
+            try:
+                process.kill()
+            except OSError:
+                logger.debug("E-Mail-Suchprozess war beim Beenden bereits verschwunden.", exc_info=True)
+        finally:
+            self.email_search_process = None
 
     def start_email_search(self) -> None:
         """Startet die bisherige Sechs-Tab-E-Mail-Suche unabhängig im Browser.
@@ -158,7 +216,8 @@ class AcademicMemoryDashboard:
         ]
         creation_flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
         try:
-            subprocess.Popen(
+            self._stop_email_search()
+            self.email_search_process = subprocess.Popen(
                 command,
                 cwd=PROJECT_ROOT,
                 creationflags=creation_flags,
@@ -276,7 +335,7 @@ class AcademicMemoryDashboard:
                     if not self.appointments:
                         ui.label("Keine Termine in den kommenden sieben Tagen.").classes("text-slate-500")
                     for appointment in self.appointments:
-                        with ui.button(on_click=lambda item=appointment: self.open_class_view(item["email_class"])).props(
+                        with ui.button(on_click=lambda item=appointment: self.open_appointment_view(item)).props(
                             "flat no-caps align=left"
                         ).classes("w-full border-b border-slate-100 py-2"):
                             with ui.row().classes("w-full items-center justify-between"):
@@ -316,12 +375,22 @@ class AcademicMemoryDashboard:
             ).props("outlined").classes("w-full")
             with ui.row().classes("w-full gap-3"):
                 address_options = [item["label"] for item in self.address_store.suggest("", limit=1000)]
-                self.to_select = ui.select(address_options, label="An", multiple=True, with_input=True).props(
-                    "use-input use-chips new-value-mode=add-unique"
-                ).classes("w-1/2")
-                self.cc_select = ui.select(address_options, label="CC", multiple=True, with_input=True).props(
-                    "use-input use-chips new-value-mode=add-unique"
-                ).classes("w-1/2")
+                self.to_select = ui.select(
+                    address_options,
+                    label="An",
+                    multiple=True,
+                    with_input=True,
+                    new_value_mode="add-unique",
+                    validation=self.validate_recipient_values,
+                ).props("use-input use-chips").classes("w-1/2")
+                self.cc_select = ui.select(
+                    address_options,
+                    label="CC",
+                    multiple=True,
+                    with_input=True,
+                    new_value_mode="add-unique",
+                    validation=self.validate_recipient_values,
+                ).props("use-input use-chips").classes("w-1/2")
             self.draft_input = ui.textarea(
                 label="Inhalt / Stichpunkte", placeholder="Was soll mitgeteilt werden?"
             ).props("outlined autogrow").classes("w-full")
@@ -330,11 +399,25 @@ class AcademicMemoryDashboard:
                 self.cluster_select = ui.select(
                     cluster_names, label="E-Mail-Cluster", on_change=self.message_cluster_changed
                 ).classes("w-2/5")
-                self.message_class_select = ui.select([], label="E-Mail-Klasse (optional)", clearable=True).classes("w-2/5")
-            ui.button("Entwurf erzeugen", icon="auto_awesome", on_click=self.generate_draft).classes("self-end")
-            self.draft_output = ui.textarea(label="Editierbarer Entwurf").props(
-                "outlined autogrow rows=10"
-            ).classes("w-full min-h-64")
+                self.message_class_select = ui.select(
+                    [],
+                    label="E-Mail-Klasse (optional)",
+                    clearable=True,
+                    on_change=self.update_context_info,
+                ).classes("w-2/5")
+            with ui.row().classes("w-full items-end justify-between gap-3"):
+                self.context_info_label = ui.label(
+                    "Bitte zunächst ein E-Mail-Cluster auswählen."
+                ).classes("text-xs text-slate-500 flex-grow")
+                self.draft_button = ui.button(
+                    "Entwurf erzeugen", icon="auto_awesome", on_click=self.generate_draft
+                ).classes("shrink-0")
+            self.draft_output = ui.textarea(
+                label="Editierbarer Entwurf",
+            ).props("outlined rows=12").classes("draft-output w-full")
+            self.draft_sources_label = ui.label(
+                "Nach der Erstellung werden hier die konkret genutzten Quellen angezeigt."
+            ).classes("text-xs text-slate-500 whitespace-pre-line")
             ui.button(
                 "In Zwischenablage kopieren",
                 icon="content_copy",
@@ -352,6 +435,26 @@ class AcademicMemoryDashboard:
         )
         ui.notify("Entwurf kopiert.", type="positive")
 
+    @staticmethod
+    def validate_recipient_values(values: Any) -> Optional[str]:
+        """Validiert bekannte Labels und frei eingegebene E-Mail-Adressen.
+
+        Args:
+            values: Aktuelle Einzel- oder Mehrfachauswahl des Empfängerfelds.
+
+        Returns:
+            Optional[str]: Fehlermeldung bei ungültigen Werten, sonst ``None``.
+        """
+        selected_values = values if isinstance(values, list) else [values]
+        invalid_values = [
+            str(value)
+            for value in selected_values
+            if value and EMAIL_ADDRESS_PATTERN.search(str(value)) is None
+        ]
+        if invalid_values:
+            return "Ungültige E-Mail-Adresse: " + ", ".join(invalid_values)
+        return None
+
     def message_cluster_changed(self, event: Any) -> None:
         """Filtert das optionale Klassen-Dropdown anhand des Clusters.
 
@@ -365,6 +468,30 @@ class AcademicMemoryDashboard:
         self.message_class_select.options = cluster.get("classes", [])
         self.message_class_select.value = None
         self.message_class_select.update()
+        self.update_context_info()
+
+    def update_context_info(self, _event: Any = None) -> None:
+        """Beschreibt den für den Entwurf vorgesehenen lokalen Suchkontext.
+
+        Args:
+            _event: Optionales NiceGUI-Änderungsereignis.
+
+        Returns:
+            None.
+        """
+        cluster_name = self.cluster_select.value if self.cluster_select else None
+        if not cluster_name:
+            self.context_info_label.set_text("Bitte zunächst ein E-Mail-Cluster auswählen.")
+            return
+        if self.message_class_select.value:
+            context_description = f"Klasse „{self.message_class_select.value}“"
+        else:
+            class_count = len(self.cluster_by_name[cluster_name]["classes"])
+            context_description = f"alle {class_count} Klassen des Clusters „{cluster_name}“"
+        self.context_info_label.set_text(
+            f"Kontext: lokale Zusammenfassungen aus {context_description}; "
+            "zusätzlich wird nach den relevantesten E-Mails gesucht."
+        )
 
     async def generate_draft(self) -> None:
         """Sucht lokale Kontexte und erzeugt den Nachrichtentext.
@@ -372,15 +499,27 @@ class AcademicMemoryDashboard:
         Returns:
             None.
         """
+        if self.draft_generation_running:
+            return
         request = (self.draft_input.value or "").strip()
         cluster_name = self.cluster_select.value
         if not request or not cluster_name:
             ui.notify("Bitte Nachrichtsskizze und Cluster angeben.", type="warning")
             return
         email_classes = [self.message_class_select.value] if self.message_class_select.value else self.cluster_by_name[cluster_name]["classes"]
+        self.draft_generation_running = True
+        self._set_draft_editor_enabled(False)
         self.draft_output.value = "Suche lokale Kontexte und formuliere …"
+        self.draft_sources_label.set_text("Quellensuche läuft …")
         try:
-            contexts = await run.io_bound(self.retriever.search, request, email_classes, 5)
+            contexts = await run.io_bound(
+                self.retriever.search,
+                request,
+                email_classes,
+                8,
+                self.search_engine.index,
+                [*(self.to_select.value or []), *(self.cc_select.value or [])],
+            )
             draft = await run.io_bound(
                 self.retriever.draft_message,
                 request,
@@ -389,19 +528,92 @@ class AcademicMemoryDashboard:
                 ", ".join(self.cc_select.value or []),
                 contexts,
             )
-            self.draft_output.value = draft
+            subject, message = self._split_generated_subject(draft)
+            if subject:
+                self.subject_input.value = subject
+                self.subject_input.update()
+            self.draft_output.value = message
+            if contexts:
+                source_lines = [
+                    f"• {hit.source_kind} · {hit.email_class}: {hit.path}"
+                    for hit in contexts
+                ]
+                self.draft_sources_label.set_text(
+                    "Für diesen Entwurf konkret genutzte Quellen:\n" + "\n".join(source_lines)
+                )
+            else:
+                self.draft_sources_label.set_text(
+                    "Für diesen Entwurf wurde keine passende lokale Quelle gefunden."
+                )
             if self.channel_select.value == "E-Mail":
-                await self.create_email_draft(draft)
+                await self.create_email_draft(message, subject=subject)
         except Exception as error:
             logger.exception("Nachrichtenentwurf konnte nicht erzeugt werden.")
             self.draft_output.value = ""
+            self.draft_sources_label.set_text("Die Quellensuche ist fehlgeschlagen.")
             ui.notify(f"Entwurf fehlgeschlagen: {error}", type="negative")
+        finally:
+            self.draft_generation_running = False
+            self._set_draft_editor_enabled(True)
 
-    async def create_email_draft(self, draft: str) -> None:
+    @staticmethod
+    def _split_generated_subject(draft: str) -> tuple[str, str]:
+        """Trennt einen vom LLM gelieferten Betreff vom Nachrichtentext.
+
+        Args:
+            draft: Vollständige LLM-Antwort.
+
+        Returns:
+            tuple[str, str]: Betreff und Nachrichtentext.
+        """
+        lines = draft.strip().splitlines()
+        if lines and lines[0].strip().casefold().startswith("betreff:"):
+            return lines[0].split(":", 1)[1].strip(), "\n".join(lines[1:]).strip()
+        return "", draft.strip()
+
+    def _set_draft_editor_enabled(self, enabled: bool) -> None:
+        """Sperrt oder aktiviert alle Felder des Nachrichteneditorbereichs.
+
+        Args:
+            enabled: Gewünschter Aktivierungszustand.
+
+        Returns:
+            None.
+        """
+        for element in (
+            self.subject_input,
+            self.to_select,
+            self.cc_select,
+            self.draft_input,
+            self.channel_select,
+            self.cluster_select,
+            self.message_class_select,
+            self.draft_button,
+            self.draft_output,
+        ):
+            if element is not None:
+                element.set_enabled(enabled)
+
+    def open_appointment_view(self, appointment: dict[str, Any]) -> None:
+        """Öffnet die bestehende Termin-/Steckbrief-Detailansicht ohne Terminliste.
+
+        Args:
+            appointment: Ausgewählter Termin aus ``appointments.md``.
+
+        Returns:
+            None.
+        """
+        self.main_container.clear()
+        detail_app = EmailClassApp()
+        with self.main_container:
+            detail_app.build_appointment_detail_view(appointment, self.show_home)
+
+    async def create_email_draft(self, draft: str, subject: str = "") -> None:
         """Erstellt bei laufendem Outlook einen sichtbaren E-Mail-Entwurf.
 
         Args:
             draft: Ausformulierter Nachrichtentext.
+            subject: Optional vom LLM erzeugter Betreff.
 
         Returns:
             None.
@@ -412,7 +624,7 @@ class AcademicMemoryDashboard:
                 type="warning",
             )
             return
-        subject = (self.subject_input.value or "").strip() or "Neuer E-Mail-Entwurf"
+        subject = subject.strip() or (self.subject_input.value or "").strip() or "Neuer E-Mail-Entwurf"
         recipients = "; ".join(self.to_select.value or [])
         cc_recipients = list(self.cc_select.value or [])
         created = await run.io_bound(
@@ -457,7 +669,7 @@ class AcademicMemoryDashboard:
                 ui.label("Noch keine datierten Tag-Daten verfügbar.").classes("text-sm text-slate-500")
 
     def open_tag_view(self, tag: str) -> None:
-        """Öffnet die Clusteransicht mit einem globalen Tagfilter.
+        """Öffnet den Cluster, in dem das gewählte Tag am häufigsten auftritt.
 
         Args:
             tag: Ausgewähltes Tag.
@@ -465,8 +677,22 @@ class AcademicMemoryDashboard:
         Returns:
             None.
         """
+        cluster_counts: Counter[str] = Counter()
+        for email_class in self.class_paths:
+            tag_count = sum(
+                tagged.get("tags", []).count(tag)
+                for tagged in self.tag_store.get_emails_for_class(email_class)
+            )
+            if tag_count:
+                cluster_name = self.class_to_cluster.get(email_class)
+                if cluster_name:
+                    cluster_counts[cluster_name] += tag_count
+        target_cluster = max(
+            (cluster["name"] for cluster in self.clusters),
+            key=lambda cluster_name: cluster_counts[cluster_name],
+        )
         self.selected_tags = {tag}
-        self.open_cluster_view(self.clusters[0]["name"], all_classes=True)
+        self.open_cluster_view(target_cluster)
 
     def open_class_view(self, email_class: str) -> None:
         """Öffnet die Detailansicht direkt für eine E-Mailklasse.
@@ -501,13 +727,19 @@ class AcademicMemoryDashboard:
         cluster = self.cluster_by_name[cluster_name]
         self.main_container.clear()
         with self.main_container:
-            with ui.row().classes("w-full items-center gap-3"):
-                ui.button("Zurück", icon="arrow_back", on_click=self.show_home).props("flat")
+            with ui.row().classes("w-full items-center gap-4 no-wrap"):
+                ui.button("Zurück", icon="arrow_back", on_click=self.show_home).props(
+                    "flat no-caps"
+                ).classes("shrink-0")
+                self.cluster_title = ui.label(cluster_name).classes(
+                    "text-2xl font-bold flex-grow min-w-0"
+                )
                 ui.button(
-                    icon="left_panel_close",
+                    icon="menu_open",
                     on_click=self.toggle_class_sidebar,
-                ).props("flat round").tooltip("E-Mail-Klassen ein-/ausblenden")
-                self.cluster_title = ui.label(cluster_name).classes("text-2xl font-bold")
+                ).props("flat round").classes("shrink-0").tooltip(
+                    "E-Mail-Klassen ein-/ausblenden"
+                )
             with ui.row().classes("w-full items-start gap-4 no-wrap"):
                 self.class_sidebar = ui.card().classes("dashboard-card w-1/5 p-3")
                 with self.class_sidebar:
@@ -534,21 +766,41 @@ class AcademicMemoryDashboard:
                         ui.button("Suchen", icon="search", on_click=self.refresh_cluster_content)
                     self.tag_container = ui.row().classes("w-full gap-2")
                     with ui.tabs().classes("w-full") as tabs:
+                        self.cluster_tabs = tabs
                         mails_tab = ui.tab("E-Mails", icon="mail")
+                        self.mails_tab = mails_tab
                         files_tab = ui.tab("Ordner & Dateien", icon="account_tree")
                         schedule_tab = ui.tab("Termine & Aufgaben", icon="event_note")
+                        thesis_classes = set(get_thesis_class_paths(self.class_paths))
+                        if thesis_classes.intersection(cluster["classes"]):
+                            self.grading_tab = ui.tab(
+                                "Projekt- und Abschlussarbeiten bewerten", icon="rate_review"
+                            )
+                        self.persist_tags_tab = ui.tab("Tags persistieren", icon="sell")
                     with ui.tab_panels(tabs, value=mails_tab).classes("w-full"):
                         with ui.tab_panel(mails_tab):
                             with ui.row().classes("w-full gap-4 no-wrap"):
                                 self.inbox_table = self._mail_table("Inbox")
                                 self.sent_table = self._mail_table("SentItems")
                         with ui.tab_panel(files_tab):
-                            self.file_tree = ui.tree([], label_key="label", node_key="id").classes("w-full")
+                            self.file_tree = ui.tree(
+                                [],
+                                label_key="label",
+                                node_key="id",
+                                on_select=self.select_tree_item,
+                            ).classes("w-full")
                             self.file_tree.on("dblclick", self.open_tree_item)
                         with ui.tab_panel(schedule_tab):
                             with ui.row().classes("w-full gap-4 no-wrap"):
                                 self.appointment_container = ui.column().classes("w-1/2")
                                 self.task_container = ui.column().classes("w-1/2")
+                        with ui.tab_panel(self.persist_tags_tab):
+                            self._build_persist_tags_tab(cluster["classes"], initial_class)
+                        if self.grading_tab is not None:
+                            with ui.tab_panel(self.grading_tab):
+                                self.grading_app = EmailClassApp()
+                                self.grading_app._build_tab_grading()
+                                self._initialize_grading_class(initial_class)
         if all_classes:
             self.selected_cluster = ""
         self.refresh_cluster_content()
@@ -602,7 +854,218 @@ class AcademicMemoryDashboard:
         """
         self.selected_class = email_class
         self.selected_tags.clear()
+        if self.persist_class_select is not None:
+            self.persist_class_select.value = email_class or None
+            self.persist_class_select.update()
+            self._render_persist_tags(email_class)
+        if self.grading_tab is not None:
+            thesis_classes = set(get_thesis_class_paths(self.class_paths))
+            self.grading_tab.set_visibility(not email_class or email_class in thesis_classes)
+            if email_class and email_class not in thesis_classes and self.cluster_tabs is not None:
+                self.cluster_tabs.value = self.mails_tab
+                self.cluster_tabs.update()
+        if self.grading_app is not None and self.grading_app.grading_class_select is not None:
+            thesis_classes = set(get_thesis_class_paths(self.class_paths))
+            selected_value = email_class if email_class in thesis_classes else ""
+            self.grading_app.grading_class_select.value = selected_value or None
+            self.grading_app.grading_class_select.update()
+            if selected_value:
+                ui.timer(
+                    0,
+                    lambda: self.grading_app.on_grading_class_selected(
+                        type("Selection", (), {"value": selected_value})()
+                    ),
+                    once=True,
+                )
         self.refresh_cluster_content()
+
+    def _build_persist_tags_tab(self, email_classes: list[str], initial_class: str) -> None:
+        """Baut die Ansicht zum direkten Persistieren vorgeschlagener Tags.
+
+        Args:
+            email_classes: E-Mail-Klassen des aktuell geöffneten Clusters.
+            initial_class: Beim Öffnen bereits ausgewählte E-Mail-Klasse.
+
+        Returns:
+            None.
+        """
+        with ui.column().classes("w-full gap-4"):
+            self.persist_class_select = ui.select(
+                email_classes,
+                value=initial_class or None,
+                label="E-Mail-Klasse",
+                clearable=True,
+                on_change=self._persist_class_changed,
+            ).props("outlined dense").classes("w-full max-w-xl")
+            self.persist_tags_container = ui.column().classes("w-full gap-1")
+            self.persist_temp_tags_container = ui.column().classes("w-full gap-1")
+        self._render_persist_tags(initial_class)
+
+    def _persist_class_changed(self, event: Any) -> None:
+        """Lädt die Tag-Vorschläge der im Dropdown gewählten Klasse.
+
+        Args:
+            event: NiceGUI-Auswahlereignis.
+
+        Returns:
+            None.
+        """
+        selected_class = str(event.value or "")
+        self._render_persist_tags(selected_class)
+
+    def _tag_suggestions_path(self, email_class: str) -> Path:
+        """Ermittelt die Vorschlagsdatei einer E-Mail-Klasse.
+
+        Args:
+            email_class: Name der E-Mail-Klasse.
+
+        Returns:
+            Path: Pfad zur ``.tags_suggestions.md``.
+        """
+        return Path(self.class_paths[email_class]) / ".tags_suggestions.md"
+
+    @staticmethod
+    def _read_persistable_tags(suggestions_path: Path) -> tuple[list[tuple[str, bool]], list[tuple[str, int]]]:
+        """Liest finale Checkbox-Tags und ursprüngliche temporäre Häufigkeiten.
+
+        Args:
+            suggestions_path: Pfad zur Tag-Vorschlagsdatei.
+
+        Returns:
+            Tupel aus (Tag, angehakt) und (temporäres Tag, Häufigkeit).
+        """
+        if not suggestions_path.exists():
+            return [], []
+        final_tags: list[tuple[str, bool]] = []
+        temporary_tags: list[tuple[str, int]] = []
+        section = ""
+        checkbox_pattern = re.compile(r"^\s*- \[([ xX])\]\s+(.+?)\s*$")
+        table_pattern = re.compile(r"^\|\s*(.*?)\s*\|\s*(\d+)\s*\|\s*$")
+        try:
+            lines = suggestions_path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            logger.warning("Tag-Vorschlagsdatei konnte nicht gelesen werden: %s", suggestions_path, exc_info=True)
+            return [], []
+        for line in lines:
+            if line.startswith("## "):
+                heading = line[3:].casefold()
+                section = "final" if "vorgeschlagene finale tags" in heading else (
+                    "temporary" if "häufigkeit der ursprünglichen temporären tags" in heading else ""
+                )
+                continue
+            if section == "final":
+                match = checkbox_pattern.match(line)
+                if match:
+                    tag = clean_tag_display(match.group(2))
+                    if tag:
+                        final_tags.append((tag, match.group(1).casefold() == "x"))
+            elif section == "temporary":
+                match = table_pattern.match(line)
+                if match and match.group(1).casefold() != "tag":
+                    temporary_tags.append((match.group(1), int(match.group(2))))
+        return final_tags, sorted(temporary_tags, key=lambda item: (-item[1], item[0].casefold()))[:10]
+
+    def _render_persist_tags(self, email_class: str) -> None:
+        """Zeigt finale Tags und die zehn häufigsten temporären Tags an.
+
+        Args:
+            email_class: Ausgewählte E-Mail-Klasse.
+
+        Returns:
+            None.
+        """
+        if self.persist_tags_container is None or self.persist_temp_tags_container is None:
+            return
+        self.persist_tags_container.clear()
+        self.persist_temp_tags_container.clear()
+        if not email_class or email_class not in self.class_paths:
+            with self.persist_tags_container:
+                ui.label("Bitte eine E-Mail-Klasse auswählen.").classes("text-slate-500")
+            return
+        final_tags, temporary_tags = self._read_persistable_tags(self._tag_suggestions_path(email_class))
+        with self.persist_tags_container:
+            ui.label("Vorgeschlagene finale Tags").classes("font-bold")
+            if final_tags:
+                for tag, checked in final_tags:
+                    ui.checkbox(
+                        tag,
+                        value=checked,
+                        on_change=lambda event, selected_tag=tag, selected_class=email_class: self._persist_tag(
+                            selected_class, selected_tag, bool(event.value)
+                        ),
+                    )
+            else:
+                ui.label("Keine Vorschlagsdatei oder keine finalen Tags gefunden.").classes("text-slate-500")
+        with self.persist_temp_tags_container:
+            ui.label("Top 10 der ursprünglichen temporären Tags").classes("font-bold")
+            if temporary_tags:
+                for tag, count in temporary_tags:
+                    ui.label(f"{tag} ({count}×)").classes("text-sm")
+            else:
+                ui.label("Keine temporären Tags gefunden.").classes("text-slate-500")
+
+    def _persist_tag(self, email_class: str, tag: str, selected: bool) -> None:
+        """Speichert den Checkbox-Status direkt in der Vorschlagsdatei.
+
+        Args:
+            email_class: Betroffene E-Mail-Klasse.
+            tag: Zu persistierendes Tag.
+            selected: Neuer Checkbox-Status.
+
+        Returns:
+            None.
+        """
+        suggestions_path = self._tag_suggestions_path(email_class)
+        try:
+            lines = suggestions_path.read_text(encoding="utf-8").splitlines(keepends=True)
+            section = ""
+            checkbox_pattern = re.compile(r"^(\s*- \[)([ xX])(\]\s+)(.+?)(\r?\n)?$")
+            for index, line in enumerate(lines):
+                if line.startswith("## "):
+                    section = "final" if "vorgeschlagene finale tags" in line[3:].casefold() else ""
+                if section != "final":
+                    continue
+                match = checkbox_pattern.match(line)
+                if not match or clean_tag_display(match.group(4)) != tag:
+                    continue
+                marker = "x" if selected else " "
+                lines[index] = f"{match.group(1)}{marker}{match.group(3)}{match.group(4)}{match.group(5) or ''}"
+                suggestions_path.write_text("".join(lines), encoding="utf-8")
+                logger.info("Tag '%s' für Klasse '%s' direkt in %s gespeichert.", tag, email_class, suggestions_path)
+                ui.notify(f"Tag „{tag}“ wurde {'freigegeben' if selected else 'zurückgenommen'}.", type="positive")
+                return
+            raise ValueError(f"Tag nicht in Vorschlagsdatei gefunden: {tag}")
+        except (OSError, ValueError) as error:
+            logger.exception("Tag '%s' für Klasse '%s' konnte nicht gespeichert werden.", tag, email_class)
+            ui.notify(f"Tag konnte nicht gespeichert werden: {error}", type="negative")
+            return
+
+    def _initialize_grading_class(self, initial_class: str) -> None:
+        """Übernimmt die beim Öffnen gewählte Abschlussarbeitsklasse.
+
+        Args:
+            initial_class: Direkt ausgewählte E-Mail-Klasse.
+
+        Returns:
+            None.
+        """
+        if self.grading_app is None or self.grading_app.grading_class_select is None:
+            return
+        thesis_classes = set(get_thesis_class_paths(self.class_paths))
+        selected_value = initial_class if initial_class in thesis_classes else ""
+        visible = not initial_class or bool(selected_value)
+        if self.grading_tab is not None:
+            self.grading_tab.set_visibility(visible)
+        self.grading_app.grading_class_select.value = selected_value or None
+        self.grading_app.grading_class_select.update()
+        if selected_value:
+            ui.timer(
+                0,
+                lambda: self.grading_app.on_grading_class_selected(
+                    type("Selection", (), {"value": selected_value})()
+                ),
+                once=True,
+            )
 
     def _active_classes(self) -> set[str]:
         """Liefert die aktuell aktive Klassenmenge.
@@ -727,9 +1190,24 @@ class AcademicMemoryDashboard:
         Returns:
             None.
         """
-        selected = getattr(event, "value", None) or getattr(getattr(event, "sender", None), "selected", None)
+        selected = (
+            getattr(event, "value", None)
+            or getattr(getattr(event, "sender", None), "selected", None)
+            or self.selected_tree_path
+        )
         if selected:
             self.open_path(str(selected))
+
+    def select_tree_item(self, event: Any) -> None:
+        """Merkt den ausgewählten Baumknoten für den nachfolgenden Doppelklick.
+
+        Args:
+            event: NiceGUI-Auswahlereignis mit dem Knotenpfad.
+
+        Returns:
+            None.
+        """
+        self.selected_tree_path = str(getattr(event, "value", "") or "")
 
     @staticmethod
     def open_path(path_value: str) -> None:

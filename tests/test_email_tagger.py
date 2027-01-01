@@ -314,6 +314,40 @@ def test_watcher_invokes_tag_emails_script(tmp_path: Path) -> None:
     assert "BA_CPS" in called_args
 
 
+def test_watcher_applies_approved_tags_only_for_newer_markdown(tmp_path: Path) -> None:
+    """Übernimmt Freigaben nur, wenn Markdown neuer als der Datenbanklauf ist."""
+    class_dir = tmp_path / "BA_CPS"
+    class_dir.mkdir()
+    suggestions_path = class_dir / TAGS_SUGGESTIONS_FILENAME
+    suggestions_path.write_text("- [x] Prüfung\n", encoding="utf-8")
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "classifier_paths.yaml").write_text(
+        f'class_paths:\n  BA_CPS: "{class_dir.as_posix()}"\n',
+        encoding="utf-8",
+    )
+    crawler = SimpleNamespace(config=SimpleNamespace(config_dir=config_dir))
+    watcher = Watcher.__new__(Watcher)
+    watcher.crawler = crawler
+    watcher._tag_store = MagicMock()
+    watcher._tag_store.get_suggestion_run.return_value = {
+        "updated_at": suggestions_path.stat().st_mtime - 1,
+    }
+    watcher.runtime_state = MagicMock()
+
+    with patch(
+        "mcp_university.crawler.watcher.apply_approved_tags_for_class",
+        return_value={"status": "applied"},
+    ) as apply_tags:
+        watcher._apply_newer_tag_approvals()
+        watcher._tag_store.get_suggestion_run.return_value = {
+            "updated_at": suggestions_path.stat().st_mtime + 1,
+        }
+        watcher._apply_newer_tag_approvals()
+
+    apply_tags.assert_called_once_with("BA_CPS", class_dir, watcher._tag_store)
+
+
 def test_crawler_skips_tags_suggestions_file(tmp_path: Path) -> None:
     """Stellt sicher, dass der Crawler .tags_suggestions.md beim Zusammenfassen überspringt."""
     from mcp_university.crawler.crawler import Crawler
@@ -323,6 +357,7 @@ def test_crawler_skips_tags_suggestions_file(tmp_path: Path) -> None:
 
     crawler = object.__new__(Crawler)
     crawler.config = SimpleNamespace(
+        config_dir=tmp_path,
         folders=SimpleNamespace(
             exclude_patterns=[],
             supported_extensions=[".md", ".eml", ".msg"],

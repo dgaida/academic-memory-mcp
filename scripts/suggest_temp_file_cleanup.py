@@ -222,6 +222,8 @@ def _only_generated_files(
 
     Args:
         file_names (Iterable[str]): Dateinamen eines Ordners.
+        cutoff_date (datetime | None): Optionaler Stichtag für die Altersprüfung.
+        folder_path (Path | None): Optionaler Ordnerpfad für Dateistatistiken.
 
     Returns:
         bool: True, wenn mindestens eine Datei existiert und alle dem Muster ".*.md" entsprechen.
@@ -371,6 +373,7 @@ def _is_okf_summary_in_email_class(path: Path, folder_path: Path, cutoff_date: d
     Args:
         path (Path): Zu prüfende Datei.
         folder_path (Path): Ordner, in dem die Datei liegt.
+        cutoff_date (datetime | None): Optionaler Stichtag für die Altersprüfung.
 
     Returns:
         bool: True, wenn ``Memory`` und ``okf`` als Geschwisterordner existieren.
@@ -457,6 +460,7 @@ def _is_orphaned_folder_summary(path: Path, folder_path: Path, cutoff_date: date
     Args:
         path (Path): Zu prüfender Dateipfad.
         folder_path (Path): Ordner, in dem die Zusammenfassungsdatei liegt.
+        cutoff_date (datetime | None): Optionaler Stichtag für die Altersprüfung.
 
     Returns:
         bool: True, wenn die Datei wie ".<Ordnername>_summary.md" heißt und der Ordner fehlt.

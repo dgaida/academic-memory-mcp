@@ -488,6 +488,26 @@ class EmailTagStore:
             )
             connection.commit()
 
+    def mark_class_reviewed(self, email_class: str) -> None:
+        """Speichert den Prüfzeitpunkt einer Vorschlagsdatei ohne Freigaben.
+
+        Args:
+            email_class: Name der E-Mailklasse.
+
+        Returns:
+            None.
+        """
+        with self._get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE tag_suggestion_runs
+                SET status = 'reviewed_no_approvals', updated_at = ?
+                WHERE email_class = ?
+                """,
+                (time.time(), email_class),
+            )
+            connection.commit()
+
     def get_suggestion_run(self, email_class: str) -> Optional[dict[str, Any]]:
         """Liest den letzten Laufstatus einer E-Mailklasse.
 

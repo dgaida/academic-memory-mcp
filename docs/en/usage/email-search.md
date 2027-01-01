@@ -25,7 +25,7 @@ and `StudentMails/SentItems`; after the processing GUI closes, it runs
 
 The work center is launched automatically through the current user's Windows Startup
 folder. The **Open email search** button next to the workflow button starts the previous
-six-tab search in an independent process and a new browser tab. The work center therefore
+legacy search in an independent process and a new browser tab. The work center therefore
 remains usable at the same time.
 
 For the **Email** channel, the generated text is additionally opened as an Outlook draft
@@ -33,14 +33,30 @@ with its subject, To recipients, and CC recipients, provided Outlook is already 
 If Outlook is closed, the text remains available in the work center. Drafts for
 **Discord** and **ILU** are only displayed in the enlarged text area for editing and
 copying. The **Exit** button in the header shuts down the work center cleanly.
+In addition to suggestions from the local address database, the recipient fields accept freely
+entered email addresses. Unknown addresses apply only to the current draft and are not stored
+in `email_addresses.db`. After a cluster or class has been selected, the interface displays the
+planned search context. Below the completed draft, it lists the local source files actually used.
+
+Clicking an appointment on the home page opens the previous appointment/profile view with
+participant emails, person and class folders, the profile, and the folder summary. The redundant
+“Appointments this week” list is omitted in this detail view; **Back** returns to the home page.
+The corresponding tab is hidden in the separate legacy GUI.
 
 The cluster view provides separate Inbox and SentItems lists, tag filters, an
 Explorer-style tree, class-specific appointments and tasks, and a search across email
 metadata and paths. Checking a task updates its `.todos_overview.md` file directly. Cluster
 definitions are used unchanged from `data/cache/email_class_clusters.json`; clusters are
 not merged.
+The **Persist tags** tab provides a class dropdown for the current cluster. Final tags from
+`.tags_suggestions.md` are displayed as checkboxes, and every change is written immediately
+to that same file. The tab also shows the ten most frequent original temporary tags from the
+suggestion file. The dropdown stays synchronized with the class list on the left.
+Clicking a frequent tag opens the cluster in which that tag occurs most often. Files and
+folders in the tree view can be opened with the Windows-registered default application by
+double-clicking them.
 
-The previous six-tab interface with person, assessment, and profile features continues to
+The previous legacy interface with person, assessment, and profile features continues to
 start through `email_class_nice_gui.bat`. Technically, it is also available through the
 legacy switch:
 
@@ -52,14 +68,26 @@ python scripts/email_class_gui_nicegui.py --legacy
 
 `email_class_gui_nicegui.py` is the central interface for working with exported emails. Switching between several search applications is no longer necessary. The selected email class provides shared context for the different views.
 
-The application combines six work areas:
+The separate legacy application combines five visible work areas:
 
 1. **Latest emails in the class:** Shows the 50 latest messages from both `Inbox` and `SentItems` for the selected class, providing an immediate overview of recent communication.  
 2. **By email address & profile:** Groups messages by contact, separates received and sent email, and displays an existing person profile. If no profile exists, it can be generated directly.  
 3. **Email quick search:** Searches across classes by name, address, subject, filename, and path. Results can be read in the interface or opened as a local file or folder.  
 4. **Archive topic search:** Researches a freely worded topic within the selected email archive. It first evaluates summaries and then inspects relevant original messages.  
-5. **Weekly appointments & profile:** Connects exported calendar appointments with participants, email histories, person folders, and profiles. This view is particularly useful for preparing meetings.  
-6. **Grade projects and theses:** Finds matching student folders, displays submitted documents and grading configurations, and starts the integrated creation of grading materials.  
+5. **Grade projects and theses:** Finds matching student folders, displays submitted documents and grading configurations, and starts the integrated creation of grading materials.
+
+The **Weekly appointments & profile** view remains fully functional, but it is opened through an
+appointment in the work center rather than displayed as a dedicated legacy tab.
+
+The watchdog automatically transfers tags approved by the user with `[x]` in
+`.tags_suggestions.md` to the tag database as soon as the Markdown file is newer than the last
+stored processing state for that class.
+
+When `data/cache/email_class_clusters.json` is regenerated,
+`scripts/cluster_email_classes.py` additionally reads the tool owner's profile from the
+configured `profiles_dir`. Documented functions such as examination-board chair or dean are
+included as role context for local clustering and favor suitable subject clusters without
+automatically merging classes.
 
 The NiceGUI interface therefore covers the former quick and class search features while adding person, appointment, research, and grading functions.
 

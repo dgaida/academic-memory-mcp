@@ -393,12 +393,14 @@ def prepare_class_summaries(
 def build_clustering_prompt(
     class_summaries: List[Dict[str, str]],
     num_clusters: int = 8,
+    owner_profile: str = "",
 ) -> str:
     """Erstellt den deutschen Prompt für das LLM-basierte Clustering der E-Mail-Klassen.
 
     Args:
         class_summaries (List[Dict[str, str]]): Vorbereitete Klassen-Übersichten.
         num_clusters (int): Gewünschte Anzahl an Clustern.
+        owner_profile: Lokaler Steckbrief des Tool-Owners als Rollenkontext.
 
     Returns:
         str: Vollständiger Prompt-Text inklusive Klassenliste und JSON-Schema.
@@ -415,6 +417,17 @@ def build_clustering_prompt(
 
     classes_formatted = "\n\n".join(class_blocks)
     exact_names_list = ", ".join(f'"{name}"' for name in class_names)
+    owner_context = owner_profile.strip()
+    owner_section = (
+        "ROLLENKONTEXT DES TOOL-OWNERS:\n"
+        f"{owner_context}\n\n"
+        "Berücksichtige die dort genannten Funktionen und Zuständigkeiten. "
+        "Naheliegende Rollen wie Prüfungsausschussvorsitz oder Dekan sollen "
+        "passende fachliche Cluster begünstigen, ohne die Klassenliste oder "
+        "die exakte Clusteranzahl zu verändern.\n\n"
+        if owner_context
+        else ""
+    )
 
     prompt = (
         f"Du erhältst {len(class_summaries)} E-Mail-Klassen einer Hochschule (TH Köln) "
@@ -430,6 +443,7 @@ def build_clustering_prompt(
         '- "Projekt- und Abschlussarbeiten"\n'
         '- "Privates"\n'
         '- "Divers" (für alles, was zu keinem anderen Cluster passt)\n\n'
+        f"{owner_section}"
         "VERBINDLICHE REGELN:\n"
         f"1. Erstelle genau {num_clusters} Cluster.\n"
         "2. JEDE der unten aufgeführten E-Mail-Klassen MUSS genau EINEM Cluster "
@@ -452,6 +466,46 @@ def build_clustering_prompt(
         f"{classes_formatted}\n"
     )
     return prompt
+
+
+def load_owner_profile(config: Any, max_chars: int = 6000) -> str:
+    """Lädt den lokalen Steckbrief des Tool-Owners für das Clustering.
+
+    Args:
+        config: Anwendungskonfiguration mit ``profiles_dir`` und Nutzerdaten.
+        max_chars: Maximale Zahl übernommener Zeichen.
+
+    Returns:
+        str: Steckbrieftext oder ein leerer String, falls kein Profil existiert.
+    """
+    user = getattr(config, "user", None)
+    configured_emails = list(getattr(user, "emails", []) or [])
+    primary_email = str(getattr(user, "email", "") or "").strip()
+    if primary_email and primary_email not in configured_emails:
+        configured_emails.insert(0, primary_email)
+    profiles_dir = Path(config.profiles_dir)
+    for email_address in configured_emails:
+        profile_path = profiles_dir / f"{email_address}.md"
+        try:
+            if profile_path.is_file():
+                profile_text = profile_path.read_text(
+                    encoding="utf-8",
+                    errors="replace",
+                ).strip()
+                if profile_text:
+                    logger.info(
+                        "Tool-Owner-Steckbrief für das Clustering geladen: %s",
+                        profile_path,
+                    )
+                    return profile_text[:max_chars]
+        except OSError as error:
+            logger.warning(
+                "Tool-Owner-Steckbrief %s konnte nicht gelesen werden: %s",
+                profile_path,
+                error,
+            )
+    logger.info("Kein lokaler Tool-Owner-Steckbrief für das Clustering gefunden.")
+    return ""
 
 
 def parse_clustering_response(response_text: str) -> Dict[str, Any]:
@@ -766,6 +820,7 @@ def main() -> None:
     clustering_prompt = build_clustering_prompt(
         class_summaries=prepared_summaries,
         num_clusters=args.num_clusters,
+        owner_profile=load_owner_profile(config),
     )
     logger.info(
         "Clustering-Prompt erstellt für %d Klassen (%d Zeichen). Übersprungen: %d.",

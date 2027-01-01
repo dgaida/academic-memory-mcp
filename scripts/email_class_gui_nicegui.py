@@ -1763,14 +1763,13 @@ class EmailClassApp:
                     on_click=request_shutdown
                 ).props('flat color=red-2').classes('text-white')
 
-        # Tabs Navigation mit 6 Reitern
+        # Navigation der bisherigen GUI; die Termin-/Steckbriefansicht wird
+        # ausschließlich aus der zentralen Arbeitszentrale heraus geöffnet.
         with ui.tabs().classes('w-full border-b bg-slate-50') as tabs:
             tab_recent = ui.tab('🕒 Letzte Mails der Klasse', icon='schedule')
             tab_address = ui.tab('👥 Nach E-Mail-Adresse & Steckbrief', icon='people')
             tab_search = ui.tab('🔍 E-Mail Schnellsuche', icon='search')
             tab_archive_search = ui.tab('🗂️ Archiv-Themensuche (nur EMailArchiv)', icon='topic')
-            tab_appointment = ui.tab('📅 Wochen-Termine & Steckbrief', icon='event')
-            tab_grading = ui.tab('📝 Projekt- und Abschlussarbeiten bewerten', icon='rate_review')
 
         with ui.tab_panels(tabs, value=tab_recent).classes('w-full h-full p-4'):
             # TAB 1: Letzte Mails
@@ -1789,21 +1788,10 @@ class EmailClassApp:
             with ui.tab_panel(tab_archive_search):
                 self._build_tab_archive_search()
 
-            # TAB 5: Termine & Steckbrief
-            with ui.tab_panel(tab_appointment):
-                self._build_tab_appointment()
-
-            # TAB 6: Projekt- und Abschlussarbeiten bewerten
-            with ui.tab_panel(tab_grading):
-                self._build_tab_grading()
-
         # Footer mit Statuszeile
         with ui.footer().classes('bg-slate-100 text-slate-700 text-xs px-4 py-1.5 border-t justify-between items-center'):
             self.status_label = ui.label('Bereit. Wähle oben eine Klasse oder navigiere durch die Tabs.')
             ui.label('MCP University • Offline-First').classes('text-slate-400 font-mono')
-
-        # Termine für Tab 4 initial asynchron laden
-        ui.timer(0.2, self.load_appointments, once=True)
 
     def _build_tab_recent(self) -> None:
         """Baut den Inhalt von Tab 1 (Letzte Mails der Klasse) mit Splitter auf."""
@@ -2126,30 +2114,65 @@ class EmailClassApp:
                             extras=['fenced-code-blocks', 'tables', 'code-friendly'],
                         ).classes('text-sm font-sans')
 
-    def _build_tab_appointment(self) -> None:
-        """Baut den Inhalt von Tab 5 (Wochen-Termine & Steckbrief) mit Splitter auf."""
+    def build_appointment_detail_view(
+        self,
+        appointment: Dict[str, Any],
+        back_callback: Any,
+    ) -> None:
+        """Baut die Termin-/Steckbriefansicht ohne die redundante Terminliste.
+
+        Args:
+            appointment: Bereits auf der Startseite ausgewählter Termin.
+            back_callback: Callback für die Rückkehr zur Arbeitszentrale.
+
+        Returns:
+            None.
+        """
+        with ui.row().classes('w-full items-center gap-3 px-2'):
+            ui.button(
+                'Zurück',
+                icon='arrow_back',
+                on_click=back_callback,
+            ).props('flat no-caps')
+            ui.label(appointment.get('subject', 'Termin & Steckbrief')).classes(
+                'text-xl font-bold'
+            )
+        self._build_tab_appointment(include_appointment_list=False)
+        ui.timer(0.05, lambda: self.on_appointment_selected(appointment), once=True)
+
+    def _build_tab_appointment(self, include_appointment_list: bool = True) -> None:
+        """Baut die Wochen-Termin-/Steckbriefansicht mit Splitter auf.
+
+        Args:
+            include_appointment_list: Zeigt bei ``True`` die Tabelle aus
+                ``appointments.md`` oberhalb der Teilnehmer-E-Mails an.
+
+        Returns:
+            None.
+        """
         with ui.splitter(value=48).classes('w-full h-[calc(100vh-170px)]') as splitter:
             with splitter.before:
                 with ui.column().classes('w-full p-2 gap-3 h-full overflow-y-auto'):
-                    with ui.row().classes('w-full items-center justify-between'):
-                        ui.label('📅 Termine dieser Woche (appointments.md)').classes('font-bold text-sm text-slate-700')
-                        self.refresh_appointments_btn = ui.button(
-                            'Termine aktualisieren',
-                            icon='refresh',
-                            on_click=self.load_appointments
-                        ).props('dense outline color=primary').classes('text-xs')
+                    if include_appointment_list:
+                        with ui.row().classes('w-full items-center justify-between'):
+                            ui.label('📅 Termine dieser Woche (appointments.md)').classes('font-bold text-sm text-slate-700')
+                            self.refresh_appointments_btn = ui.button(
+                                'Termine aktualisieren',
+                                icon='refresh',
+                                on_click=self.load_appointments
+                            ).props('dense outline color=primary').classes('text-xs')
 
-                    self.appointments_table = ui.table(
-                        columns=[
-                            {'name': 'start', 'label': 'Start / Datum', 'field': 'start', 'sortable': True, 'align': 'left'},
-                            {'name': 'subject', 'label': 'Betreff / Thema', 'field': 'subject', 'sortable': True, 'align': 'left'},
-                            {'name': 'participant', 'label': 'Teilnehmer', 'field': 'participant', 'sortable': True, 'align': 'left'},
-                        ],
-                        rows=[],
-                        row_key='start',
-                        pagination={'rowsPerPage': 6}
-                    ).classes('w-full cursor-pointer')
-                    self.appointments_table.on('rowClick', lambda e: self.on_appointment_selected(e.args[1]))
+                        self.appointments_table = ui.table(
+                            columns=[
+                                {'name': 'start', 'label': 'Start / Datum', 'field': 'start', 'sortable': True, 'align': 'left'},
+                                {'name': 'subject', 'label': 'Betreff / Thema', 'field': 'subject', 'sortable': True, 'align': 'left'},
+                                {'name': 'participant', 'label': 'Teilnehmer', 'field': 'participant', 'sortable': True, 'align': 'left'},
+                            ],
+                            rows=[],
+                            row_key='start',
+                            pagination={'rowsPerPage': 6}
+                        ).classes('w-full cursor-pointer')
+                        self.appointments_table.on('rowClick', lambda e: self.on_appointment_selected(e.args[1]))
 
                     # Verzeichnis & E-Mails des Teilnehmers
                     with ui.card().classes('w-full p-3 bg-slate-50 border border-slate-200 mt-2'):
