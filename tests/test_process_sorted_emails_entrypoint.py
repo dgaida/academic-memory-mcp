@@ -53,3 +53,19 @@ def test_process_sorted_emails_help_imports_neighboring_nicegui_module() -> None
     )
 
     assert neighboring_import.returncode == 0, neighboring_import.stderr
+
+
+def test_process_sorted_emails_default_config_is_classifier_paths() -> None:
+    """Prüft, dass classifier_paths.yaml der Standardwert für --config und EmailController ist.
+
+    Returns:
+        None.
+    """
+    from email_classifier.controller import EmailController
+
+    project_root = Path(__file__).resolve().parents[1]
+    script_text = (project_root / "scripts" / "process_sorted_emails.py").read_text(encoding="utf-8")
+    assert 'default="config/classifier_paths.yaml"' in script_text
+
+    controller = EmailController(use_action_classifier=False)
+    assert controller.config_path == "config/classifier_paths.yaml"

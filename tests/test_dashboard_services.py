@@ -3,6 +3,8 @@
 from datetime import date
 import json
 from pathlib import Path
+import sys
+from unittest.mock import patch
 
 from mcp_university.gui.dashboard_services import (
     EmailAddressStore,
@@ -11,6 +13,7 @@ from mcp_university.gui.dashboard_services import (
     collect_dashboard_tasks,
     count_student_mails,
     load_email_clusters,
+    run_email_workflow,
     set_task_completed,
 )
 
@@ -215,3 +218,42 @@ def test_context_retriever_includes_summary_and_email_sources(tmp_path: Path) ->
 
     assert {hit.source_kind for hit in hits} == {"Zusammenfassung", "E-Mail"}
     assert {hit.path for hit in hits} == {summary_path, email_path}
+
+
+def test_run_email_workflow_passes_expected_process_sorted_emails_args(tmp_path: Path) -> None:
+    """Prüft den Aufruf von process_sorted_emails.py aus der Arbeitszentrale.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None.
+    """
+    student_mails_root = tmp_path / "StudentMails"
+    recorded_commands: list[list[str]] = []
+
+    class FakeCompleted:
+        returncode = 0
+
+    def fake_run(command: list[str], **kwargs: object) -> FakeCompleted:
+        recorded_commands.append(command)
+        return FakeCompleted()
+
+    with patch("mcp_university.gui.dashboard_services.subprocess.run", side_effect=fake_run):
+        results = run_email_workflow(tmp_path, student_mails_root)
+
+    assert results == [
+        ("process_sorted_emails", 0),
+        ("replenish_datasets", 0),
+        ("suggest_temp_file_cleanup", 0),
+    ]
+    assert recorded_commands[0] == [
+        sys.executable,
+        "scripts/process_sorted_emails.py",
+        "--config",
+        str(Path("config") / "classifier_paths.yaml"),
+        "--age-months",
+        "3",
+        "--use-mcp",
+        str(student_mails_root),
+    ]

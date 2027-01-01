@@ -506,7 +506,7 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="Verarbeitet sortierte E-Mails und generiert Antworten.")
     parser.add_argument("source_dir", help="Quellordner der E-Mails")
-    parser.add_argument("--config", default="config/folders.yaml", help="Pfad zur Konfiguration")
+    parser.add_argument("--config", default="config/classifier_paths.yaml", help="Pfad zur Konfiguration")
     parser.add_argument("--debug", action="store_true", default=DEBUG, help="Speichert LLM-Prompts und extrahierte Mails (Default: False)")
     parser.add_argument("--no-debug", action="store_false", dest="debug", help="Deaktiviert das Speichern von Prompts")
     parser.add_argument("--use-mcp", action="store_true", help="Nutzt den MCP Server für Tools")

@@ -769,7 +769,19 @@ def run_email_workflow(project_root: Path, student_mails_root: Path) -> list[tup
         list[tuple[str, int]]: Skriptnamen und Rückgabecodes.
     """
     commands = [
-        ("process_sorted_emails", [sys.executable, "scripts/process_sorted_emails.py", str(student_mails_root)]),
+        (
+            "process_sorted_emails",
+            [
+                sys.executable,
+                "scripts/process_sorted_emails.py",
+                "--config",
+                str(Path("config") / "classifier_paths.yaml"),
+                "--age-months",
+                "3",
+                "--use-mcp",
+                str(student_mails_root),
+            ],
+        ),
         ("replenish_datasets", [sys.executable, "scripts/replenish_datasets.py"]),
         ("suggest_temp_file_cleanup", [sys.executable, "scripts/suggest_temp_file_cleanup.py"]),
     ]

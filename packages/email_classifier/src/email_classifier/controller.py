@@ -54,7 +54,7 @@ class EmailController(ReportMixin):
 
     def __init__(
         self,
-        config_path: str = "config/folders.yaml",
+        config_path: str = "config/classifier_paths.yaml",
         use_mcp: bool = False,
         use_cloud: bool = False,
         cloud_provider: str = "openai",
