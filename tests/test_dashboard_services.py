@@ -1,0 +1,130 @@
+"""Tests für die Dienste der Academic-Memory-Arbeitszentrale."""
+
+from datetime import date
+import json
+from pathlib import Path
+
+from mcp_university.gui.dashboard_services import (
+    EmailAddressStore,
+    build_file_tree,
+    collect_dashboard_tasks,
+    count_student_mails,
+    load_email_clusters,
+    set_task_completed,
+)
+
+
+def test_address_store_accepts_only_full_addresses(tmp_path: Path) -> None:
+    """Prüft Initialisierung, Normalisierung und Präfixsuche.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None.
+    """
+    source = tmp_path / "student_domains.md"
+    source.write_text("@example.org\nMax.Mustermann@example.org\n", encoding="utf-8")
+    store = EmailAddressStore(tmp_path / "addresses.db")
+
+    assert store.initialize_from_domains_file(source) == 1
+    assert store.add("ERIKA.MUSTERFRAU@example.org", "Erika Musterfrau") is True
+    assert store.add("@invalid.example") is False
+    assert [item["address"] for item in store.suggest("muster")] == [
+        "erika.musterfrau@example.org",
+        "max.mustermann@example.org",
+    ]
+
+
+def test_cluster_loader_merges_ninth_cluster_and_missing_classes(tmp_path: Path) -> None:
+    """Prüft die Normalisierung der fehlerhaften Neun-Cluster-Cachedatei.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None.
+    """
+    source = tmp_path / "clusters.json"
+    source.write_text(
+        json.dumps(
+            {
+                "clusters": [
+                    {"name": f"Cluster {index}", "classes": [f"Class{index}"]}
+                    for index in range(7)
+                ]
+                + [{"name": "Divers & Unklassifiziert", "classes": ["Divers"]}]
+                + [{"name": "Divers", "classes": ["Overflow"]}]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    clusters = load_email_clusters(source, {"Missing": tmp_path}, maximum_clusters=8)
+
+    assert len(clusters) == 8
+    divers = next(cluster for cluster in clusters if cluster["name"] == "Divers & Unklassifiziert")
+    assert set(divers["classes"]) == {"Divers", "Overflow", "Missing"}
+
+
+def test_tasks_are_filtered_and_can_be_completed(tmp_path: Path) -> None:
+    """Prüft Zeitfenster, überfällige Aufgaben und Markdown-Persistenz.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None.
+    """
+    todo_path = tmp_path / ".todos_overview.md"
+    todo_path.write_text(
+        "# Aufgaben\n\n- 2026-12-31: Überfällig\n- [ ] 2027-01-05: Bald\n- 2027-02-01: Später\n",
+        encoding="utf-8",
+    )
+
+    tasks = collect_dashboard_tasks({"Testklasse": tmp_path}, date(2027, 1, 1), days=7)
+
+    assert [task.text for task in tasks] == [
+        "2026-12-31: Überfällig",
+        "2027-01-05: Bald",
+    ]
+    set_task_completed(tasks[0])
+    assert "- [x] 2026-12-31: Überfällig" in todo_path.read_text(encoding="utf-8")
+
+
+def test_count_student_mails_separates_directions(tmp_path: Path) -> None:
+    """Prüft den Workflow-Zähler für Inbox und SentItems.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None.
+    """
+    (tmp_path / "Inbox").mkdir()
+    (tmp_path / "SentItems").mkdir()
+    (tmp_path / "Inbox" / "one.msg").write_text("", encoding="utf-8")
+    (tmp_path / "SentItems" / "two.eml").write_text("", encoding="utf-8")
+    (tmp_path / "SentItems" / "ignore.txt").write_text("", encoding="utf-8")
+
+    assert count_student_mails(tmp_path) == {"Inbox": 1, "SentItems": 1, "total": 2}
+
+
+def test_file_tree_filter_keeps_matching_ancestors(tmp_path: Path) -> None:
+    """Prüft die Dateinamensuche in der Explorer-Baumstruktur.
+
+    Args:
+        tmp_path: Temporäres Testverzeichnis.
+
+    Returns:
+        None.
+    """
+    matching_folder = tmp_path / "Semester"
+    matching_folder.mkdir()
+    (matching_folder / "Pruefungsordnung.pdf").write_text("", encoding="utf-8")
+    (matching_folder / "unrelated.txt").write_text("", encoding="utf-8")
+
+    tree = build_file_tree([tmp_path], query="pruefung")
+
+    assert tree[0]["children"][0]["children"][0]["label"] == "Pruefungsordnung.pdf"
+    assert len(tree[0]["children"][0]["children"]) == 1

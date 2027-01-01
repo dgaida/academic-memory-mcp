@@ -150,6 +150,8 @@ class UserConfig(BaseModel):
     future_others_dir: str = r"D:\TH_Koeln\MailTrainingDataFuture\Others"
     po_wechsel_pdf: str = r"D:\TH_Koeln\PAV\Studierende\PO-Wechsel\InfosPOWechselHärtefall.pdf"
     okf_bundle_dir: str = "D:/PAV/okf"
+    student_mails_dir: str = r"D:\TH_Koeln\StudentMails"
+    student_domains_path: str = r"D:\TH_Koeln\StudentMails\student_domains.md"
 
     @model_validator(mode="before")
     @classmethod
@@ -373,6 +375,27 @@ class Config:
             Path: OKF-Verzeichnis.
         """
         return self._path_setting("MCP_UNIVERSITY_OKF_BUNDLE_DIR", self.user.okf_bundle_dir)
+
+    @property
+    def student_mails_dir(self) -> Path:
+        """Quellverzeichnis des zentralen E-Mail-Workflows.
+
+        Returns:
+            Path: StudentMails-Verzeichnis mit Inbox und SentItems.
+        """
+        return self._path_setting("MCP_UNIVERSITY_STUDENT_MAILS_DIR", self.user.student_mails_dir)
+
+    @property
+    def student_domains_path(self) -> Path:
+        """Quelldatei für initial bekannte vollständige E-Mail-Adressen.
+
+        Returns:
+            Path: Pfad zu ``student_domains.md``.
+        """
+        return self._path_setting(
+            "MCP_UNIVERSITY_STUDENT_DOMAINS_PATH",
+            self.user.student_domains_path,
+        )
 
     @property
     def data_dir(self) -> Path:

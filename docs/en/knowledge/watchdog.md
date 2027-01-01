@@ -67,13 +67,15 @@ each configured email class folder:
   folders are read (no deeper subdirectories).  
 - Open entries are extracted from every `Offene Aufgaben` section and passed to  
   the local LLM (`Summarizer.consolidate_todos`).  
-- The LLM removes duplicates and moves any recognized deadline or date to the  
+- The LLM removes duplicates, keeps only tasks assigned to the configured tool  
+  owner (`config.user.name`), and moves any recognized deadline or date to the  
   beginning of the task in `YYYY-MM-DD: ...` format.  
 - The Watchdog then sorts deterministically by urgency: tasks with the earliest  
   date appear at the top, followed by tasks without a date.  
 - The summarization prompts in `Summarizer` instruct the model to always attach  
   the deadline or—if unknown—the date of the source email or document in
-  `YYYY-MM-DD` format to open tasks.  
+  `YYYY-MM-DD` format as well as the responsible person (`[Zuständig: <Name>]`)  
+  to open tasks.  
 - Writes to `.todos_overview.md` itself do not re-trigger the Watchdog.  
 
 ## Email tagging (suggestions & approval)

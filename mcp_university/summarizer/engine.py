@@ -13,16 +13,32 @@ class Summarizer:
     vordefinierten Prompts für den universitären Kontext.
     """
 
-    def __init__(self, model: str = None, base_url: str = None) -> None:
+    def __init__(self, model: str = None, base_url: str = None, owner_name: Optional[str] = None) -> None:
         """Initialisiert den Summarizer mit Modellkonfiguration.
 
         Args:
             model (str, optional): Name des zu verwendenden Modells.
             base_url (str, optional): Basis-URL des API-Servers.
+            owner_name (Optional[str], optional): Name des Tool-Besitzers für Aufgaben-Zuordnungen.
         """
         self.client = LLMClientWrapper(model=model, base_url=base_url)
         self.model = self.client.model
+        self.owner_name = owner_name
         logger.debug(f"Summarizer initialized with model={self.model}")
+
+    def _resolve_owner_label(self, owner_name: Optional[str] = None) -> str:
+        """Liefert einen lesbaren Namen für den Besitzer des Tools.
+
+        Args:
+            owner_name (Optional[str]): Optional explizit übergebener Besitzername.
+
+        Returns:
+            str: Name des Tool-Besitzers oder eine allgemeine Bezeichnung.
+        """
+        candidate = owner_name if isinstance(owner_name, str) and owner_name.strip() else getattr(self, "owner_name", None)
+        if isinstance(candidate, str) and candidate.strip():
+            return candidate.strip()
+        return "der Besitzer des Tools"
 
     def _identify_document_type(self, content: str) -> str:
         """Identifiziert den Dokumenttyp basierend auf dem Inhalt des Dokuments (erste Seite/Anfang).
@@ -67,9 +83,19 @@ Textanfang:
         else:
             return self._summarize_short_doc(filename, content)
 
-    def _summarize_email(self, filename: str, content: str) -> Optional[str]:
-        """Erstellt eine Zusammenfassung für eine E-Mail."""
+    def _summarize_email(self, filename: str, content: str, owner_name: Optional[str] = None) -> Optional[str]:
+        """Erstellt eine Zusammenfassung für eine E-Mail.
+
+        Args:
+            filename (str): Dateiname der E-Mail.
+            content (str): Textinhalt der E-Mail.
+            owner_name (Optional[str]): Optionaler Name des Tool-Besitzers.
+
+        Returns:
+            Optional[str]: Generierte Markdown-Zusammenfassung oder None bei Fehlern.
+        """
         logger.info(f"Summarizing email: {filename}")
+        owner_label = self._resolve_owner_label(owner_name)
         system_prompt = "Du bist ein Assistent für universitäres Wissensmanagement. Erstelle Zusammenfassungen von E-Mails auf Deutsch."
         user_prompt = f"""Fasse die folgende E-Mail kurz und präzise zusammen.
 Dateiname: {filename}
@@ -84,8 +110,8 @@ Format:
 # Kernaussage
 (Zusammenfassung des Inhalts)
 # Aufgaben/Aktionen
-(Führe bei jeder Aufgabe immer die Deadline im Format YYYY-MM-DD an; falls keine Deadline bekannt ist, gib das Datum der E-Mail im Format YYYY-MM-DD an.)
-- YYYY-MM-DD: Aufgabe 1
+(Führe bei jeder Aufgabe immer die Deadline im Format YYYY-MM-DD an; falls keine Deadline bekannt ist, gib das Datum der E-Mail im Format YYYY-MM-DD an. Gib außerdem immer eindeutig an, für wen die Aufgabe ist, z. B. '[Zuständig: {owner_label}]' oder '[Zuständig: <Name>]'.)
+- YYYY-MM-DD: [Zuständig: <Name>] Aufgabe 1
 - ...
 # Wichtige Termine/Deadlines
 - YYYY-MM-DD: Beschreibung
@@ -169,9 +195,24 @@ Inhalt:
                 logger.error("Likely Out of Memory error from LLM.")
             return None
 
-    def summarize_folder(self, folder_name: str, item_summaries: List[str]) -> Optional[str]:
-        """Erstellt eine aggregierte Zusammenfassung für einen Ordner auf Deutsch."""
+    def summarize_folder(
+        self,
+        folder_name: str,
+        item_summaries: List[str],
+        owner_name: Optional[str] = None,
+    ) -> Optional[str]:
+        """Erstellt eine aggregierte Zusammenfassung für einen Ordner auf Deutsch.
+
+        Args:
+            folder_name (str): Relativer Ordnerpfad.
+            item_summaries (List[str]): Zusammenfassungen der enthaltenen Dateien/Unterordner.
+            owner_name (Optional[str]): Optionaler Name des Tool-Besitzers.
+
+        Returns:
+            Optional[str]: Generierte Ordner-Zusammenfassung oder None bei Fehlern.
+        """
         logger.info(f"Summarizing folder: {folder_name}")
+        owner_label = self._resolve_owner_label(owner_name)
         items_combined = "\n---\n".join(item_summaries)
 
         system_prompt = "Du bist ein Assistent für universitäres Wissensmanagement. Erstelle Ordner-Zusammenfassungen auf Deutsch."
@@ -188,8 +229,8 @@ Format:
 # Status
 (Zusammenfassung des Fortschritts falls relevant)
 # Offene Aufgaben
-(Führe bei jeder offenen Aufgabe immer die Deadline im Format YYYY-MM-DD an; falls keine Deadline bekannt ist, gib das Datum der E-Mail bzw. des Dokuments im Format YYYY-MM-DD an, aus dem die Aufgabe extrahiert wurde.)
-- YYYY-MM-DD: Aufgabe 1
+(Führe bei jeder offenen Aufgabe immer die Deadline im Format YYYY-MM-DD an; falls keine Deadline bekannt ist, gib das Datum der E-Mail bzw. des Dokuments im Format YYYY-MM-DD an, aus dem die Aufgabe extrahiert wurde. Gib außerdem bei JEDER Aufgabe eindeutig an, für wen sie bestimmt ist, z. B. '[Zuständig: {owner_label}]' oder '[Zuständig: <Name der Person>]'.)
+- YYYY-MM-DD: [Zuständig: <Name>] Aufgabe 1
 - ...
 # Wichtige Dokumente
 - Dokument 1
@@ -202,9 +243,24 @@ Inhalte:
 """
         return self._chat_request(system_prompt, user_prompt)
 
-    def summarize_email_conversation(self, folder_name: str, conversation_content: str) -> Optional[str]:
-        """Erstellt eine Zusammenfassung eines E-Mail-Schriftverkehrs (Inbox & SentItems)."""
+    def summarize_email_conversation(
+        self,
+        folder_name: str,
+        conversation_content: str,
+        owner_name: Optional[str] = None,
+    ) -> Optional[str]:
+        """Erstellt eine Zusammenfassung eines E-Mail-Schriftverkehrs (Inbox & SentItems).
+
+        Args:
+            folder_name (str): Relativer Ordnerpfad bzw. Konversationsname.
+            conversation_content (str): Chronologischer E-Mail-Inhalt.
+            owner_name (Optional[str]): Optionaler Name des Tool-Besitzers.
+
+        Returns:
+            Optional[str]: Generierte Konversationszusammenfassung oder None bei Fehlern.
+        """
         logger.info(f"Summarizing email conversation in folder: {folder_name}")
+        owner_label = self._resolve_owner_label(owner_name)
 
         system_prompt = "Du bist ein Assistent für universitäres Wissensmanagement. Analysiere den E-Mail-Schriftverkehr auf Deutsch."
         user_prompt = f"""Analysiere den folgenden chronologischen E-Mail-Schriftverkehr aus dem Ordner '{folder_name}'.
@@ -221,8 +277,8 @@ Format:
 # Chronologischer Verlauf
 (Kurze Zusammenfassung der wichtigsten Etappen)
 # Offene Punkte & Next Steps
-(Führe bei jedem offenen Punkt immer die Deadline im Format YYYY-MM-DD an; falls keine Deadline bekannt ist, gib das Datum der E-Mail im Format YYYY-MM-DD an, aus dem der Punkt extrahiert wurde.)
-- [ ] YYYY-MM-DD: Punkt 1 (Was ist noch zu tun?)
+(Führe bei jedem offenen Punkt immer die Deadline im Format YYYY-MM-DD an; falls keine Deadline bekannt ist, gib das Datum der E-Mail im Format YYYY-MM-DD an, aus dem der Punkt extrahiert wurde. Kennzeichne bei JEDEM Punkt eindeutig, wer zuständig ist – z. B. '[Zuständig: {owner_label}]' oder '[Zuständig: <Name der anderen Person>]'.)
+- [ ] YYYY-MM-DD: [Zuständig: <Name>] Punkt 1 (Was ist noch zu tun?)
 # Erledigte Punkte
 - [x] Punkt A (Was wurde bereits geklärt/beantwortet?)
 # Wichtige Termine & Fristen
@@ -259,23 +315,33 @@ Schriftverkehr:
             return "Herr"
         return "Herr/Frau"
 
-    def consolidate_todos(self, class_name: str, raw_todos: List[str]) -> Optional[str]:
-        """Dedupliziert und normalisiert offene Aufgaben einer E-Mailklasse mittels LLM.
+    def consolidate_todos(
+        self,
+        class_name: str,
+        raw_todos: List[str],
+        owner_name: Optional[str] = None,
+    ) -> Optional[str]:
+        """Dedupliziert, filtert und normalisiert offene Aufgaben des Tool-Besitzers mittels LLM.
 
-        Entfernt Dubletten und stellt bekannte Deadlines oder Datumsangaben im Format
-        ``YYYY-MM-DD: ...`` an den Anfang jeder Aufgabe, damit ein nachgelagerter
-        Sortieralgorithmus die Aufgaben nach Dringlichkeit ordnen kann.
+        Entfernt Dubletten, filtert Aufgaben für andere Personen heraus und stellt
+        bekannte Deadlines oder Datumsangaben im Format ``YYYY-MM-DD: ...`` an den
+        Anfang jeder Aufgabe, damit ein nachgelagerter Sortieralgorithmus die Aufgaben
+        nach Dringlichkeit ordnen kann.
 
         Args:
             class_name (str): Name bzw. Ordnername der E-Mailklasse.
             raw_todos (List[str]): Extrahierte offene Aufgaben aus den Summary-Dateien.
+            owner_name (Optional[str]): Name des Tool-Besitzers, dessen Aufgaben behalten werden.
 
         Returns:
             Optional[str]: Bereinigte Markdown-Aufgabenliste oder None bei Fehlern.
         """
         if not raw_todos:
             return None
-        logger.info(f"Consolidating {len(raw_todos)} open tasks for class: {class_name}")
+        owner_label = self._resolve_owner_label(owner_name)
+        logger.info(
+            f"Consolidating {len(raw_todos)} open tasks for class: {class_name} (owner: {owner_label})"
+        )
         todos_text = "\n".join(f"- {item}" for item in raw_todos)
         system_prompt = (
             "Du bist ein Assistent für universitäres Aufgabenmanagement. "
@@ -284,10 +350,11 @@ Schriftverkehr:
         user_prompt = f"""Konsolidiere die folgenden offenen Aufgaben der E-Mailklasse '{class_name}'.
 
 Regeln:
-1. Entferne exakte und inhaltliche Duplikate. Führe zusammengehörige Einträge sinnvoll zusammen und behalte dabei die präzisere bzw. frühere Deadline.
-2. Wenn eine Aufgabe eine Deadline oder generell eine Datumsangabe enthält, stelle das Datum IMMER an den Anfang der Aufgabe im ISO-Format 'YYYY-MM-DD: <Aufgabe>'. Wandle deutsche Datumsformate (z. B. 15.01.2027) in 2027-01-15 um.
-3. Wenn eine Aufgabe kein Datum enthält, lasse kein künstliches Datum ergänzen.
-4. Gib ausschließlich eine flache Markdown-Aufzählung zurück (eine Aufgabe pro Zeile, beginnend mit '- '), ohne Einleitung, Überschriften oder Kommentar.
+1. Behalte AUSSCHLIESSLICH Aufgaben für {owner_label} (den Besitzer des Tools). Entferne alle Aufgaben, die eindeutig für andere Personen (z. B. Studierende, Kolleginnen/Kollegen, externe Ansprechpartner) bestimmt sind.
+2. Entferne exakte und inhaltliche Duplikate. Führe zusammengehörige Einträge sinnvoll zusammen und behalte dabei die präzisere bzw. frühere Deadline.
+3. Wenn eine Aufgabe eine Deadline oder generell eine Datumsangabe enthält, stelle das Datum IMMER an den Anfang der Aufgabe im ISO-Format 'YYYY-MM-DD: <Aufgabe>'. Wandle deutsche Datumsformate (z. B. 15.01.2027) in 2027-01-15 um.
+4. Wenn eine Aufgabe kein Datum enthält, lasse kein künstliches Datum ergänzen.
+5. Gib ausschließlich eine flache Markdown-Aufzählung zurück (eine Aufgabe pro Zeile, beginnend mit '- '), ohne Einleitung, Überschriften oder Kommentar. Wenn keine Aufgaben für {owner_label} übrig bleiben, gib nichts zurück.
 
 Rohliste der offenen Aufgaben:
 {todos_text[:40000]}

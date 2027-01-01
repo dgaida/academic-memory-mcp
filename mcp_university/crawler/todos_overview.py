@@ -239,6 +239,7 @@ def update_todos_overview_for_class(
     class_dir: Path,
     summarizer: Any,
     reference_date: Optional[datetime] = None,
+    owner_name: Optional[str] = None,
 ) -> Optional[Path]:
     """Erstellt oder aktualisiert ``.todos_overview.md`` für einen E-Mailklassen-Ordner.
 
@@ -246,6 +247,7 @@ def update_todos_overview_for_class(
         class_dir (Path): Wurzelordner der E-Mailklasse.
         summarizer (Any): Summarizer-Instanz mit ``consolidate_todos``.
         reference_date (Optional[datetime]): Optionales Referenzdatum für Tests.
+        owner_name (Optional[str]): Optionaler Name des Tool-Besitzers zur Filterung der Aufgaben.
 
     Returns:
         Optional[Path]: Pfad zur geschriebenen ``.todos_overview.md`` oder None,
@@ -270,8 +272,10 @@ def update_todos_overview_for_class(
         "",
         f"Stand: {now.strftime('%Y-%m-%d %H:%M')}",
         f"Berücksichtigte Semester: {', '.join(existing_semesters)}",
-        "",
     ]
+    if isinstance(owner_name, str) and owner_name.strip():
+        header_lines.append(f"Zuständig: {owner_name.strip()}")
+    header_lines.append("")
 
     if not raw_tasks:
         content = "\n".join(header_lines + ["Keine offenen Aufgaben."]) + "\n"
@@ -279,7 +283,12 @@ def update_todos_overview_for_class(
         logger.info("TODO-Übersicht aktualisiert (keine offenen Aufgaben): %s", overview_path)
         return overview_path
 
-    consolidated = summarizer.consolidate_todos(class_dir.name, raw_tasks)
+    if isinstance(owner_name, str) and owner_name.strip():
+        consolidated = summarizer.consolidate_todos(
+            class_dir.name, raw_tasks, owner_name=owner_name.strip()
+        )
+    else:
+        consolidated = summarizer.consolidate_todos(class_dir.name, raw_tasks)
     if not consolidated or not consolidated.strip():
         logger.warning(
             "LLM-Konsolidierung für %s lieferte kein Ergebnis; bestehende %s bleibt unverändert.",

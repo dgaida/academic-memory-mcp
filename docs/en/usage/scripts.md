@@ -35,9 +35,16 @@ python scripts/email_class_gui.py
 ```
 
 ### Email & Appointment Center (NiceGUI)
-Modern NiceGUI interface for email classes, quick search, and the **“Weekly Appointments & Profile”** tab. The appointment tab can switch between profiles when multiple people are invited, determines the matching email class from the appointment title (direct class name, trained classifier, local Ollama fallback), shows the class folder with a clickable top-level folder structure, and displays the matched person's `.emails_summary.md` in an enlarged view. See [Appointment Management](appointment-management.md) for details.
+The central work center combines the weekly calendar, TODOs, local message drafts,
+cluster/tag navigation, a file tree, and the complete email workflow:
+
 ```bash
 python scripts/email_class_gui_nicegui.py
+```
+
+Modern NiceGUI interface for email classes, quick search, and the **“Weekly Appointments & Profile”** tab. The appointment tab can switch between profiles when multiple people are invited, determines the matching email class from the appointment title (direct class name, trained classifier, local Ollama fallback), shows the class folder with a clickable top-level folder structure, and displays the matched person's `.emails_summary.md` in an enlarged view. See [Appointment Management](appointment-management.md) for details.
+```bash
+python scripts/email_class_gui_nicegui.py --legacy
 ```
 
 The class-based view also considers manually confirmed secondary labels from `data/email_label_manifest.json`. These results physically remain in their primary class folder and are marked as **Secondary label** in the email tables. Secondary labels are maintained in the classifier analysis and in the second tab of the NiceGUI email-processing workflow; see [Training & Evaluation](../packages/email-classifier/training.md#manual-secondary-labels-in-preparation-for-multilabel-training) for details.

@@ -35,9 +35,16 @@ python scripts/email_class_gui.py
 ```
 
 ### E-Mail- & Termin-Zentrale (NiceGUI)
-Moderne NiceGUI-Oberfläche für E-Mail-Klassen, Schnellsuche und den Tab **„Wochen-Termine & Steckbrief“**. Der Termin-Tab kann bei mehreren eingeladenen Personen zwischen deren Steckbriefen wechseln, bestimmt die passende E-Mail-Klasse aus dem Termintitel (direkter Klassenname, trainierter Klassifikator, lokaler Ollama-Fallback), zeigt den Klassenordner samt klickbarer oberster Ordnerstruktur und stellt die `.emails_summary.md` des gefundenen Personenordners in einer vergrößerten Ansicht dar. Details finden Sie unter [Terminverwaltung](appointment-management.md).
+Die zentrale Arbeitsoberfläche bündelt Wochenkalender, TODOs, lokale Nachrichtenentwürfe,
+Cluster-/Tag-Navigation, Dateibaum und den vollständigen E-Mail-Workflow:
+
 ```bash
 python scripts/email_class_gui_nicegui.py
+```
+
+Moderne NiceGUI-Oberfläche für E-Mail-Klassen, Schnellsuche und den Tab **„Wochen-Termine & Steckbrief“**. Der Termin-Tab kann bei mehreren eingeladenen Personen zwischen deren Steckbriefen wechseln, bestimmt die passende E-Mail-Klasse aus dem Termintitel (direkter Klassenname, trainierter Klassifikator, lokaler Ollama-Fallback), zeigt den Klassenordner samt klickbarer oberster Ordnerstruktur und stellt die `.emails_summary.md` des gefundenen Personenordners in einer vergrößerten Ansicht dar. Details finden Sie unter [Terminverwaltung](appointment-management.md).
+```bash
+python scripts/email_class_gui_nicegui.py --legacy
 ```
 
 Die klassenbasierte Anzeige berücksichtigt zusätzlich manuell bestätigte Zweitlabels aus `data/email_label_manifest.json`. Solche Treffer bleiben physisch in ihrem Hauptklassenordner und werden in den Mailtabellen als **Zweitlabel** gekennzeichnet. Zweitlabels werden in der Klassifikatoranalyse und im zweiten Tab der NiceGUI-E-Mail-Verarbeitung gepflegt; Einzelheiten stehen unter [Training & Evaluierung](../packages/email-classifier/training.md#manuelle-zweitlabels-als-vorbereitung-auf-multilabel-training).

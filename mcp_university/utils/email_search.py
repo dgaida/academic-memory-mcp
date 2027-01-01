@@ -10,6 +10,7 @@ from typing import List, Dict, Any, Optional, Set, Tuple
 from datetime import datetime
 
 from mcp_university.config import get_config
+from mcp_university.gui.dashboard_services import EmailAddressStore
 from academic_parser.mail_parser import MailParser
 from mcp_university.utils.email_label_manifest import EmailLabelManifest, email_filename_id
 
@@ -51,6 +52,7 @@ class EmailSearchEngine:
         self.cache_file.parent.mkdir(parents=True, exist_ok=True)
         self.mail_parser = MailParser()
         self.label_manifest = EmailLabelManifest()
+        self.address_store = EmailAddressStore()
         self.index: List[Dict[str, Any]] = []
         self._class_paths_cache: Optional[Dict[str, Path]] = None
         self._train_test_paths_cache: Optional[List[Path]] = None
@@ -337,6 +339,7 @@ class EmailSearchEngine:
 
             try:
                 details = self.mail_parser.get_email_details(file_path)
+                self.address_store.add_mail_details(details)
                 # Sicherstellen, dass das Datum ein String ist für JSON
                 date_val = details.get("date")
                 if isinstance(date_val, datetime):

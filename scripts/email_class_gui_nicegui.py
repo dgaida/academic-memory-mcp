@@ -3724,10 +3724,23 @@ def main() -> None:
         action="store_true",
         help="Deaktiviert Auto-Reload (empfohlen für Production/Native)"
     )
+    parser.add_argument(
+        "--legacy",
+        action="store_true",
+        help="Startet die bisherige Detailansicht statt der zentralen Arbeitsoberfläche.",
+    )
     args = parser.parse_args()
 
-    app_instance = EmailClassApp()
-    app_instance.build_ui()
+    if args.legacy:
+        app_instance = EmailClassApp()
+    else:
+        from scripts.academic_memory_dashboard import AcademicMemoryDashboard
+
+        app_instance = AcademicMemoryDashboard()
+    if args.legacy:
+        app_instance.build_ui()
+    else:
+        app_instance.build()
 
     logger.info(
         "Starte NiceGUI-Interface (native=%s, port=%s, reload=%s, Log=%s).",
@@ -3739,7 +3752,7 @@ def main() -> None:
 
     try:
         ui.run(
-            title="Academic Memory — E-Mail & Termin-Zentrale",
+            title="Academic Memory — Arbeitszentrale",
             native=args.native,
             port=args.port,
             reload=not args.no_reload,

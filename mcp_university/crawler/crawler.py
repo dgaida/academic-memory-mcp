@@ -196,11 +196,29 @@ class Crawler:
         existing_folder_summary = self.store.get_summary("folder", folder_id)
         summary_path = self._get_summary_path(dir_path, parent_id)
 
+        # Leere E-Mail-Klassen-Wurzelordner über Train-/Testdaten zusammenfassen,
+        # sofern noch keine parallele ._summary.md existiert.
+        if (
+            parent_id is None
+            and not item_summaries
+            and not self._find_existing_summary_file(dir_path, parent_id)
+        ):
+            dataset_summaries = self._collect_empty_class_dataset_summaries(dir_path)
+            if dataset_summaries:
+                item_summaries.extend(dataset_summaries)
+                any_changed = True
+
         folder_summary = None
         if item_summaries:
             if any_changed or not existing_folder_summary or not summary_path.exists():
                 logger.info(f"Generating folder summary for: {relative_path}")
-                folder_summary = self.summarizer.summarize_folder(str(relative_path), item_summaries)
+                owner_name = self._get_owner_name()
+                if owner_name:
+                    folder_summary = self.summarizer.summarize_folder(
+                        str(relative_path), item_summaries, owner_name=owner_name
+                    )
+                else:
+                    folder_summary = self.summarizer.summarize_folder(str(relative_path), item_summaries)
 
                 if not folder_summary:
                     logger.error(f"Failed to generate folder summary for: {relative_path}. Retrying with enhanced logging and debug files...")
@@ -221,6 +239,12 @@ class Crawler:
                     logger.info(f"Folder summary debug info: {len(item_summaries)} items, total length: {len(combined_content)} chars")
 
                     # Retry
+                    owner_name = self._get_owner_name()
+                if owner_name:
+                    folder_summary = self.summarizer.summarize_folder(
+                        str(relative_path), item_summaries, owner_name=owner_name
+                    )
+                else:
                     folder_summary = self.summarizer.summarize_folder(str(relative_path), item_summaries)
 
                 if folder_summary:
@@ -337,7 +361,17 @@ class Crawler:
                     if parsed:
                         conversation_content += f"\n--- EMAIL VOM {m['date']} ({m['file_path'].name}) ---\n{parsed}\n"
 
-            summary = self.summarizer.summarize_email_conversation(f"{relative_path}: Konversation mit {cp}", conversation_content)
+            owner_name = self._get_owner_name()
+            if owner_name:
+                summary = self.summarizer.summarize_email_conversation(
+                    f"{relative_path}: Konversation mit {cp}",
+                    conversation_content,
+                    owner_name=owner_name,
+                )
+            else:
+                summary = self.summarizer.summarize_email_conversation(
+                    f"{relative_path}: Konversation mit {cp}", conversation_content
+                )
             if summary:
                 all_summaries.append(summary)
         if all_summaries:
@@ -412,10 +446,18 @@ class Crawler:
                     contents.append(f"--- EMAIL ({file_path.name}) ---\n{parsed}")
         if not contents:
             return None, False
-        summary = self.summarizer.summarize_email_conversation(
-            f"{relative_path}: {folder_name}",
-            "\n\n".join(contents),
-        )
+        owner_name = self._get_owner_name()
+        if owner_name:
+            summary = self.summarizer.summarize_email_conversation(
+                f"{relative_path}: {folder_name}",
+                "\n\n".join(contents),
+                owner_name=owner_name,
+            )
+        else:
+            summary = self.summarizer.summarize_email_conversation(
+                f"{relative_path}: {folder_name}",
+                "\n\n".join(contents),
+            )
         if not summary:
             return None, False
         summary_path = student_dir / f".{folder_name}_summary.md"
@@ -727,6 +769,154 @@ class Crawler:
             logger.warning("Datum der Dataset-Mail konnte nicht gelesen werden; Mail wird ausgeschlossen: %s", file_path)
             return False
 
+    def _find_class_names_for_root(self, dir_path: Path) -> List[str]:
+        """Ermittelt alle E-Mail-Klassennamen für einen konfigurierten Wurzelordner.
+
+        Args:
+            dir_path (Path): Pfad zum Wurzelordner einer E-Mail-Klasse.
+
+        Returns:
+            List[str]: Alle Klassennamen, deren konfigurierter Pfad diesem Ordner entspricht.
+        """
+        target_key = str(dir_path.resolve()).casefold() if os.name == "nt" else str(dir_path.resolve())
+        matched_classes: List[str] = []
+        for class_name, raw_folder in self._load_classifier_paths().items():
+            if not raw_folder:
+                continue
+            candidate_path = Path(str(raw_folder)).expanduser()
+            try:
+                candidate_resolved = candidate_path.resolve()
+            except OSError:
+                candidate_resolved = candidate_path.absolute()
+            candidate_key = str(candidate_resolved).casefold() if os.name == "nt" else str(candidate_resolved)
+            if candidate_key == target_key:
+                matched_classes.append(class_name)
+        return matched_classes
+
+    def _get_email_sort_timestamp(self, file_path: Path) -> float:
+        """Bestimmt einen Zeitstempel zum Sortieren einer E-Mail (neueste zuerst).
+
+        Nutzt bevorzugt das geparste E-Mail-Datum und fällt sonst auf die
+        Änderungszeit der Datei zurück.
+
+        Args:
+            file_path (Path): Pfad zur E-Mail-Datei.
+
+        Returns:
+            float: Unix-Zeitstempel für die chronologische Sortierung.
+        """
+        try:
+            details = self.academic_parser.mail_parser.get_email_details(file_path)
+            date_value = details.get("date") if isinstance(details, dict) else None
+            if isinstance(date_value, datetime):
+                mail_date = date_value
+            elif date_value:
+                text = str(date_value).strip().replace("Z", "+00:00")
+                mail_date = datetime.fromisoformat(text)
+            else:
+                mail_date = None
+            if mail_date is not None:
+                if mail_date.tzinfo is None:
+                    mail_date = mail_date.replace(tzinfo=timezone.utc)
+                return mail_date.timestamp()
+        except (OSError, TypeError, ValueError, AttributeError) as exc:
+            logger.debug("E-Mail-Datum konnte für Sortierung nicht gelesen werden: %s (%s)", file_path, exc)
+        try:
+            return file_path.stat().st_mtime
+        except OSError as exc:
+            logger.debug("Dateizeitstempel konnte nicht gelesen werden: %s (%s)", file_path, exc)
+            return 0.0
+
+    def _collect_empty_class_dataset_summaries(
+        self,
+        dir_path: Path,
+        max_per_direction: int = 10,
+    ) -> List[str]:
+        """Sammelt und fasst die neuesten Train-/Test-Mails für eine leere E-Mail-Klasse zusammen.
+
+        Args:
+            dir_path (Path): Leerer Wurzelordner der E-Mail-Klasse.
+            max_per_direction (int): Maximale Anzahl neuester Mails je Richtung
+                (``Inbox`` und ``SentItems``). Defaults to 10.
+
+        Returns:
+            List[str]: Zusammenfassungen der gefundenen E-Mails für die Ordner-Summary.
+        """
+        class_names = self._find_class_names_for_root(dir_path)
+        if not class_names:
+            logger.debug("Kein Klassenname in classifier_paths.yaml für leeren Ordner: %s", dir_path)
+            return []
+
+        dataset_roots = [root for root in self._load_train_test_roots() if root.is_dir()]
+        if not dataset_roots:
+            logger.warning(
+                "Keine erreichbaren Trainings-/Testdatenordner für leere Klasse %s gefunden.",
+                class_names,
+            )
+            return []
+
+        summaries: List[str] = []
+        for folder_name in ("Inbox", "SentItems"):
+            candidate_files: List[Path] = []
+            seen_paths: set[str] = set()
+            for dataset_root in dataset_roots:
+                for class_name in class_names:
+                    direction_dir = dataset_root / class_name / folder_name
+                    if not direction_dir.is_dir():
+                        continue
+                    for mail_path in direction_dir.rglob("*"):
+                        if not mail_path.is_file() or mail_path.suffix.lower() not in {".eml", ".msg"}:
+                            continue
+                        resolved_key = str(mail_path.resolve()).casefold() if os.name == "nt" else str(mail_path.resolve())
+                        if resolved_key not in seen_paths:
+                            seen_paths.add(resolved_key)
+                            candidate_files.append(mail_path)
+
+            if not candidate_files:
+                continue
+
+            candidate_files.sort(key=self._get_email_sort_timestamp, reverse=True)
+            selected_files = candidate_files[:max_per_direction]
+            logger.info(
+                "Leerer Klassenordner %s (%s): fasse die %d neuesten %s-Mails aus Train/Test zusammen.",
+                dir_path,
+                ", ".join(class_names),
+                len(selected_files),
+                folder_name,
+            )
+            for mail_path in selected_files:
+                content = self.academic_parser.parse(mail_path)
+                if not content:
+                    logger.warning("Inhalt der Dataset-Mail konnte nicht gelesen werden: %s", mail_path)
+                    continue
+                summary = self.summarizer.summarize_file(mail_path.name, content)
+                if summary:
+                    summaries.append(f"[{folder_name}] {summary}")
+
+        return summaries
+
+    def _find_existing_summary_file(self, dir_path: Path, parent_id: Optional[int]) -> Optional[Path]:
+        """Prüft case-insensitive, ob bereits eine parallele ``._summary.md`` existiert.
+
+        Args:
+            dir_path (Path): Pfad zum zusammengefassten Ordner.
+            parent_id (Optional[int]): Optionale Eltern-Ordner-ID.
+
+        Returns:
+            Optional[Path]: Gefundener Pfad zur bestehenden Summary-Datei oder ``None``.
+        """
+        expected_path = self._get_summary_path(dir_path, parent_id)
+        if expected_path.exists():
+            return expected_path
+        parent_dir = expected_path.parent
+        if not parent_dir.is_dir():
+            return None
+        expected_lower = expected_path.name.casefold()
+        for entry in parent_dir.iterdir():
+            if entry.is_file() and entry.name.casefold() == expected_lower:
+                return entry
+        return None
+
     def _find_class_name(self, student_dir: Path) -> Optional[str]:
         """Ermittelt den Klassennamen aus dem konfigurierten Archivpfad.
 
@@ -814,6 +1004,17 @@ class Crawler:
         })
 
         return summary, True
+
+    def _get_owner_name(self) -> Optional[str]:
+        """Liefert den konfigurierten Namen des Tool-Besitzers, falls gesetzt.
+
+        Returns:
+            Optional[str]: Name des Besitzers oder None.
+        """
+        raw_name = getattr(getattr(self.config, "user", None), "name", None)
+        if isinstance(raw_name, str) and raw_name.strip():
+            return raw_name.strip()
+        return None
 
     def _calculate_hash(self, file_path: Path) -> str:
         """Berechnet den SHA-256 Hash einer Datei.

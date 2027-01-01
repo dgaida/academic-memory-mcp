@@ -10,10 +10,29 @@ Email Search is a fast local interface for finding exported and archived `.msg` 
 !!! warning "Deprecated"
     `email_search_gui.py`, `email_class_gui.py` and `appointment_gui.py` (Gradio) are **deprecated** and no longer maintained. Use `email_class_gui_nicegui.py` instead.
 
-Start the current NiceGUI interface with class search, quick search, and appointment context:
+Start the central Academic Memory work center:
 
 ```bash
 python scripts/email_class_gui_nicegui.py
+```
+
+The home view combines appointments and dated tasks for the next seven days, a local
+context-assisted message draft, the eight email clusters, and the most frequent tags of
+the previous six months. The workflow button counts emails below `StudentMails/Inbox`
+and `StudentMails/SentItems`; after the processing GUI closes, it runs
+`replenish_datasets.py` and `suggest_temp_file_cleanup.py` in sequence.
+
+The cluster view provides separate Inbox and SentItems lists, tag filters, an
+Explorer-style tree, class-specific appointments and tasks, and a search across email
+metadata and paths. Checking a task updates its `.todos_overview.md` file directly. The
+cluster definition is loaded from `data/cache/email_class_clusters.json`; an excess ninth
+miscellaneous cluster is merged into “Divers & Unklassifiziert”.
+
+The previous detail interface with person, assessment, and profile features remains
+available through the legacy switch:
+
+```bash
+python scripts/email_class_gui_nicegui.py --legacy
 ```
 
 ## One interface for the complete email archive

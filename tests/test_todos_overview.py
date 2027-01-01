@@ -252,28 +252,39 @@ def test_crawler_process_directory_ignores_todos_overview_file(tmp_path):
 
 
 def test_summarizer_prompts_require_deadline_or_email_date():
-    """Prüft, dass Summary-Prompts Deadline oder E-Mail-Datum verlangen.
+    """Prüft, dass Summary-Prompts Deadline, E-Mail-Datum und Zuständigkeit verlangen.
 
     Returns:
         None: Der Test nutzt Assertions.
     """
     summarizer = Summarizer.__new__(Summarizer)
+    summarizer.owner_name = "Daniel Gaida"
     summarizer._chat_request = MagicMock(return_value="ok")
 
     summarizer.summarize_folder("Test", ["Eintrag"])
     folder_prompt = summarizer._chat_request.call_args.args[1]
     assert "Deadline" in folder_prompt
     assert "YYYY-MM-DD" in folder_prompt
+    assert "Zuständig" in folder_prompt
+    assert "Daniel Gaida" in folder_prompt
 
     summarizer.summarize_email_conversation("Test", "Mailinhalt")
     conv_prompt = summarizer._chat_request.call_args.args[1]
     assert "Deadline" in conv_prompt
     assert "YYYY-MM-DD" in conv_prompt
+    assert "Zuständig" in conv_prompt
+    assert "Daniel Gaida" in conv_prompt
 
     summarizer._summarize_email("mail.msg", "Mailinhalt")
     email_prompt = summarizer._chat_request.call_args.args[1]
     assert "Deadline" in email_prompt
     assert "YYYY-MM-DD" in email_prompt
+    assert "Zuständig" in email_prompt
+
+    summarizer.consolidate_todos("Test", ["2027-01-10: [Zuständig: Daniel Gaida] Prüfen"], owner_name="Daniel Gaida")
+    consolidate_prompt = summarizer._chat_request.call_args.args[1]
+    assert "Daniel Gaida" in consolidate_prompt
+    assert "AUSSCHLIESSLICH" in consolidate_prompt
 
 
 def test_watcher_initial_todos_overview_runs_when_ollama_available(tmp_path):

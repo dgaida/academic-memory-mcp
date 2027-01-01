@@ -70,13 +70,16 @@ E-Mailklassen-Ordner eine `.todos_overview.md`:
   beiden Semesterordnern liegen (keine weiteren Unterordner).  
 - Aus jedem Abschnitt `Offene Aufgaben` werden offene Einträge extrahiert und  
   an das lokale LLM (`Summarizer.consolidate_todos`) übergeben.  
-- Das LLM entfernt Duplikate und stellt erkannte Deadlines bzw. Datumsangaben  
-  im Format `YYYY-MM-DD: ...` an den Anfang jeder Aufgabe.  
+- Das LLM entfernt Duplikate, filtert ausschließlich Aufgaben für den  
+  konfigurierten Tool-Besitzer (`config.user.name`) heraus und stellt erkannte  
+  Deadlines bzw. Datumsangaben im Format `YYYY-MM-DD: ...` an den Anfang jeder  
+  Aufgabe.  
 - Anschließend sortiert der Watchdog deterministisch nach Dringlichkeit:  
   Aufgaben mit frühestem Datum stehen oben, Aufgaben ohne Datum folgen darunter.  
 - Die Zusammenfassungs-Prompts in `Summarizer` weisen das Modell an, bei  
   offenen Aufgaben stets die Deadline oder – falls nicht bekannt – das Datum
-  der zugehörigen E-Mail bzw. des Dokuments im Format `YYYY-MM-DD` anzugeben.  
+  der zugehörigen E-Mail bzw. des Dokuments im Format `YYYY-MM-DD` sowie die  
+  zuständige Person (`[Zuständig: <Name>]`) anzugeben.  
 - Änderungen an `.todos_overview.md` selbst lösen keine erneute  
   Watchdog-Verarbeitung aus.
 

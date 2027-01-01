@@ -186,6 +186,12 @@ The script `scripts/crawl_th_koeln_persons.py` is used to fetch personnel data.
 - Die globale Dokumentensuche unter `data/indexes/qdrant` ist eine optionale CLI-/MCP-Funktion und keine Wissensquelle des primären E-Mail-Antwortworkflows.  
 - Fällige rekursive Zusammenfassungen und Memory-Indexierungen laufen in zwei getrennten Watchdog-Workern parallel; die OKF-Neuerzeugung beginnt erst anschließend. Die GUI muss alle gleichzeitig aktiven Aufgaben anzeigen.  
 
+## Academic-Memory-Arbeitszentrale (Update 2027-01)
+- `scripts/email_class_gui_nicegui.py` startet standardmäßig die zentrale Arbeitsoberfläche für Termine, datierte TODOs, lokale Nachrichtenentwürfe, Cluster, Tags, Dateien und den E-Mail-Workflow; `--legacy` öffnet die bisherige Detailansicht.
+- Die acht sichtbaren Cluster stammen aus `data/cache/email_class_clusters.json`; überzählige sowie fehlende Klassen werden unter „Divers & Unklassifiziert“ zusammengeführt.
+- Empfängeradressen werden lokal in `data/cache/email_addresses.db` gespeichert und beim inkrementellen E-Mail-Indexieren aus Absendern, To und CC ergänzt.
+- Der Workflow verarbeitet zuerst `StudentMails`, startet anschließend `replenish_datasets.py` und zuletzt `suggest_temp_file_cleanup.py`.
+
 ### Honorific Determination (Du/Sie)
 The preferred honorific (Du/Sie) is determined by analyzing:  
 1. The last 4 emails sent directly from the tool user to the person (person in "To").  

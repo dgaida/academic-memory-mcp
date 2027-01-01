@@ -10,10 +10,31 @@ Die E-Mail Suche ist eine schnelle lokale Oberfläche zum Finden exportierter un
 !!! warning "Veraltet"
     `email_search_gui.py`, `email_class_gui.py` und `appointment_gui.py` (Gradio) sind **veraltet (deprecated)** und werden nicht mehr gepflegt. Bitte stattdessen `email_class_gui_nicegui.py` verwenden.
 
-Starten Sie die aktuelle NiceGUI-Oberfläche mit Klassensuche, Schnellsuche und Terminkontext:
+Starten Sie die zentrale Academic-Memory-Arbeitsoberfläche:
 
 ```bash
 python scripts/email_class_gui_nicegui.py
+```
+
+Die Startansicht vereint Termine und datierte Aufgaben der kommenden sieben Tage,
+einen lokalen kontextgestützten Nachrichtenentwurf, die acht E-Mail-Cluster und die
+häufigsten Tags der vergangenen sechs Monate. Der Workflow-Button zählt E-Mails unter
+`StudentMails/Inbox` und `StudentMails/SentItems` und führt nach dem Schließen der
+Verarbeitungs-GUI nacheinander `replenish_datasets.py` und
+`suggest_temp_file_cleanup.py` aus.
+
+Die Clusteransicht bietet getrennte Inbox-/SentItems-Listen, Tagfilter, eine
+Explorer-artige Baumansicht, klassenspezifische Termine und Aufgaben sowie eine Suche
+über E-Mails und Pfade. Aufgaben werden beim Abhaken direkt in der jeweiligen
+`.todos_overview.md` aktualisiert. Die Clusterdefinition stammt aus
+`data/cache/email_class_clusters.json`; ein überzähliger neunter Divers-Cluster wird in
+„Divers & Unklassifiziert“ zusammengeführt.
+
+Die bisherige Detailoberfläche mit Personen-, Bewertungs- und Steckbrieffunktionen bleibt
+über den Legacy-Schalter verfügbar:
+
+```bash
+python scripts/email_class_gui_nicegui.py --legacy
 ```
 
 ## Eine Oberfläche für das gesamte E-Mail-Archiv

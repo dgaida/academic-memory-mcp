@@ -849,7 +849,11 @@ class RecursiveSummaryQueue:
                 migrate_students_to_mail_semester([root], self.crawler.academic_parser)
                 self.crawler._process_directory(root)
                 try:
-                    update_todos_overview_for_class(root, self.crawler.summarizer)
+                    raw_owner = getattr(getattr(self.crawler.config, "user", None), "name", None)
+                    owner_name = raw_owner.strip() if isinstance(raw_owner, str) and raw_owner.strip() else None
+                    update_todos_overview_for_class(
+                        root, self.crawler.summarizer, owner_name=owner_name
+                    )
                 except Exception as todo_exc:
                     logger.exception(
                         f"Fehler bei Aktualisierung der TODO-Übersicht für {root}: {todo_exc}"
@@ -1155,6 +1159,7 @@ class Watcher:
         )
         initial_okf_builds = self._enqueue_initial_okf_builds()
         initial_memory_files = self._enqueue_initial_memory_indexing()
+        initial_empty_class_summaries = self._enqueue_initial_empty_class_summaries()
         initial_todos_count = self._enqueue_initial_todos_overviews()
         initial_tags_count = self._enqueue_initial_tag_suggestions()
         scheduled_roots = 0
@@ -1164,6 +1169,7 @@ class Watcher:
             f"Watchdog startet: {len(all_roots)} Ordner, "
             f"{len(self.okf_bundles)} Memory-Ordner, {existing_okf_count} vorhandene OKF-Bundles, "
             f"{initial_memory_files} Memory-Ordner, {initial_okf_builds} OKF-Erzeugungen, "
+            f"{initial_empty_class_summaries} leere Klassen-Summaries, "
             f"{initial_todos_count} TODO-Übersichten und {initial_tags_count} E-Mail-Tagging-Läufe "
             "initial vorgemerkt."
         )
@@ -1240,6 +1246,60 @@ class Watcher:
         self._process_pending_todos_overviews()
         self._process_pending_tag_suggestions()
 
+    def _enqueue_initial_empty_class_summaries(self) -> int:
+        """Merkt leere E-Mail-Klassenordner ohne parallele Summary-Datei initial vor.
+
+        Da leere Ordner keine Dateisystem-Events auslösen, stellt diese Prüfung beim
+        Start des Watchdogs sicher, dass der Crawler den Train-/Testdaten-Fallback
+        für diese Klassen auslöst.
+
+        Returns:
+            int: Anzahl der vorgemerkten leeren E-Mail-Klassenordner.
+        """
+        enqueued_count = 0
+        for root in self.watch_roots:
+            root_path = Path(root)
+            if not root_path.is_dir():
+                continue
+            if self.crawler._find_existing_summary_file(root_path, None):
+                continue
+            if not self._is_email_class_dir_empty(root_path):
+                continue
+            self.queue.enqueue_root(root_path)
+            enqueued_count += 1
+            logger.info(
+                "Leerer E-Mail-Klassenordner ohne Summary-Datei für Train-/Test-Fallback vorgemerkt: %s",
+                root_path,
+            )
+        return enqueued_count
+
+    @staticmethod
+    def _is_email_class_dir_empty(dir_path: Path) -> bool:
+        """Prüft, ob ein E-Mail-Klassenordner keine relevanten Dateien oder Unterordner enthält.
+
+        Args:
+            dir_path (Path): Zu prüfender Ordner.
+
+        Returns:
+            bool: ``True``, wenn der Ordner keine Einträge außer ggf. Metadatendateien enthält.
+        """
+        ignored_names = {
+            TODOS_OVERVIEW_FILENAME.casefold(),
+            TAGS_SUGGESTIONS_FILENAME.casefold(),
+        }
+        try:
+            for entry in dir_path.iterdir():
+                entry_name_lower = entry.name.casefold()
+                if entry_name_lower in ignored_names:
+                    continue
+                if entry.is_file() and entry.name.startswith(".") and entry_name_lower.endswith("_summary.md"):
+                    continue
+                return False
+        except OSError as exc:
+            logger.warning("Konnte E-Mail-Klassenordner %s nicht prüfen: %s", dir_path, exc)
+            return False
+        return True
+
     def _enqueue_initial_todos_overviews(self) -> int:
         """Merkt alle definierten E-Mailklassen-Ordner für eine initiale TODO-Übersicht vor.
 
@@ -1279,7 +1339,11 @@ class Watcher:
             )
             try:
                 self.runtime_state.begin_task(task)
-                update_todos_overview_for_class(root, self.crawler.summarizer)
+                raw_owner = getattr(getattr(self.crawler.config, "user", None), "name", None)
+                owner_name = raw_owner.strip() if isinstance(raw_owner, str) and raw_owner.strip() else None
+                update_todos_overview_for_class(
+                    root, self.crawler.summarizer, owner_name=owner_name
+                )
             except Exception as exc:
                 logger.exception(f"Fehler bei TODO-Übersicht für {root}: {exc}")
                 remaining_roots.append(root)
