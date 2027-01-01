@@ -42,8 +42,8 @@ be absent. The semester of that oldest message determines the location of the
 complete person folder. If the current semester differs, the Watchdog moves the
 person folder and its `.Person_summary.md` into the correct semester, both
 forward and backward. For example, `2025_SoSe/Valentin/SentItems` is corrected
-to `2026_27_WS/Valentin/SentItems` when its oldest message is from November
-2026. Empty obsolete semester folders can then be detected by
+to `2026_27_WS/Valentin/SentItems` when its oldest message is from November  
+2026. Empty obsolete semester folders can then be detected by  
 `suggest_temp_file_cleanup`.
 
 The student's `.emails_summary.md`, `.Inbox_summary.md`, and
