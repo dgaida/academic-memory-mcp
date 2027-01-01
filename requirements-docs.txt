@@ -4,7 +4,7 @@ mkdocs-material
 mkdocs-static-i18n
 mkdocstrings[python]
 mkdocs-mermaid2-plugin
-pymdown-extensions>=10.2,<12.0
+pymdown-extensions>=12.3,<13.0
 interrogate
 git-cliff
 mike
