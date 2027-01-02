@@ -20,10 +20,15 @@ Private Const ACCOUNT_NAME    As String = "daniel.gaida@th-koeln.de"
 Private Const CALENDAR_NAME   As String = "Kalender (Nur dieser Computer)"
 Private Const CALENDAR_NAME_2 As String = "Kalender"
 Private Const OUTPUT_PATH    As String = "D:\TH_Koeln\academic-memory-mcp\data\appointments.md"
+Private Const LOG_PATH       As String = "D:\TH_Koeln\academic-memory-mcp\data\logs\appointment-export.log"
 Private Const LOOKAHEAD_DAYS As Long   = 28 ' 4 Wochen
+Private Const MAX_DIAGNOSTIC_ITEMS As Long = 25000
 
 ' Private Status-Log-Schnittstelle zur Fehlerdiagnose
 Private statusLog As String
+Private exportErrorCount As Long
+Private exportedAppointmentCount As Long
+Private exportedAppointmentKeys As Object
 
 ' =============================================================================
 ' Hilfsprozeduren für Logging
@@ -56,9 +61,14 @@ Public Sub ExportAppointments()
     Dim utf8Stream  As Object
     Dim idx         As Long
 
+    On Error GoTo ExportError
     statusLog = ""
+    exportErrorCount = 0
+    exportedAppointmentCount = 0
+    Set exportedAppointmentKeys = CreateObject("Scripting.Dictionary")
     LogStatus "Starte Terminexport..."
     LogStatus "Zielpfad: " & OUTPUT_PATH
+    LogStatus "Logpfad: " & LOG_PATH
 
     Set ns = Application.GetNamespace("MAPI")
 
@@ -88,7 +98,7 @@ Public Sub ExportAppointments()
     If store Is Nothing Then
         LogStatus "FEHLER: Store konnte nicht ermittelt werden."
         MsgBox "Store konnte nicht geladen werden." & vbCrLf & vbCrLf & "Status-Log:" & vbCrLf & statusLog, vbCritical, "Terminexport Fehler"
-        Exit Sub
+        GoTo ExportFinished
     End If
 
     LogStatus "Nutze Store: " & store.DisplayName
@@ -127,7 +137,7 @@ Public Sub ExportAppointments()
     If cal1 Is Nothing And cal2 Is Nothing Then
         LogStatus "FEHLER: Keiner der Kalender wurde gefunden."
         MsgBox "Keiner der Kalender wurde gefunden." & vbCrLf & vbCrLf & "Status-Log:" & vbCrLf & statusLog, vbCritical, "Terminexport Fehler"
-        Exit Sub
+        GoTo ExportFinished
     End If
 
     startDate = Date
@@ -138,7 +148,7 @@ Public Sub ExportAppointments()
     If Not EnsureDirectory(parentDir) Then
         LogStatus "FEHLER: Zielverzeichnis konnte nicht erstellt werden: " & parentDir
         MsgBox "Zielverzeichnis konnte nicht erstellt werden: " & parentDir & vbCrLf & vbCrLf & "Status-Log:" & vbCrLf & statusLog, vbCritical, "Terminexport Fehler"
-        Exit Sub
+        GoTo ExportFinished
     End If
 
     ' ADODB.Stream fuer UTF-8 verwenden
@@ -152,18 +162,52 @@ Public Sub ExportAppointments()
     utf8Stream.WriteText "Zeitraum: " & Format(startDate, "YYYY-MM-DD") & " bis " & Format(endDate, "YYYY-MM-DD") & vbCrLf
     utf8Stream.WriteText "Generiert am: " & Format(Now, "YYYY-MM-DD HH:MM:SS") & vbCrLf
     utf8Stream.WriteText vbCrLf
-    utf8Stream.WriteText "| Datum | Uhrzeit | Dauer (Min) | Ort | Thema | Teilnehmer |" & vbCrLf
-    utf8Stream.WriteText "| :--- | :--- | :--- | :--- | :--- | :--- |" & vbCrLf
+    utf8Stream.WriteText "| Datum | Uhrzeit | Dauer (Min) | Ort | Thema | Teilnehmer | EntryID | StoreID |" & vbCrLf
+    utf8Stream.WriteText "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |" & vbCrLf
 
     ' Termine aus beiden Kalendern verarbeiten
-    ProcessCalendar cal1, startDate, endDate, utf8Stream
-    ProcessCalendar cal2, startDate, endDate, utf8Stream
+    If Not cal1 Is Nothing Then
+        ProcessCalendar cal1, startDate, endDate, utf8Stream
+    End If
+    If Not cal2 Is Nothing Then
+        If cal1 Is Nothing Then
+            ProcessCalendar cal2, startDate, endDate, utf8Stream
+        ElseIf cal2.EntryID <> cal1.EntryID Then
+            ProcessCalendar cal2, startDate, endDate, utf8Stream
+        Else
+            LogStatus "Kalender 2 ist mit Kalender 1 identisch und wird nicht doppelt exportiert."
+        End If
+    End If
 
     utf8Stream.SaveToFile OUTPUT_PATH, 2 ' adSaveCreateOverWrite
     utf8Stream.Close
 
-    LogStatus "Export erfolgreich abgeschlossen in " & OUTPUT_PATH
-    MsgBox "Export abgeschlossen in " & OUTPUT_PATH & vbCrLf & vbCrLf & "Status-Log:" & vbCrLf & statusLog, vbInformation, "Terminexport Erfolgreich"
+    If exportErrorCount > 0 Then
+        LogStatus "Export mit " & exportErrorCount & " Fehler(n) beendet. Exportierte Termine: " & exportedAppointmentCount
+        MsgBox "Der Terminexport wurde mit Fehlern beendet." & vbCrLf & _
+               "Exportierte Termine: " & exportedAppointmentCount & vbCrLf & _
+               "Fehler: " & exportErrorCount & vbCrLf & vbCrLf & _
+               "Status-Log:" & vbCrLf & statusLog, vbCritical, "Terminexport Fehler"
+    ElseIf exportedAppointmentCount = 0 Then
+        LogStatus "WARNUNG: In den gefundenen Kalendern wurden keine Termine im Zeitraum exportiert."
+        MsgBox "Es wurden keine Termine im Zeitraum gefunden." & vbCrLf & _
+               "Bitte prüfen Sie im Status-Log den verwendeten Store, die Kalenderpfade und die Elementzahlen." & _
+               vbCrLf & vbCrLf & "Status-Log:" & vbCrLf & statusLog, vbExclamation, "Terminexport ohne Ergebnisse"
+    Else
+        LogStatus "Export erfolgreich abgeschlossen in " & OUTPUT_PATH
+        MsgBox exportedAppointmentCount & " Termine wurden exportiert nach:" & vbCrLf & OUTPUT_PATH & _
+               vbCrLf & vbCrLf & "Status-Log:" & vbCrLf & statusLog, vbInformation, "Terminexport erfolgreich"
+    End If
+ExportFinished:
+    SaveStatusLog
+    Exit Sub
+
+ExportError:
+    exportErrorCount = exportErrorCount + 1
+    LogStatus "FEHLER in ExportAppointments (" & Err.Number & "): " & Err.Description
+    MsgBox "Der Terminexport wurde unerwartet abgebrochen." & vbCrLf & vbCrLf & _
+           "Status-Log:" & vbCrLf & statusLog, vbCritical, "Terminexport Fehler"
+    Resume ExportFinished
 End Sub
 
 ''' Durchlaeuft einen Kalender-Ordner und schreibt gefilterte Termine in den Stream.
@@ -181,78 +225,77 @@ Private Sub ProcessCalendar(ByVal calFolder As Outlook.Folder, ByVal startDate A
 
     LogStatus "Verarbeite Kalender: " & calFolder.Name & " (Pfad: " & calFolder.FolderPath & ")"
 
-    Dim items           As Outlook.Items
-    Dim appt            As Object
-    Dim filter1         As String
-    Dim filter2         As String
-    Dim filter3         As String
-    Dim res1            As Outlook.Items
-    Dim res2            As Outlook.Items
-    Dim restrictedItems As Outlook.Items
+    Dim rawItems         As Outlook.Items
+    Dim recurringItems   As Outlook.Items
     Dim totalCount      As Long
-    Dim matchedCount    As Long
     Dim processedCount  As Long
-    Dim nextDay         As Date
+    Dim exclusiveEnd    As Date
 
     On Error GoTo ErrHandler
 
-    Set items = calFolder.Items
-    totalCount = items.Count
-    LogStatus "Anzahl Termine im Kalender vor Filterung: " & totalCount
+    Set rawItems = calFolder.Items
+    totalCount = rawItems.Count
+    LogStatus "Anzahl Elemente in roher Kalender-Sammlung: " & totalCount
+    exclusiveEnd = endDate
+    LogStatus "Zeitraum lokal: " & Format(startDate, "YYYY-MM-DD HH:NN") & _
+              " bis exklusiv " & Format(exclusiveEnd, "YYYY-MM-DD HH:NN")
+    LogStatus "Es wird absichtlich KEIN Restrict-Filter verwendet."
 
-    items.IncludeRecurrences = True
-    items.Sort "[Start]"
+    ' Weg 1: sortierte Serienansicht. Diese kann konkrete Vorkommen von Serien liefern.
+    Set recurringItems = calFolder.Items
+    recurringItems.Sort "[Start]"
+    recurringItems.IncludeRecurrences = True
+    LogStatus "WEG 1 startet: sortierte Sammlung mit IncludeRecurrences=True über GetFirst/GetNext."
+    processedCount = ProcessItemsWithGetNext( _
+        recurringItems, _
+        startDate, _
+        exclusiveEnd, _
+        utf8Stream, _
+        calFolder.Name, _
+        "WEG 1" _
+    )
+    LogStatus "WEG 1 beendet. In diesem Weg zusätzlich exportiert: " & processedCount & _
+              "; insgesamt eindeutige Termine: " & exportedAppointmentCount
 
-    nextDay = DateAdd("d", 1, endDate)
+    ' Weg 2: dieselbe Serienansicht per For Each. Outlooks Enumerator verhält sich
+    ' je nach Store anders als GetFirst/GetNext und dient deshalb als Redundanz.
+    LogStatus "WEG 2 startet: sortierte Sammlung mit IncludeRecurrences=True über For Each."
+    processedCount = ProcessItemsWithForEach( _
+        recurringItems, _
+        startDate, _
+        exclusiveEnd, _
+        utf8Stream, _
+        calFolder.Name, _
+        "WEG 2", _
+        True _
+    )
+    LogStatus "WEG 2 beendet. In diesem Weg zusätzlich exportiert: " & processedCount & _
+              "; insgesamt eindeutige Termine: " & exportedAppointmentCount
 
-    ' WICHTIG: Bei IncludeRecurrences = True erlaubt Outlook Restrict NUR Filter auf [Start]!
-    ' Das Filtern auf [End] führt bei IncludeRecurrences = True dazu, dass Restrict fehlschlägt/Nothing liefert.
+    ' Weg 3: rohe Sammlung ohne Serienexpansion. Dieser Weg findet zumindest alle
+    ' normalen Termine und Serien-Master, auch wenn Outlook die Expansion verweigert.
+    rawItems.Sort "[Start]"
+    rawItems.IncludeRecurrences = False
+    LogStatus "WEG 3 startet: rohe sortierte Sammlung mit IncludeRecurrences=False über For Each."
+    processedCount = ProcessItemsWithForEach( _
+        rawItems, _
+        startDate, _
+        exclusiveEnd, _
+        utf8Stream, _
+        calFolder.Name, _
+        "WEG 3", _
+        False _
+    )
+    LogStatus "WEG 3 beendet. In diesem Weg zusätzlich exportiert: " & processedCount & _
+              "; insgesamt eindeutige Termine: " & exportedAppointmentCount
 
-    ' Filter 1: Ab Startdatum (ausschließlich mit [Start]!)
-    filter1 = "[Start] >= """ & Month(startDate) & "/" & Day(startDate) & "/" & Year(startDate) & """"
-    LogStatus "Filter 1 ([Start] >= startDate): " & filter1
-    Set res1 = items.Restrict(filter1)
-    LogStatus "Filter 1 IncludeRecurrences=" & res1.IncludeRecurrences & ", Count=" & res1.Count
-
-    ' Filter 2: Bis Enddatum (ausschließlich mit [Start]!)
-    filter2 = "[Start] < """ & Month(nextDay) & "/" & Day(nextDay) & "/" & Year(nextDay) & """"
-    LogStatus "Filter 2 ([Start] < nextDay): " & filter2
-    Set res2 = items.Restrict(filter2)
-    LogStatus "Filter 2 IncludeRecurrences=" & res2.IncludeRecurrences & ", Count=" & res2.Count
-
-    ' Filter 3: Kombinationsfilter ausschließlich auf [Start]
-    filter3 = "[Start] >= """ & Month(startDate) & "/" & Day(startDate) & "/" & Year(startDate) & """" & _
-              " AND [Start] < """ & Month(nextDay) & "/" & Day(nextDay) & "/" & Year(nextDay) & """"
-    LogStatus "Filter 3 Kombinationsfilter: " & filter3
-    Set restrictedItems = items.Restrict(filter3)
-    LogStatus "Filter 3 IncludeRecurrences=" & restrictedItems.IncludeRecurrences & ", Count=" & restrictedItems.Count
-
-    processedCount = 0
-    Set appt = restrictedItems.GetFirst()
-
-    If appt Is Nothing Then
-        LogStatus "HINWEIS: restrictedItems.GetFirst() lieferte Nothing zurück!"
-    Else
-        LogStatus "Erster gefundener Termin: " & appt.Subject & " (Start: " & Format(appt.Start, "YYYY-MM-DD HH:MM") & ")"
-    End If
-
-    Do While Not appt Is Nothing
-        If TypeOf appt Is AppointmentItem Then
-            ' Zusätzliche manuelle Sicherheitsprüfung auf Datumsbereich
-            If appt.Start <= nextDay And appt.End >= startDate Then
-                WriteAppointmentToStream appt, utf8Stream
-                processedCount = processedCount + 1
-            End If
-        End If
-        Set appt = restrictedItems.GetNext()
-    Loop
-
-    LogStatus "Erfolgreich exportierte Termine für '" & calFolder.Name & "': " & processedCount
+    LogStatus "Kalender '" & calFolder.Name & "' vollständig untersucht. Gesamtzahl eindeutiger Exporte bisher: " & exportedAppointmentCount
     Exit Sub
 
 ErrHandler:
-    LogStatus "FEHLER in ProcessCalendar für '" & calFolder.Name & "': " & Err.Description
-    Resume Next
+    exportErrorCount = exportErrorCount + 1
+    LogStatus "FEHLER in ProcessCalendar für '" & calFolder.Name & "' (" & Err.Number & "): " & Err.Description
+    Exit Sub
 End Sub
 
 ''' Formatiert ein AppointmentItem als Tabellenzeile.
@@ -262,16 +305,352 @@ End Sub
 '''     utf8Stream: Das Stream-Objekt zum Schreiben.
 Private Sub WriteAppointmentToStream(ByVal appt As Outlook.AppointmentItem, ByRef utf8Stream As Object)
     Dim participants As String
+    Dim entryId As String
+    Dim storeId As String
     participants = GetRecipientEmails(appt)
+    entryId = SafeAppointmentEntryId(appt)
+    storeId = SafeAppointmentStoreId(appt)
 
-    ' | Datum | Uhrzeit | Dauer (Min) | Ort | Thema | Teilnehmer |
+    ' EntryID und StoreID erlauben der Arbeitszentrale eine eindeutige,
+    ' ausdrücklich bestätigte Änderung genau dieses Outlook-Termins.
     utf8Stream.WriteText "| " & Format(appt.Start, "YYYY-MM-DD") & _
                          " | " & Format(appt.Start, "HH:MM") & _
                          " | " & appt.Duration & _
                          " | " & SanitizeMarkdown(appt.Location) & _
                          " | " & SanitizeMarkdown(appt.Subject) & _
-                         " | " & participants & " |" & vbCrLf
+                         " | " & participants & _
+                         " | " & SanitizeMarkdown(entryId) & _
+                         " | " & SanitizeMarkdown(storeId) & " |" & vbCrLf
 End Sub
+
+''' Durchläuft Outlook-Items sequenziell und protokolliert jedes gelieferte Element.
+'''
+''' Args:
+'''     sourceItems: Ungefilterte, vorbereitete Outlook-Sammlung.
+'''     startDate: Inklusive Untergrenze des Exportzeitraums.
+'''     exclusiveEnd: Exklusive Obergrenze des Exportzeitraums.
+'''     utf8Stream: Zieldatei für exportierte Termine.
+'''     calendarName: Kalendername für Diagnosemeldungen.
+'''     routeName: Name des redundanten Zugriffswegs.
+'''
+''' Returns:
+'''     Anzahl neu exportierter, eindeutiger Termine dieses Zugriffswegs.
+Private Function ProcessItemsWithGetNext( _
+    ByVal sourceItems As Outlook.Items, _
+    ByVal startDate As Date, _
+    ByVal exclusiveEnd As Date, _
+    ByRef utf8Stream As Object, _
+    ByVal calendarName As String, _
+    ByVal routeName As String _
+) As Long
+    Dim item As Object
+    Dim itemIndex As Long
+    Dim exportedCount As Long
+    Dim skippedPastCount As Long
+    Dim duplicateCountBefore As Long
+
+    On Error GoTo RouteError
+    duplicateCountBefore = exportedAppointmentKeys.Count
+    Set item = sourceItems.GetFirst()
+    If item Is Nothing Then LogStatus routeName & ": GetFirst lieferte Nothing."
+    Do While Not item Is Nothing
+        itemIndex = itemIndex + 1
+        If IsAppointmentBeforeStart(item, startDate) Then
+            skippedPastCount = skippedPastCount + 1
+        Else
+            If skippedPastCount > 0 Then
+                LogStatus routeName & ": " & skippedPastCount & " vergangene Elemente vor " & _
+                          Format(startDate, "YYYY-MM-DD HH:NN") & " ohne Einzelprotokoll übersprungen."
+                skippedPastCount = 0
+            End If
+            LogCalendarItem item, calendarName, routeName, itemIndex
+        End If
+        If HandleCalendarItem(item, startDate, exclusiveEnd, utf8Stream, routeName) Then
+            exportedCount = exportedCount + 1
+        End If
+        If ShouldStopAtEnd(item, exclusiveEnd) Then
+            LogStatus routeName & ": Enddatum erreicht; Iteration wird nach Element " & itemIndex & " beendet."
+            Exit Do
+        End If
+        If itemIndex >= MAX_DIAGNOSTIC_ITEMS Then
+            LogStatus routeName & ": Sicherheitsgrenze von " & MAX_DIAGNOSTIC_ITEMS & " Elementen erreicht."
+            Exit Do
+        End If
+        Set item = sourceItems.GetNext()
+    Loop
+    If skippedPastCount > 0 Then
+        LogStatus routeName & ": " & skippedPastCount & " vergangene Elemente vor " & _
+                  Format(startDate, "YYYY-MM-DD HH:NN") & " ohne Einzelprotokoll übersprungen."
+    End If
+    LogStatus routeName & ": Gelieferte Elemente insgesamt: " & itemIndex & _
+              "; neu exportiert: " & exportedCount & _
+              "; eindeutige Termine nach diesem Weg: " & exportedAppointmentKeys.Count & _
+              "; vor diesem Weg bereits bekannt: " & duplicateCountBefore
+    ProcessItemsWithGetNext = exportedCount
+    Exit Function
+RouteError:
+    exportErrorCount = exportErrorCount + 1
+    LogStatus "FEHLER in " & routeName & " für Kalender '" & calendarName & "' (" & Err.Number & "): " & Err.Description
+    ProcessItemsWithGetNext = exportedCount
+End Function
+
+''' Durchläuft Outlook-Items per Enumerator und protokolliert jedes Element.
+'''
+''' Args:
+'''     sourceItems: Ungefilterte, vorbereitete Outlook-Sammlung.
+'''     startDate: Inklusive Untergrenze des Exportzeitraums.
+'''     exclusiveEnd: Exklusive Obergrenze des Exportzeitraums.
+'''     utf8Stream: Zieldatei für exportierte Termine.
+'''     calendarName: Kalendername für Diagnosemeldungen.
+'''     routeName: Name des redundanten Zugriffswegs.
+'''     stopAtEnd: True, wenn die sortierte Serienansicht am Enddatum abbrechen darf.
+'''
+''' Returns:
+'''     Anzahl neu exportierter, eindeutiger Termine dieses Zugriffswegs.
+Private Function ProcessItemsWithForEach( _
+    ByVal sourceItems As Outlook.Items, _
+    ByVal startDate As Date, _
+    ByVal exclusiveEnd As Date, _
+    ByRef utf8Stream As Object, _
+    ByVal calendarName As String, _
+    ByVal routeName As String, _
+    ByVal stopAtEnd As Boolean _
+) As Long
+    Dim item As Object
+    Dim itemIndex As Long
+    Dim exportedCount As Long
+    Dim skippedPastCount As Long
+    Dim duplicateCountBefore As Long
+
+    On Error GoTo RouteError
+    duplicateCountBefore = exportedAppointmentKeys.Count
+    For Each item In sourceItems
+        itemIndex = itemIndex + 1
+        If IsAppointmentBeforeStart(item, startDate) Then
+            skippedPastCount = skippedPastCount + 1
+        Else
+            If skippedPastCount > 0 Then
+                LogStatus routeName & ": " & skippedPastCount & " vergangene Elemente vor " & _
+                          Format(startDate, "YYYY-MM-DD HH:NN") & " ohne Einzelprotokoll übersprungen."
+                skippedPastCount = 0
+            End If
+            LogCalendarItem item, calendarName, routeName, itemIndex
+        End If
+        If HandleCalendarItem(item, startDate, exclusiveEnd, utf8Stream, routeName) Then
+            exportedCount = exportedCount + 1
+        End If
+        If stopAtEnd And ShouldStopAtEnd(item, exclusiveEnd) Then
+            LogStatus routeName & ": Enddatum erreicht; Iteration wird nach Element " & itemIndex & " beendet."
+            Exit For
+        End If
+        If itemIndex >= MAX_DIAGNOSTIC_ITEMS Then
+            LogStatus routeName & ": Sicherheitsgrenze von " & MAX_DIAGNOSTIC_ITEMS & " Elementen erreicht."
+            Exit For
+        End If
+    Next item
+    If skippedPastCount > 0 Then
+        LogStatus routeName & ": " & skippedPastCount & " vergangene Elemente vor " & _
+                  Format(startDate, "YYYY-MM-DD HH:NN") & " ohne Einzelprotokoll übersprungen."
+    End If
+    LogStatus routeName & ": Gelieferte Elemente insgesamt: " & itemIndex & _
+              "; neu exportiert: " & exportedCount & _
+              "; eindeutige Termine nach diesem Weg: " & exportedAppointmentKeys.Count & _
+              "; vor diesem Weg bereits bekannt: " & duplicateCountBefore
+    ProcessItemsWithForEach = exportedCount
+    Exit Function
+RouteError:
+    exportErrorCount = exportErrorCount + 1
+    LogStatus "FEHLER in " & routeName & " für Kalender '" & calendarName & "' (" & Err.Number & "): " & Err.Description
+    ProcessItemsWithForEach = exportedCount
+End Function
+
+''' Erkennt AppointmentItems vor dem Beginn des Exportzeitraums.
+'''
+''' Args:
+'''     item: Von Outlook geliefertes Element.
+'''     startDate: Inklusive Untergrenze des Exportzeitraums.
+'''
+''' Returns:
+'''     True, wenn es sich um einen vergangenen Termin handelt.
+Private Function IsAppointmentBeforeStart(ByVal item As Object, ByVal startDate As Date) As Boolean
+    On Error GoTo ReadError
+    If TypeOf item Is AppointmentItem Then IsAppointmentBeforeStart = (item.Start < startDate)
+    Exit Function
+ReadError:
+    LogStatus "WARNUNG: Startzeit konnte für die Vergangenheitsprüfung nicht gelesen werden: " & Err.Description
+End Function
+
+''' Protokolliert alle diagnostisch relevanten Eigenschaften eines Outlook-Elements.
+'''
+''' Args:
+'''     item: Von Outlook geliefertes Element.
+'''     calendarName: Ursprünglicher Kalendername.
+'''     routeName: Aktueller Zugriffsweg.
+'''     itemIndex: Laufende Nummer dieses Zugriffswegs.
+Private Sub LogCalendarItem(ByVal item As Object, ByVal calendarName As String, ByVal routeName As String, ByVal itemIndex As Long)
+    On Error GoTo LogError
+    If TypeOf item Is AppointmentItem Then
+        LogStatus routeName & " | Kalender='" & calendarName & "' | Nr=" & itemIndex & _
+                  " | Typ=AppointmentItem | Start=" & Format(item.Start, "YYYY-MM-DD HH:NN:SS") & _
+                  " | Ende=" & Format(item.End, "YYYY-MM-DD HH:NN:SS") & _
+                  " | Serie=" & CStr(item.IsRecurring) & _
+                  " | Betreff='" & Replace(CStr(item.Subject), vbCrLf, " ") & "'"
+    Else
+        LogStatus routeName & " | Kalender='" & calendarName & "' | Nr=" & itemIndex & _
+                  " | Typ=" & TypeName(item) & " | MessageClass='" & SafeMessageClass(item) & "'"
+    End If
+    Exit Sub
+LogError:
+    LogStatus routeName & " | Nr=" & itemIndex & " | FEHLER beim Protokollieren (" & Err.Number & "): " & Err.Description
+End Sub
+
+''' Exportiert ein Element genau einmal, wenn es im gewünschten Zeitraum liegt.
+'''
+''' Args:
+'''     item: Zu prüfendes Outlook-Element.
+'''     startDate: Inklusive Untergrenze.
+'''     exclusiveEnd: Exklusive Obergrenze.
+'''     utf8Stream: Zieldatei des Exports.
+'''     routeName: Diagnosebezeichnung des Zugriffswegs.
+'''
+''' Returns:
+'''     True, wenn ein neuer eindeutiger Termin geschrieben wurde.
+Private Function HandleCalendarItem( _
+    ByVal item As Object, _
+    ByVal startDate As Date, _
+    ByVal exclusiveEnd As Date, _
+    ByRef utf8Stream As Object, _
+    ByVal routeName As String _
+) As Boolean
+    Dim appointmentKey As String
+
+    On Error GoTo HandleError
+    If Not TypeOf item Is AppointmentItem Then Exit Function
+    If item.Start < startDate Or item.Start >= exclusiveEnd Then Exit Function
+    appointmentKey = BuildAppointmentExportKey(item)
+    If exportedAppointmentKeys.Exists(appointmentKey) Then
+        LogStatus routeName & ": Duplikat übersprungen: " & appointmentKey
+        Exit Function
+    End If
+    WriteAppointmentToStream item, utf8Stream
+    exportedAppointmentKeys.Add appointmentKey, True
+    exportedAppointmentCount = exportedAppointmentCount + 1
+    LogStatus routeName & ": EXPORTIERT: " & appointmentKey
+    HandleCalendarItem = True
+    Exit Function
+HandleError:
+    exportErrorCount = exportErrorCount + 1
+    LogStatus "FEHLER beim Verarbeiten eines Elements in " & routeName & " (" & Err.Number & "): " & Err.Description
+End Function
+
+''' Prüft bei einer sortierten Sammlung, ob die obere Zeitgrenze erreicht ist.
+'''
+''' Args:
+'''     item: Aktuelles Outlook-Element.
+'''     exclusiveEnd: Exklusive Obergrenze.
+'''
+''' Returns:
+'''     True bei einem AppointmentItem am oder nach dem Enddatum.
+Private Function ShouldStopAtEnd(ByVal item As Object, ByVal exclusiveEnd As Date) As Boolean
+    On Error GoTo ReadError
+    If TypeOf item Is AppointmentItem Then ShouldStopAtEnd = (item.Start >= exclusiveEnd)
+    Exit Function
+ReadError:
+    LogStatus "WARNUNG: Startzeit konnte für die Abbruchprüfung nicht gelesen werden: " & Err.Description
+End Function
+
+''' Erzeugt einen termininstanzspezifischen Schlüssel zur Duplikatunterdrückung.
+'''
+''' Args:
+'''     appt: Outlook-Termin oder konkrete Serieninstanz.
+'''
+''' Returns:
+'''     EntryID, Startzeit und Betreff als stabiler Exportschlüssel.
+Private Function BuildAppointmentExportKey(ByVal appt As Outlook.AppointmentItem) As String
+    BuildAppointmentExportKey = SafeAppointmentEntryId(appt) & "|" & _
+                                Format(appt.Start, "YYYY-MM-DD HH:NN:SS") & "|" & _
+                                CStr(appt.Subject)
+End Function
+
+''' Liest die MessageClass eines beliebigen Outlook-Elements fehlertolerant.
+'''
+''' Args:
+'''     item: Outlook-Element unbekannten Typs.
+'''
+''' Returns:
+'''     MessageClass oder leerer String.
+Private Function SafeMessageClass(ByVal item As Object) As String
+    On Error Resume Next
+    SafeMessageClass = CStr(item.MessageClass)
+    On Error GoTo 0
+End Function
+
+''' Liest die EntryID fehlertolerant, damit ein einzelner Termin den Export nicht abbricht.
+'''
+''' Args:
+'''     appt: Das zu exportierende AppointmentItem.
+'''
+''' Returns:
+'''     EntryID oder ein leerer String bei einem nicht gespeicherten Element.
+Private Function SafeAppointmentEntryId(ByVal appt As Outlook.AppointmentItem) As String
+    On Error GoTo ReadError
+    SafeAppointmentEntryId = appt.EntryID
+    Exit Function
+ReadError:
+    LogStatus "WARNUNG: EntryID für Termin '" & appt.Subject & "' konnte nicht gelesen werden: " & Err.Description
+    SafeAppointmentEntryId = ""
+End Function
+
+''' Speichert das vollständige Status-Log dauerhaft als UTF-8-Datei.
+'''
+''' Returns:
+'''     None. Schreibfehler werden in einem sichtbaren Warnfenster gemeldet.
+Private Sub SaveStatusLog()
+    Dim logDirectory As String
+    Dim logStream As Object
+
+    On Error GoTo SaveError
+    logDirectory = Left(LOG_PATH, InStrRev(LOG_PATH, "\") - 1)
+    If Not EnsureDirectory(logDirectory) Then
+        Err.Raise vbObjectError + 2102, "SaveStatusLog", "Logverzeichnis konnte nicht erstellt werden: " & logDirectory
+    End If
+
+    Set logStream = CreateObject("ADODB.Stream")
+    logStream.Type = 2 ' adTypeText
+    logStream.Charset = "utf-8"
+    logStream.Open
+    logStream.WriteText "Terminexport vom " & Format(Now, "YYYY-MM-DD HH:MM:SS") & vbCrLf & _
+                        "============================================================" & vbCrLf & _
+                        statusLog
+    logStream.SaveToFile LOG_PATH, 2 ' adSaveCreateOverWrite
+    logStream.Close
+    Exit Sub
+
+SaveError:
+    If Not logStream Is Nothing Then
+        On Error Resume Next
+        logStream.Close
+        On Error GoTo 0
+    End If
+    MsgBox "Das Status-Log konnte nicht gespeichert werden:" & vbCrLf & LOG_PATH & _
+           vbCrLf & vbCrLf & Err.Description, vbExclamation, "Terminexport Logfehler"
+End Sub
+
+''' Liest die StoreID des Terminordners fehlertolerant.
+'''
+''' Args:
+'''     appt: Das zu exportierende AppointmentItem.
+'''
+''' Returns:
+'''     StoreID oder ein leerer String, falls der Parent sie nicht bereitstellt.
+Private Function SafeAppointmentStoreId(ByVal appt As Outlook.AppointmentItem) As String
+    On Error GoTo ReadError
+    SafeAppointmentStoreId = appt.Parent.StoreID
+    Exit Function
+ReadError:
+    LogStatus "WARNUNG: StoreID für Termin '" & appt.Subject & "' konnte nicht gelesen werden: " & Err.Description
+    SafeAppointmentStoreId = ""
+End Function
 
 ''' Extrahiert alle Teilnehmer-E-Mail-Adressen.
 '''

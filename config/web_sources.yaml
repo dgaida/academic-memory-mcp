@@ -13,6 +13,10 @@ BA_DL_ML_KI:
   url: "https://dgaida.github.io/wpf_dlml_th_public/"
   name: "WPF Deep Learning, Machine Learning und Künstliche Intelligenz"
 
+BA_Mensch-Zentrierte KI:
+  url: "https://github.com/dgaida/ba_hcai_th_public"
+  name: "Vorlesung Mensch-zentrierte KI im Medieninformatik-Bachelorstudiengang an der TH Köln"
+
 BA_Kolloquium:
 BachelorThesis:
   url: "https://dgaida.github.io/student_projects/"

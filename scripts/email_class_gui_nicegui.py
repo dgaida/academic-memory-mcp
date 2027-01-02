@@ -30,6 +30,11 @@ from mcp_university.config import get_config
 from mcp_university.utils.email_archive_markdown_search import EmailArchiveOllamaResearch
 from mcp_university.utils.email_search import EmailSearchEngine
 from mcp_university.utils.semantic_email_search import SemanticEmailSearchEngine
+from mcp_university.gui.appointment_participant_suggestions import (
+    AppointmentSuggestionStore,
+    add_outlook_appointment_participant,
+    find_participant_suggestions,
+)
 from academic_parser.mail_parser import MailParser
 from mcp_university.summarizer.profiler import PersonProfiler
 
@@ -1407,7 +1412,9 @@ def parse_appointments(file_path: Optional[Path] = None) -> List[Dict[str, Any]]
         result_rows.append({
             "start": start,
             "subject": betreff,
-            "participant": teilnehmer
+            "participant": teilnehmer,
+            "entry_id": row_dict.get("EntryID", ""),
+            "store_id": row_dict.get("StoreID", ""),
         })
 
     # Sortierung und Wochen-Filterung
@@ -1705,6 +1712,12 @@ class EmailClassApp:
         self.app_inbox_table: Optional[ui.table] = None
         self.app_sent_table: Optional[ui.table] = None
         self.app_file_status: Optional[ui.label] = None
+        self.app_suggestion_container: Optional[ui.column] = None
+        self.app_suggestion_status: Optional[ui.label] = None
+        self.app_suggestions: List[Dict[str, Any]] = []
+        self.app_suggestion_store = AppointmentSuggestionStore(
+            get_config().data_dir / "cache" / "appointment_participant_suggestions.json"
+        )
 
         # Tab 6 Komponenten (Projekt- und Abschlussarbeiten bewerten)
         self.grading_class_select: Optional[ui.select] = None
@@ -2218,6 +2231,13 @@ class EmailClassApp:
                                 self.app_sent_table.on('rowClick', lambda e: self.on_appointment_email_clicked(e.args[1]))
 
                         self.app_file_status = ui.label('Klicke auf eine E-Mail, um sie zu öffnen.').classes('text-xs text-slate-400')
+
+                        with ui.card().classes('w-full p-3 bg-blue-50 border border-blue-200'):
+                            ui.label('👥 Vorgeschlagene Teilnehmer').classes('font-bold text-xs text-slate-700')
+                            self.app_suggestion_status = ui.label(
+                                'Teilnehmerlose Termine werden im Hintergrund analysiert.'
+                            ).classes('text-xs text-slate-500')
+                            self.app_suggestion_container = ui.column().classes('w-full gap-2')
 
             with splitter.after:
                 with ui.column().classes('w-full p-4 h-full overflow-y-auto border-l gap-4'):
@@ -3179,9 +3199,116 @@ class EmailClassApp:
 
         if not self.app_participants:
             await self._show_appointment_participant({"email": "", "raw": participant_text, "lastname": "Unknown", "label": "—"})
+            self._start_participant_suggestion_analysis(row_data)
             return
 
         await self._show_appointment_participant(self.app_participants[0])
+
+    def _start_participant_suggestion_analysis(self, appointment: Dict[str, Any]) -> None:
+        """Startet die niedrig priorisierte Analyse eines teilnehmerlosen Termins.
+
+        Args:
+            appointment: Aktuell geöffneter Termin.
+
+        Returns:
+            None.
+        """
+        stored = self.app_suggestion_store.get(appointment)
+        if stored is not None:
+            self.app_suggestions = stored.get("suggestions", [])
+            self._render_participant_suggestions(stored.get("added", []))
+            return
+        if self.app_suggestion_status:
+            self.app_suggestion_status.set_text("Analyse läuft mit niedriger Priorität im Hintergrund …")
+        asyncio.create_task(self._analyze_participant_suggestions_background(appointment))
+
+    async def _analyze_participant_suggestions_background(self, appointment: Dict[str, Any]) -> None:
+        """Sucht verzögert in höchstens einen Monat alten Mails der Terminklasse.
+
+        Args:
+            appointment: Zu analysierender Termin.
+
+        Returns:
+            None.
+        """
+        await asyncio.sleep(1)
+        email_class = appointment.get("email_class") or self.app_class_name
+        class_paths = await run.io_bound(get_class_paths)
+        class_path = class_paths.get(str(email_class))
+        suggestions: List[Dict[str, Any]] = []
+        if class_path:
+            suggestions = await run.io_bound(
+                find_participant_suggestions,
+                appointment,
+                Path(class_path),
+                GUITools.parser(),
+            )
+        await run.io_bound(self.app_suggestion_store.save_analysis, appointment, suggestions)
+        if self.selected_appointment is not appointment:
+            return
+        self.app_suggestions = suggestions
+        self._render_participant_suggestions([])
+
+    def _render_participant_suggestions(self, added: List[Dict[str, Any]]) -> None:
+        """Rendert Vorschläge samt Evidenz und Hinzufügen-Schaltfläche.
+
+        Args:
+            added: Bereits zum Termin hinzugefügte Personen.
+
+        Returns:
+            None.
+        """
+        if not self.app_suggestion_container:
+            return
+        self.app_suggestion_container.clear()
+        added_emails = {str(item.get("email", "")).casefold() for item in added}
+        if self.app_suggestion_status:
+            self.app_suggestion_status.set_text(
+                f"{len(self.app_suggestions)} passende Person(en) aus aktuellen Mails gefunden."
+            )
+        with self.app_suggestion_container:
+            if not self.app_suggestions:
+                ui.label('Keine ausreichend passende Person gefunden.').classes('text-xs text-slate-500')
+            for suggestion in self.app_suggestions:
+                terms = ", ".join(suggestion.get("matched_terms", []))
+                with ui.row().classes('w-full items-center justify-between no-wrap'):
+                    with ui.column().classes('gap-0'):
+                        ui.label(f"{suggestion['name']} <{suggestion['email']}>").classes('text-sm font-semibold')
+                        ui.label(f"Bezug in aktuellen Mails: {terms}").classes('text-xs text-slate-500')
+                    button = ui.button(
+                        'Zum Termin hinzufügen',
+                        icon='person_add',
+                        on_click=lambda item=suggestion: self.add_suggested_participant(item),
+                    ).props('dense outline color=primary').classes('text-xs')
+                    if suggestion["email"].casefold() in added_emails:
+                        button.set_text('Hinzugefügt')
+                        button.disable()
+
+    async def add_suggested_participant(self, suggestion: Dict[str, Any]) -> None:
+        """Fügt einen bestätigten Vorschlag dem Outlook-Termin hinzu.
+
+        Args:
+            suggestion: Vom Benutzer bestätigte Person.
+
+        Returns:
+            None.
+        """
+        if not self.selected_appointment:
+            return
+        success, message = await run.io_bound(
+            add_outlook_appointment_participant,
+            self.selected_appointment,
+            suggestion["email"],
+        )
+        safe_notify(message, type='positive' if success else 'warning')
+        if success:
+            await run.io_bound(
+                self.app_suggestion_store.mark_added,
+                self.selected_appointment,
+                suggestion,
+            )
+            record = self.app_suggestion_store.get(self.selected_appointment) or {}
+            self._render_participant_suggestions(record.get("added", []))
 
     async def on_appointment_participant_changed(self, event: Any) -> None:
         """Wechselt im Termin-Tab zwischen mehreren eingeladenen Teilnehmern.

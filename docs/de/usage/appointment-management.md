@@ -16,6 +16,7 @@ Die Terminverwaltung ist eine der zentralen Aktivitäten von MCP University. Sie
 - Anzeige oder Aktualisierung des Personen-Steckbriefs.  
 - Direkter Zugriff auf lokale Ordner und E-Mails.  
 - Unterstützung von Terminanfragen, Konfliktprüfung und Buchungen im E-Mail-Workflow.  
+- Hintergrundvorschläge für fehlende Teilnehmer anhand aktueller Klassen-E-Mails.  
 
 Die aktuelle Oberfläche ist `scripts/email_class_gui_nicegui.py`. Die früheren separaten Appointment-/Gradio-Oberflächen gehören nicht zum unterstützten Workflow.
 
@@ -28,6 +29,7 @@ Die aktuelle Oberfläche ist `scripts/email_class_gui_nicegui.py`. Die früheren
 | `config/classifier_paths.yaml` | Zuordnung von E-Mail-Klassen und Archivpfaden |
 | Studierenden- und Personenordner | E-Mails, Anhänge und Zusammenfassungen |
 | konfigurierter Profilpfad | Personen-Steckbriefe |
+| `data/cache/appointment_participant_suggestions.json` | analysierte Termine, Vorschläge und bestätigte Hinzufügungen |
 
 Die Exporte werden normalerweise mit den [Outlook-Makros](outlook-macros.md) erzeugt. Die Pfade und Modelle werden über die Konfiguration bestimmt; lokale Installationen sollten keine festen Benutzerpfade voraussetzen.
 
@@ -51,6 +53,20 @@ Die Archivklasse wird in dieser Reihenfolge bestimmt:
 5. `Other`, wenn keine belastbare Zuordnung möglich ist.  
 
 Bei mehreren eingeladenen Personen kann zwischen den Teilnehmern gewechselt werden. Summary, Steckbrief und E-Mail-Listen werden für die ausgewählte Person neu geladen. Für die Namenssuche gelten dieselben Regeln wie im E-Mail-Workflow: bevorzugt wird ein eindeutiges Matching zwischen Anzeigename und E-Mail-Lokalteil, danach ein Fallback auf punktgetrennte Bestandteile.
+
+## Teilnehmerlose Termine
+
+Enthält ein Termin noch keine Teilnehmer, analysiert die Arbeitszentrale ihn mit niedriger Priorität im Hintergrund. Aus dem Titel wird ein wahrscheinlicher Personenname ermittelt, etwa „Müller“ aus **„Bachelorarbeit Frau Müller“** oder „Mustermann“ aus **„Schulung Hr. Mustermann“**. Anschließend geschieht Folgendes:
+
+1. Die Suche bleibt auf den Ordner der bereits ermittelten E-Mail-Klasse beschränkt.  
+2. Berücksichtigt werden nur E-Mails der letzten 31 Tage.  
+3. Ein Name allein reicht nicht: Mindestens ein fachlicher Titelbegriff wie „Bachelorarbeit“ oder „Schulung“ muss auch in einer Mail dieser Person vorkommen.  
+4. Passende Personen erscheinen links unter den E-Mail-Listen in der Termindetailansicht.  
+5. Erst ein Klick auf **„Zum Termin hinzufügen“** ändert den Outlook-Termin.  
+
+Analysierte Termine, angezeigte Vorschläge und erfolgreich hinzugefügte Personen werden lokal in `data/cache/appointment_participant_suggestions.json` gespeichert. Damit wird derselbe Termin nicht bei jedem Öffnen erneut durchsucht. Der Outlook-Export enthält dafür `EntryID` und `StoreID`; bei einem älteren Export fordert die GUI vor einer Änderung einen erneuten Export an. Die lokale Analyse blockiert die übrige Oberfläche nicht und versendet keine Einladung automatisch.
+
+Ein leerer Terminexport wird nicht mehr pauschal als Erfolg gemeldet: Das Outlook-Makro zeigt entweder die Zahl exportierter Termine, eine Warnung bei null Treffern oder eine konkrete Fehlermeldung. Das dauerhafte UTF-8-Log unter `data/logs/appointment-export.log` nennt Store, Kalenderpfade und jedes von Outlook gelieferte Element. Der Export arbeitet ohne `Restrict` und versucht redundant Serienansichten per `GetFirst`/`GetNext` und `For Each` sowie die rohe Sammlung ohne Serienexpansion. Die sortierten Serienwege brechen am Enddatum ab; Duplikate werden unterdrückt.
 
 ## Terminbuchung aus einer E-Mail
 

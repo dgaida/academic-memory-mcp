@@ -198,6 +198,7 @@ The script `scripts/crawl_th_koeln_persons.py` is used to fetch personnel data.
 - Bei der Neugenerierung von `.tags_suggestions.md` werden vorhandene `[x]`-Tags samt Namen und Äquivalenzzuordnungen unverändert an das LLM übergeben und anschließend geschützt wieder geschrieben. Nicht angehakte Tags sind veränderbar; alle temporären Tags werden mit Häufigkeit übergeben. Neue Tags dürfen nur bei einem wirklich wichtigen neu erkannten Thema ergänzt werden.  
 - Das Klassen-Clustering berücksichtigt den lokalen Steckbrief des Tool-Owners aus `profiles_dir` als Rollenkontext. Die Termin-/Steckbriefansicht wird ohne redundante Wochenliste aus der Arbeitszentrale geöffnet; ihr bisheriger Legacy-Tab bleibt ausgeblendet.  
 - `scripts/cluster_email_classes.py` cached die Kurzbeschreibungen aller E-Mail-Klassen in `data/cache/email_class_descriptions.json`. Der Cache wird nach 60 Tagen oder bei einer hinzugekommenen beziehungsweise entfernten Klasse vollständig neu erstellt.  
+- Teilnehmerlose Termine werden niedrig priorisiert im Hintergrund im bereits klassifizierten E-Mail-Ordner analysiert. Nur Mails der letzten 31 Tage mit Namens- und Themenbezug erzeugen Vorschläge. Analyse, Vorschläge und bestätigte Hinzufügungen werden in `data/cache/appointment_participant_suggestions.json` gespeichert; Outlook wird erst nach manueller Bestätigung über die exportierten `EntryID`/`StoreID`-Werte geändert.  
 
 ### Honorific Determination (Du/Sie)
 The preferred honorific (Du/Sie) is determined by analyzing:  

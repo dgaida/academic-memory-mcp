@@ -37,6 +37,12 @@ from scripts.email_class_gui_nicegui import (
     get_selectable_email_classes,
     switch_grading_config_task,
 )
+from mcp_university.gui.appointment_participant_suggestions import (
+    AppointmentSuggestionStore,
+    add_outlook_appointment_participant,
+    extract_person_names_and_terms,
+    find_participant_suggestions,
+)
 
 
 def test_selectable_email_classes_use_current_model_labels() -> None:
@@ -169,6 +175,105 @@ def test_parse_appointments_fallback_when_none_this_week(tmp_path: Path) -> None
     appointments = parse_appointments(file_path)
     assert len(appointments) == 1
     assert appointments[0]["subject"] == "Zukunfts-Termin"
+
+
+def test_participant_suggestion_matches_name_topic_and_recent_mail(tmp_path: Path) -> None:
+    """Findet nur Personen mit Namens- und Themenbezug in aktuellen Klassenmails.
+
+    Args:
+        tmp_path: Temporärer Klassenordner.
+
+    Returns:
+        None.
+    """
+    recent_mail = tmp_path / "recent.eml"
+    old_mail = tmp_path / "old.eml"
+    recent_mail.write_text("recent", encoding="utf-8")
+    old_mail.write_text("old", encoding="utf-8")
+    parser = MagicMock()
+    parser.get_email_details.side_effect = [
+        {
+            "date": "2027-01-01T10:00:00",
+            "subject": "Bachelorarbeit von Anna Müller",
+            "body": "Wir besprechen die Bachelorarbeit.",
+            "from_name": "Anna Müller",
+            "from_email": "anna.mueller@example.org",
+            "to": [],
+        },
+        {
+            "date": "2026-10-01T10:00:00",
+            "subject": "Bachelorarbeit von Berta Müller",
+            "body": "Bachelorarbeit",
+            "from_name": "Berta Müller",
+            "from_email": "berta.mueller@example.org",
+            "to": [],
+        },
+    ]
+    appointment = {"subject": "Bachelorarbeit Frau Müller", "participant": ""}
+
+    suggestions = find_participant_suggestions(
+        appointment,
+        tmp_path,
+        parser,
+        now=datetime(2027, 1, 2),
+    )
+
+    assert [item["email"] for item in suggestions] == ["anna.mueller@example.org"]
+    assert suggestions[0]["matched_terms"] == ["bachelorarbeit"]
+
+
+def test_participant_suggestion_history_and_outlook_add(tmp_path: Path) -> None:
+    """Persistiert Analysen und fügt einen bestätigten Vorschlag per EntryID hinzu.
+
+    Args:
+        tmp_path: Temporärer Cache-Ordner.
+
+    Returns:
+        None.
+    """
+    appointment = {
+        "subject": "Schulung Hr. Mustermann",
+        "start": "2027-01-03 10:00",
+        "participant": "",
+        "entry_id": "entry-1",
+        "store_id": "store-1",
+    }
+    suggestion = {"name": "Max Mustermann", "email": "max@example.org"}
+    store = AppointmentSuggestionStore(tmp_path / "suggestions.json")
+    store.save_analysis(appointment, [suggestion])
+    store.mark_added(appointment, suggestion)
+
+    recipient = MagicMock()
+    recipient.Resolve.return_value = True
+    item = MagicMock()
+    item.Recipients.Add.return_value = recipient
+    namespace = MagicMock()
+    namespace.GetItemFromID.return_value = item
+    outlook = MagicMock()
+    outlook.GetNamespace.return_value = namespace
+
+    success, _ = add_outlook_appointment_participant(
+        appointment,
+        suggestion["email"],
+        dispatch=lambda _name: outlook,
+    )
+
+    assert success is True
+    assert store.get(appointment)["added"][0]["email"] == "max@example.org"
+    namespace.GetItemFromID.assert_called_once_with("entry-1", "store-1")
+    item.Save.assert_called_once()
+
+
+def test_person_name_and_term_extraction() -> None:
+    """Extrahiert honorifikgebundene Namen und fachliche Titelbegriffe.
+
+    Returns:
+        None.
+    """
+    names, terms = extract_person_names_and_terms("Schulung Hr. Mustermann")
+
+    assert names == ["mustermann"]
+    assert terms == ["schulung"]
 
 
 def test_extract_email_and_lastname() -> None:

@@ -613,6 +613,10 @@ class AcademicMemoryDashboard:
             None.
         """
         self.main_container.clear()
+        appointment.setdefault("email_class", get_class_from_title(
+            appointment.get("subject", ""),
+            {name: str(path) for name, path in self.class_paths.items()},
+        ))
         detail_app = EmailClassApp()
         with self.main_container:
             detail_app.build_appointment_detail_view(appointment, self.show_home)
