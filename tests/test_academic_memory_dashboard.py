@@ -1,5 +1,27 @@
 """Tests für Interaktionen der Academic-Memory-Arbeitszentrale."""
 
+import logging
+
+from scripts.academic_memory_dashboard import configure_dashboard_logging
+
+
+def test_configure_dashboard_logging_writes_log(tmp_path):
+    """Schreibt Arbeitszentralen-Logs in eine persistente Datei.
+
+    Args:
+        tmp_path: Temporäres Logverzeichnis.
+
+    Returns:
+        None: Der Logeintrag wird geprüft.
+    """
+    log_path = configure_dashboard_logging(tmp_path)
+    logging.getLogger("academic_memory_dashboard").info("Arbeitszentrale-Testeintrag")
+    for handler in logging.getLogger().handlers:
+        handler.flush()
+
+    assert log_path == tmp_path / "academic-memory-dashboard.log"
+    assert "Arbeitszentrale-Testeintrag" in log_path.read_text(encoding="utf-8")
+
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 

@@ -8,9 +8,12 @@ import json
 import logging
 from pathlib import Path
 import re
+import threading
 from typing import Any, Callable, Optional
 
 logger = logging.getLogger(__name__)
+_STORE_LOCKS: dict[str, threading.RLock] = {}
+_STORE_LOCKS_GUARD = threading.Lock()
 
 TITLE_STOP_WORDS = {
     "besprechung", "call", "der", "die", "ein", "eine", "frau", "herr", "hr",
@@ -48,6 +51,10 @@ def extract_person_names_and_terms(title: str) -> tuple[list[str], list[str]]:
         Tupel aus Personennamen und kontextgebenden Titelbegriffen.
     """
     names = PERSON_PREFIX_PATTERN.findall(title)
+    if names:
+        # Outlook-Betreffzeilen enthalten Namen gelegentlich kleingeschrieben.
+        # Die Anrede ist trotzdem ein eindeutiger Namensanker.
+        names = [name for name in names]
     if not names:
         capitalized = CAPITALIZED_WORD_PATTERN.findall(title)
         names = [word for word in capitalized if word.casefold() not in TITLE_STOP_WORDS][-1:]
@@ -131,12 +138,25 @@ def find_participant_suggestions(
     """
     if str(appointment.get("participant", "")).strip() or not class_directory.exists():
         return []
-    names, terms = extract_person_names_and_terms(str(appointment.get("subject", "")))
+    subject = str(appointment.get("subject", ""))
+    names, terms = extract_person_names_and_terms(subject)
     if not names:
         return []
     cutoff = (now or datetime.now()) - timedelta(days=31)
     candidates: dict[str, dict[str, Any]] = {}
     mail_files = list(class_directory.rglob("*.msg")) + list(class_directory.rglob("*.eml"))
+    logger.info(
+        "Teilnehmer-Suchkriterien: Betreff=%r, identifizierte Namen=%s, Suchbegriffe=%s, "
+        "durchsuchte Ordner=[%s], Maildateien insgesamt=%d",
+        subject,
+        names,
+        terms,
+        class_directory,
+        len(mail_files),
+    )
+    name_match_mail_count = 0
+    term_match_mail_count = 0
+    both_match_mail_count = 0
     for mail_path in mail_files:
         try:
             details = parser.get_email_details(mail_path)
@@ -146,7 +166,19 @@ def find_participant_suggestions(
                 str(details.get(field, "")) for field in ("subject", "body")
             ).casefold()
             matched_terms = [term for term in terms if term in searchable_content]
-            for display_name, email in _person_values(details):
+            person_values = _person_values(details)
+            mail_has_name = any(
+                name in f"{display_name} {email}".casefold()
+                for display_name, email in person_values
+                for name in names
+            )
+            if mail_has_name:
+                name_match_mail_count += 1
+            if matched_terms:
+                term_match_mail_count += 1
+            if mail_has_name and matched_terms:
+                both_match_mail_count += 1
+            for display_name, email in person_values:
                 person_content = f"{display_name} {email}".casefold()
                 matched_name = next((name for name in names if name in person_content), "")
                 if not matched_name or not email or not matched_terms:
@@ -174,6 +206,17 @@ def find_participant_suggestions(
         candidate["matched_terms"] = sorted(candidate["matched_terms"])
         candidate["evidence"] = candidate["evidence"][:5]
         result.append(candidate)
+    logger.info(
+        "Teilnehmer-Suchstatistik: Ordner=%s, Mails insgesamt=%d, Mails mit Name(n)=%d, "
+        "Mails mit anderem Suchbegriff=%d, Mails mit Name und Suchbegriff=%d, "
+        "final ausgewählte Personen=%d",
+        class_directory,
+        len(mail_files),
+        name_match_mail_count,
+        term_match_mail_count,
+        both_match_mail_count,
+        len(result),
+    )
     return sorted(result, key=lambda item: (-item["score"], item["email"]))
 
 
@@ -190,6 +233,9 @@ class AppointmentSuggestionStore:
             None.
         """
         self.path = path
+        resolved_path = str(path.resolve())
+        with _STORE_LOCKS_GUARD:
+            self._lock = _STORE_LOCKS.setdefault(resolved_path, threading.RLock())
 
     def load(self) -> dict[str, Any]:
         """Liest die Historie fehlertolerant.
@@ -197,14 +243,15 @@ class AppointmentSuggestionStore:
         Returns:
             Persistierte Termin-Historie.
         """
-        if not self.path.exists():
-            return {"appointments": {}}
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else {"appointments": {}}
-        except (OSError, json.JSONDecodeError):
-            logger.warning("Termin-Vorschlagshistorie konnte nicht gelesen werden: %s", self.path, exc_info=True)
-            return {"appointments": {}}
+        with self._lock:
+            if not self.path.exists():
+                return {"appointments": {}}
+            try:
+                data = json.loads(self.path.read_text(encoding="utf-8"))
+                return data if isinstance(data, dict) else {"appointments": {}}
+            except (OSError, json.JSONDecodeError):
+                logger.warning("Termin-Vorschlagshistorie konnte nicht gelesen werden: %s", self.path, exc_info=True)
+                return {"appointments": {}}
 
     def get(self, appointment: dict[str, Any]) -> Optional[dict[str, Any]]:
         """Liefert den gespeicherten Datensatz eines Termins.
@@ -231,18 +278,19 @@ class AppointmentSuggestionStore:
         Returns:
             None.
         """
-        data = self.load()
-        appointments = data.setdefault("appointments", {})
-        previous = appointments.get(appointment_key(appointment), {})
-        appointments[appointment_key(appointment)] = {
-            "subject": appointment.get("subject", ""),
-            "start": appointment.get("start", ""),
-            "email_class": appointment.get("email_class", ""),
-            "analyzed_at": datetime.now().isoformat(timespec="seconds"),
-            "suggestions": suggestions,
-            "added": previous.get("added", []),
-        }
-        self._write(data)
+        with self._lock:
+            data = self.load()
+            appointments = data.setdefault("appointments", {})
+            previous = appointments.get(appointment_key(appointment), {})
+            appointments[appointment_key(appointment)] = {
+                "subject": appointment.get("subject", ""),
+                "start": appointment.get("start", ""),
+                "email_class": appointment.get("email_class", ""),
+                "analyzed_at": datetime.now().isoformat(timespec="seconds"),
+                "suggestions": suggestions,
+                "added": previous.get("added", []),
+            }
+            self._write(data)
 
     def mark_added(self, appointment: dict[str, Any], suggestion: dict[str, Any]) -> None:
         """Merkt eine erfolgreich zum Termin hinzugefügte Person.
@@ -254,16 +302,17 @@ class AppointmentSuggestionStore:
         Returns:
             None.
         """
-        data = self.load()
-        record = data.setdefault("appointments", {}).setdefault(appointment_key(appointment), {})
-        added = record.setdefault("added", [])
-        if not any(item.get("email") == suggestion.get("email") for item in added):
-            added.append({
-                "name": suggestion.get("name", ""),
-                "email": suggestion.get("email", ""),
-                "added_at": datetime.now().isoformat(timespec="seconds"),
-            })
-        self._write(data)
+        with self._lock:
+            data = self.load()
+            record = data.setdefault("appointments", {}).setdefault(appointment_key(appointment), {})
+            added = record.setdefault("added", [])
+            if not any(item.get("email") == suggestion.get("email") for item in added):
+                added.append({
+                    "name": suggestion.get("name", ""),
+                    "email": suggestion.get("email", ""),
+                    "added_at": datetime.now().isoformat(timespec="seconds"),
+                })
+            self._write(data)
 
     def _write(self, data: dict[str, Any]) -> None:
         """Schreibt die Historie atomar.
@@ -275,7 +324,9 @@ class AppointmentSuggestionStore:
             None.
         """
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        temporary_path = self.path.with_suffix(".tmp")
+        temporary_path = self.path.with_name(
+            f"{self.path.stem}.{threading.get_ident()}.tmp"
+        )
         temporary_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         temporary_path.replace(self.path)
 

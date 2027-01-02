@@ -41,6 +41,7 @@ from mcp_university.utils.email_tagger import (
 )
 from mcp_university.utils.email_search import EmailSearchEngine
 from mcp_university.utils.outlook import create_outlook_draft, is_outlook_open
+from logging.handlers import RotatingFileHandler
 try:
     from scripts.email_class_gui_nicegui import (
         EmailClassApp,
@@ -59,9 +60,46 @@ except ModuleNotFoundError:
 
 logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+GUI_LOG_FILENAME = "academic-memory-dashboard.log"
 EMAIL_ADDRESS_PATTERN = re.compile(
     r"(?<![\w.+-])[\w.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
 )
+
+
+def configure_dashboard_logging(log_directory: Optional[Path] = None) -> Path:
+    """Konfiguriert dauerhaftes Datei- und Konsolen-Logging der Arbeitszentrale.
+
+    Args:
+        log_directory: Optionales Zielverzeichnis, insbesondere für Tests.
+
+    Returns:
+        Path: Pfad der aktiven Logdatei.
+    """
+    target_directory = log_directory or get_config().log_path
+    target_directory.mkdir(parents=True, exist_ok=True)
+    log_path = target_directory / GUI_LOG_FILENAME
+    root_logger = logging.getLogger()
+    resolved_log_path = log_path.resolve()
+    has_file_handler = any(
+        isinstance(handler, RotatingFileHandler)
+        and Path(handler.baseFilename).resolve() == resolved_log_path
+        for handler in root_logger.handlers
+    )
+    if not has_file_handler:
+        file_handler = RotatingFileHandler(
+            log_path,
+            maxBytes=5 * 1024 * 1024,
+            backupCount=5,
+            encoding="utf-8",
+        )
+        file_handler.setLevel(logging.DEBUG)
+        file_handler.setFormatter(logging.Formatter(
+            "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+        ))
+        root_logger.addHandler(file_handler)
+    root_logger.setLevel(logging.DEBUG)
+    logger.info("Arbeitszentrale-Datei-Logging aktiv: %s", log_path)
+    return log_path
 
 
 class AcademicMemoryDashboard:
@@ -307,7 +345,47 @@ class AcademicMemoryDashboard:
                 continue
             email_class = get_class_from_title(appointment.get("subject", ""), class_path_strings)
             result.append({**appointment, "email_class": email_class})
+        participantless_appointments = [
+            appointment for appointment in result
+            if not str(appointment.get("participant", "")).strip()
+        ]
+        logger.info(
+            "Arbeitszentrale: %d Termine der kommenden sieben Tage geladen, davon %d ohne Teilnehmer. "
+            "Starte Teilnehmeranalysen.",
+            len(result),
+            len(participantless_appointments),
+        )
+        for appointment in participantless_appointments:
+            ui.timer(
+                0.1,
+                lambda item=appointment: self._start_participant_analysis(item),
+                once=True,
+            )
         return result
+
+    def _start_participant_analysis(self, appointment: dict[str, Any]) -> None:
+        """Startet die Teilnehmeranalyse über die eingebettete Detailanwendung.
+
+        Args:
+            appointment: Teilnehmerloser klassifizierter Termin.
+
+        Returns:
+            None.
+        """
+        logger.info(
+            "Arbeitszentrale startet Teilnehmeranalyse: Termin=%r, Start=%r, E-Mail-Klasse=%r",
+            appointment.get("subject", ""),
+            appointment.get("start", ""),
+            appointment.get("email_class", ""),
+        )
+        try:
+            analysis_app = EmailClassApp()
+            analysis_app._start_participant_suggestion_analysis(appointment)
+        except Exception:
+            logger.exception(
+                "Arbeitszentrale konnte Teilnehmeranalyse nicht starten: Termin=%r",
+                appointment.get("subject", ""),
+            )
 
     @staticmethod
     def _parse_appointment_datetime(value: str) -> Optional[datetime]:
@@ -613,9 +691,10 @@ class AcademicMemoryDashboard:
             None.
         """
         self.main_container.clear()
+        class_paths = getattr(self, "class_paths", load_class_paths())
         appointment.setdefault("email_class", get_class_from_title(
             appointment.get("subject", ""),
-            {name: str(path) for name, path in self.class_paths.items()},
+            {name: str(path) for name, path in class_paths.items()},
         ))
         detail_app = EmailClassApp()
         with self.main_container:
@@ -1345,7 +1424,8 @@ def main() -> None:
     parser.add_argument("--native", action="store_true", help="Als Desktopfenster starten.")
     parser.add_argument("--reload", action="store_true", help="Auto-Reload aktivieren.")
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+    configure_dashboard_logging()
+    logger.info("Arbeitszentrale wird gestartet (Port %s, native=%s, reload=%s).", args.port, args.native, args.reload)
     application = AcademicMemoryDashboard()
     application.build()
     try:

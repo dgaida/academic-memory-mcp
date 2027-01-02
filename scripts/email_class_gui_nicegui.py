@@ -3151,6 +3151,18 @@ class EmailClassApp:
         if self.status_label:
             self.status_label.set_text("Lade Wochen-Termine aus appointments.md...")
         appointments = await run.io_bound(parse_appointments)
+        participantless_appointments = [
+            appointment for appointment in appointments
+            if not str(appointment.get("participant", "")).strip()
+        ]
+        logger.info(
+            "Terminprüfung: %d Termine geladen, davon %d ohne Teilnehmer. "
+            "Starte systematische Teilnehmeranalyse.",
+            len(appointments),
+            len(participantless_appointments),
+        )
+        for appointment in participantless_appointments:
+            self._start_participant_suggestion_analysis(appointment)
         if self.appointments_table:
             self.appointments_table.rows = appointments
             self.appointments_table.update()
@@ -3213,8 +3225,20 @@ class EmailClassApp:
         Returns:
             None.
         """
+        logger.info(
+            "Teilnehmeranalyse angefordert: Termin=%r, Start=%r, E-Mail-Klasse=%r",
+            appointment.get("subject", ""),
+            appointment.get("start", ""),
+            appointment.get("email_class", ""),
+        )
         stored = self.app_suggestion_store.get(appointment)
         if stored is not None:
+            logger.info(
+                "Teilnehmeranalyse bereits vorhanden: Termin=%r, %d Vorschläge, Analyse=%s",
+                appointment.get("subject", ""),
+                len(stored.get("suggestions", [])),
+                stored.get("analyzed_at", "unbekannt"),
+            )
             self.app_suggestions = stored.get("suggestions", [])
             self._render_participant_suggestions(stored.get("added", []))
             return
@@ -3231,19 +3255,49 @@ class EmailClassApp:
         Returns:
             None.
         """
+        logger.info(
+            "Teilnehmeranalyse gestartet: Termin=%r; Suche in aktuellen Mails der letzten 31 Tage.",
+            appointment.get("subject", ""),
+        )
         await asyncio.sleep(1)
         email_class = appointment.get("email_class") or self.app_class_name
         class_paths = await run.io_bound(get_class_paths)
         class_path = class_paths.get(str(email_class))
         suggestions: List[Dict[str, Any]] = []
         if class_path:
-            suggestions = await run.io_bound(
-                find_participant_suggestions,
-                appointment,
-                Path(class_path),
-                GUITools.parser(),
+            logger.info(
+                "Teilnehmeranalyse durchsucht Klassenordner: Termin=%r, Klasse=%r, Pfad=%s",
+                appointment.get("subject", ""),
+                email_class,
+                class_path,
+            )
+            try:
+                suggestions = await run.io_bound(
+                    find_participant_suggestions,
+                    appointment,
+                    Path(class_path),
+                    GUITools.parser(),
+                )
+            except Exception:
+                logger.exception(
+                    "Teilnehmeranalyse fehlgeschlagen: Termin=%r, Klasse=%r, Pfad=%s",
+                    appointment.get("subject", ""),
+                    email_class,
+                    class_path,
+                )
+                raise
+        else:
+            logger.warning(
+                "Teilnehmeranalyse konnte keinen Klassenordner ermitteln: Termin=%r, Klasse=%r",
+                appointment.get("subject", ""),
+                email_class,
             )
         await run.io_bound(self.app_suggestion_store.save_analysis, appointment, suggestions)
+        logger.info(
+            "Teilnehmeranalyse abgeschlossen: Termin=%r, %d potenzielle Teilnehmer gefunden.",
+            appointment.get("subject", ""),
+            len(suggestions),
+        )
         if self.selected_appointment is not appointment:
             return
         self.app_suggestions = suggestions
